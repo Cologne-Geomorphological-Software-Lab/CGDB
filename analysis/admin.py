@@ -29,6 +29,7 @@ from field_data.models import Sample
 from prototype.mixins import (
     CreatedUpdatedModelAdminMixin,
     NestedProjectPermissionMixin,
+    ProjectInlinePermissionMixin,
 )
 
 from .models import (
@@ -513,7 +514,7 @@ class PollenCountInlineFormSet(BaseInlineFormSet):
             seen.add(pollen.pk)
 
 
-class PollenCountInline(TabularInline):
+class PollenCountInline(ProjectInlinePermissionMixin, TabularInline):
     """Inline for PollenCount entries within a Counting change form."""
 
     model = PollenCount
@@ -1294,7 +1295,7 @@ class ParameterAdmin(ExportMixin, ModelAdmin):
     resource_classes = [GeochemistryParameterResource]
 
 
-class MicroXRFElementInline(admin.TabularInline):
+class MicroXRFElementInline(ProjectInlinePermissionMixin, admin.TabularInline):
     """Inline for MicroXRFElementMap entries with thumbnail preview."""
 
     model = MicroXRFElementMap
