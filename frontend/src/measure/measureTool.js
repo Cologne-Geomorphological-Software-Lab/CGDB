@@ -53,7 +53,7 @@ let activeTooltipEl = null;
 let activeTooltipOverlay = null;
 const committedTooltipOverlays = [];
 
-function formatLength(geometry) {
+export function formatLength(geometry) {
   const length = getLength(geometry, { projection: map.getView().getProjection() });
   return length > 1000 ? `${(length / 1000).toFixed(2)} km` : `${length.toFixed(1)} m`;
 }

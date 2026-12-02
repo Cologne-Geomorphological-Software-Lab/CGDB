@@ -41,6 +41,9 @@ const doubleClickZoom = map
  * @param {import('ol/events/condition.js').Condition} [opts.modifyCondition]
  *   - decides on pointer down whether a drag may start. Defaults to OL's own
  *   condition (primary button).
+ * @param {(feature: import('ol/Feature.js').default, original: import('ol/geom/Geometry.js').default) => Promise<unknown>} [opts.confirmModify]
+ *   - asked before a modified feature is saved; a falsy result restores the
+ *   original geometry. Without it, changes save right away.
  */
 export function createFeatureEditor({
   source,
@@ -51,6 +54,7 @@ export function createFeatureEditor({
   allowCreate,
   onNeedProperties,
   modifyCondition,
+  confirmModify,
 }) {
   let drawInteraction = null;
   let modifyInteraction = null;
@@ -103,8 +107,21 @@ export function createFeatureEditor({
   function start() {
     modifyInteraction = new Modify({ source, condition: modifyCondition });
     map.addInteraction(modifyInteraction);
+    const originals = new Map();
+    modifyInteraction.on('modifystart', (evt) => {
+      evt.features.forEach((feature) => {
+        originals.set(feature, feature.getGeometry().clone());
+      });
+    });
     modifyInteraction.on('modifyend', (evt) => {
-      evt.features.forEach((feature) => saveFeature(feature, { isNew: false }));
+      evt.features.forEach(async (feature) => {
+        const original = originals.get(feature);
+        if (confirmModify && !(await confirmModify(feature, original))) {
+          feature.setGeometry(original);
+          return;
+        }
+        saveFeature(feature, { isNew: false });
+      });
     });
 
     if (allowCreate) {
