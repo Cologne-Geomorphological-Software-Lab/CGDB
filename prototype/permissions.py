@@ -101,7 +101,9 @@ _VIEW_ONLY_FOR_ALL_ROLES = [
 _NOT_ROLE_MANAGED = frozenset(
     {
         # Access is granted per project through Guardian object permissions
-        # (Project.members), not through model-level role permissions.
+        # (Project.members). The one role permission is change_project for
+        # Principal Investigators (see GROUPS), which ProjectAdmin requires
+        # on top of the object permission.
         "prototype.project",
         "prototype.projectuserobjectpermission",
         # Maintenance runs, backups and export configuration: superuser only
@@ -123,7 +125,8 @@ GROUPS = {
     "Researcher": _q(*_ALL_DOMAIN, actions=["view", "add", "change"])
     | _q(*_VIEW_ONLY_FOR_ALL_ROLES, actions=["view"]),
     "Principal Investigator": _q(*_ALL_DOMAIN)
-    | _q(*_VIEW_ONLY_FOR_ALL_ROLES, actions=["view"]),
+    | _q(*_VIEW_ONLY_FOR_ALL_ROLES, actions=["view"])
+    | _q("prototype.project", actions=["change"]),
     # ------------------------------------------------------------------
     # Domain groups — stack on top of the academic role
     # ------------------------------------------------------------------

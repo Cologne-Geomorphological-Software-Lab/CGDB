@@ -17,7 +17,7 @@ from rest_framework.test import APIClient
 
 from field_data.models import Location, StudyArea
 from prototype.permissions import create_permission_groups
-from prototype.models import Project
+from prototype.models import Project, Researcher, ResearchGroup
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse as TestResponse
@@ -161,3 +161,92 @@ class RoleAndProjectTest(TestCase):
             response = self.client.get(reverse("map_dashboard"))
             self.assertEqual(response.status_code, 200)
             self.assertIs(response.context["can_edit"], expected, user)
+
+
+class ProjectEditRoleTest(TestCase):
+    """Editing a project, including its members, needs the PI role."""
+
+    @classmethod
+    def setUpTestData(cls):
+        create_permission_groups()
+        researcher = Researcher.objects.create(academic_rank="D", position="P")
+        group = ResearchGroup.objects.create(
+            label="G", head_of_group=researcher
+        )
+        cls.project = Project.objects.create(title="P", label="P")
+        cls.project.principal_investigator.add(researcher)
+        cls.project.research_group.add(group)
+        cls.other_project = Project.objects.create(title="O", label="O")
+        cls.other_location = Location.objects.create(
+            identifier="O-1", project=cls.other_project, data_source="internal"
+        )
+        cls.new_member = User.objects.create_user(username="pe_new")
+
+    def _member(self, role):
+        user = User.objects.create_user(username=f"pe_{role}", is_staff=True)
+        user.groups.add(Group.objects.get(name=role))
+        self.project.members.add(user)
+        for perm in _MEMBER_PERMS:
+            assign_perm(perm, user, self.project)
+        self.client.force_login(user)
+        return user
+
+    def _url(self, project):
+        return reverse("admin:prototype_project_change", args=[project.pk])
+
+    def _add_member(self, user):
+        return self.client.post(
+            self._url(self.project),
+            {
+                "title": "P",
+                "label": "P",
+                "status": "ACTIVE",
+                "principal_investigator": [
+                    r.pk for r in self.project.principal_investigator.all()
+                ],
+                "research_group": [
+                    g.pk for g in self.project.research_group.all()
+                ],
+                "members": [user.pk, self.new_member.pk],
+                "projectuserobjectpermission_set-TOTAL_FORMS": "0",
+                "projectuserobjectpermission_set-INITIAL_FORMS": "0",
+            },
+        )
+
+    def test_other_roles_can_view_but_not_edit_the_project(self):
+        for role in ("Viewer", "Researcher"):
+            with self.subTest(role=role):
+                user = self._member(role)
+                page = self.client.get(self._url(self.project))
+                self.assertEqual(page.status_code, 200)
+                self.assertFalse(page.context["has_change_permission"])
+                self.assertEqual(self._add_member(user).status_code, 403)
+                self.assertNotIn(self.new_member, self.project.members.all())
+
+    def test_pi_member_can_add_a_member(self):
+        user = self._member("Principal Investigator")
+        self.assertEqual(self._add_member(user).status_code, 302)
+        self.assertIn(self.new_member, self.project.members.all())
+        new_member = User.objects.get(pk=self.new_member.pk)
+        self.assertTrue(
+            new_member.has_perm("prototype.view_project", self.project)
+        )
+
+    def test_pi_role_does_not_open_other_projects(self):
+        user = self._member("Principal Investigator")
+        request = RequestFactory().get("/")
+        request.user = user
+        project_admin = admin.site._registry[Project]
+        location_admin = admin.site._registry[Location]
+        self.assertFalse(
+            project_admin.has_change_permission(request, self.other_project)
+        )
+        self.assertNotIn(
+            self.other_project, project_admin.get_queryset(request)
+        )
+        self.assertFalse(
+            location_admin.has_change_permission(request, self.other_location)
+        )
+        self.assertNotIn(
+            self.other_location, location_admin.get_queryset(request)
+        )

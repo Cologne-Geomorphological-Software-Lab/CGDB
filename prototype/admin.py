@@ -15,7 +15,7 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.decorators import display
 
-from .access import sync_member_permissions
+from .access import has_model_perm, sync_member_permissions
 from .mixins import AUDIT_READONLY_FIELDS, GuardianPermissionMixin
 from .models import (
     Project,
@@ -222,6 +222,21 @@ class ProjectAdmin(PermissionBasedModelAdmin, ModelAdmin):
     list_filter_sheet = False
     list_filter_submit = True
     inlines = [ProjectUserObjectPermissionInline]
+
+    def has_change_permission(
+        self,
+        request: AuthenticatedHttpRequest,
+        obj: Model | None = None,
+    ) -> bool:
+        """Require the role permission on top of the object permission.
+
+        Every member holds change_project on the project, because it also
+        covers the project's data. Editing the project itself includes its
+        member list, so the role must allow it as well.
+        """
+        return super().has_change_permission(request, obj) and (
+            obj is None or has_model_perm(request.user, "change", Project)
+        )
 
     def save_related(
         self,
