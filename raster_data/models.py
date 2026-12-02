@@ -148,8 +148,11 @@ class RasterScene(BaseModel):
         """Return corpus_path if set, else the FileField name."""
         return self.corpus_path or self.file.name or ""
 
-    def clean(self) -> None:
-        """Reject a corpus_path outside settings.RASTER_CORPUS_ROOT.
+    def resolved_corpus_path(self) -> Path:
+        """Return corpus_path as an absolute path below RASTER_CORPUS_ROOT.
+
+        Raises ValidationError if it lies outside. Every read of the file
+        must go through here, so that it opens the path clean() checked.
 
         Without this, a user with only add_project/change_project on their
         own project could point corpus_path at an arbitrary server
@@ -165,23 +168,28 @@ class RasterScene(BaseModel):
         absolute path would, so it must be checked too, not just rooted
         values.
         """
+        root = Path(settings.RASTER_CORPUS_ROOT).resolve()
+        candidate = Path(self.corpus_path)
+        # Checked via .root, not Path.is_absolute()/os.path.isabs(): both
+        # of those require an explicit drive letter on Windows, so a
+        # rooted POSIX-style value like "/etc/passwd" (drive='',
+        # root='\\') counts as neither "absolute" there, even though
+        # .resolve() anchors it to the current drive regardless (e.g.
+        # "C:\etc\passwd"). A genuinely relative value has root == "".
+        resolved = (
+            candidate.resolve()
+            if candidate.root
+            else (root / candidate).resolve()
+        )
+        if not resolved.is_relative_to(root):
+            msg = f"corpus_path must be under {root}."
+            raise ValidationError({"corpus_path": msg})
+        return resolved
+
+    def clean(self) -> None:
+        """Reject a corpus_path outside settings.RASTER_CORPUS_ROOT."""
         if self.corpus_path:
-            root = Path(settings.RASTER_CORPUS_ROOT).resolve()
-            candidate = Path(self.corpus_path)
-            # Checked via .root, not Path.is_absolute()/os.path.isabs(): both
-            # of those require an explicit drive letter on Windows, so a
-            # rooted POSIX-style value like "/etc/passwd" (drive='',
-            # root='\\') counts as neither "absolute" there, even though
-            # .resolve() anchors it to the current drive regardless (e.g.
-            # "C:\etc\passwd"). A genuinely relative value has root == "".
-            resolved = (
-                candidate.resolve()
-                if candidate.root
-                else (root / candidate).resolve()
-            )
-            if not resolved.is_relative_to(root):
-                msg = f"corpus_path must be under {root}."
-                raise ValidationError({"corpus_path": msg})
+            self.resolved_corpus_path()
 
     def save(self, *args: object, **kwargs: object) -> None:
         """Validate corpus_path before saving (see clean())."""

@@ -38,6 +38,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   there, although only users with the permission on the single reference,
   usually its creator, may do so. New references can still be added on the
   author page (#334).
+- "Recompute metadata from file" on raster scenes needs the permission to
+  change the scene and reads a relative `corpus_path` below
+  `RASTER_CORPUS_ROOT`, as its validation always assumed. Before, it read
+  relative to the server's working directory, which could be a file outside
+  the corpus. Links that lead out of the corpus are not followed.
 
 ### Added
 
@@ -77,6 +82,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Project members can add and edit raw measurements in the admin again. The
+  form failed with a server error for everyone but superusers. It offers
+  only samples of projects the user can view.
 - Moving a location on the map asks for confirmation and names the distance;
   "Cancel" puts the marker back. Locations inside a cluster can no longer be
   dragged. Before, dragging a cluster moved one of the hidden locations and

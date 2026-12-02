@@ -444,7 +444,7 @@ class NestedProjectPermissionMixin(_AdminBase):
                 self.model,
                 path_parts[0],
                 db_field.related_model,
-                "__".join(path_parts[1:]),
+                "__".join(path_parts[1:]) or "pk",
             )
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 

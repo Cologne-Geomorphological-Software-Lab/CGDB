@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
@@ -168,7 +168,16 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         not silently read a different one.
         """
         if scene.corpus_path:
-            if not Path(scene.corpus_path).exists():
+            try:
+                path = scene.resolved_corpus_path()
+            except ValidationError as exc:
+                self.message_user(
+                    request,
+                    f"{scene}: {' '.join(exc.messages)} Skipped.",
+                    messages.WARNING,
+                )
+                return None
+            if not path.exists():
                 self.message_user(
                     request,
                     f"{scene}: corpus_path {scene.corpus_path!r} is not "
@@ -176,7 +185,7 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
                     messages.WARNING,
                 )
                 return None
-            return scene.corpus_path
+            return str(path)
         if scene.file:
             try:
                 return scene.file.path
@@ -194,9 +203,13 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         )
         return None
 
-    @admin.action(description="Recompute metadata from file")
+    @admin.action(
+        description="Recompute metadata from file", permissions=["change"]
+    )
     def recompute_metadata_from_file(
-        self, request: HttpRequest, queryset: QuerySet[RasterScene]
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[RasterScene],
     ) -> None:
         """Overwrite crs/spatial_bbox/n_bands with values read from each file via GDAL.
 
@@ -217,7 +230,14 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
             return
 
         success_count = 0
-        for scene in queryset.select_related("data_source"):
+        for scene in queryset.select_related("data_source", "project"):
+            if not self.has_change_permission(request, scene):
+                self.message_user(
+                    request,
+                    f"{scene}: no permission to change it — skipped.",
+                    messages.WARNING,
+                )
+                continue
             path = self._local_path_for(request, scene)
             if path is None:
                 continue

@@ -26,6 +26,7 @@ from unfold.contrib.filters.admin import RelatedDropdownFilter
 from unfold.decorators import display
 
 from field_data.models import Sample
+from prototype.access import scope_to_accessible_projects
 from prototype.mixins import (
     CreatedUpdatedModelAdminMixin,
     NestedProjectPermissionMixin,
@@ -442,9 +443,13 @@ class RawMeasurementAdmin(
         """On the change form, offer only the samples of the record's project.
 
         The add form does not know the project before it is chosen, so it
-        keeps the full list; the form's clean() still rejects a mismatch.
+        offers the samples of every project the user can view; the form's
+        clean() still rejects a mismatch.
         """
         if db_field.name == "sample":
+            kwargs["queryset"] = scope_to_accessible_projects(
+                request.user, Sample.objects.all()
+            )
             object_id = (
                 request.resolver_match.kwargs.get("object_id")
                 if request.resolver_match

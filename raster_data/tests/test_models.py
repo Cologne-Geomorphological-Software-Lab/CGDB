@@ -180,6 +180,13 @@ class RasterSceneCorpusPathValidationTest(TestCase):
         with self.assertRaises(ValidationError):
             RasterScene.objects.create(project=self.project, corpus_path=escaping)
 
+    def test_relative_path_resolves_below_the_root(self) -> None:
+        from django.conf import settings
+
+        scene = RasterScene(project=self.project, corpus_path="scenes/a.tif")
+        root = Path(settings.RASTER_CORPUS_ROOT).resolve()
+        assert scene.resolved_corpus_path() == root / "scenes" / "a.tif"
+
     def test_blank_corpus_path_is_unaffected(self) -> None:
         scene = RasterScene.objects.create(project=self.project, corpus_path="")
         assert scene.corpus_path == ""
