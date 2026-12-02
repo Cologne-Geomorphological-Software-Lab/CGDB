@@ -33,6 +33,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   projects with `RasterDataset.scenes.through.objects.exclude(
   rasterscene__project=F("rasterdataset__project"))` and remove those that
   should not exist.
+- The author page lists existing references read-only, with a link to each.
+  Before, anyone whose role can edit references could change or delete them
+  there, although only users with the permission on the single reference,
+  usually its creator, may do so. New references can still be added on the
+  author page (#334).
 
 ### Added
 
