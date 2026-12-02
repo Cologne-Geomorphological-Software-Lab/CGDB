@@ -38,6 +38,12 @@ const doubleClickZoom = map
  * @param {() => Promise<object|null>} [opts.onNeedProperties] - prompts for
  *   the non-geometry fields a new feature needs (e.g. label/project);
  *   resolves null if the user cancels. Required when allowCreate is true.
+ * @param {import('ol/events/condition.js').Condition} [opts.modifyCondition]
+ *   - decides on pointer down whether a drag may start. Defaults to OL's own
+ *   condition (primary button).
+ * @param {(feature: import('ol/Feature.js').default, original: import('ol/geom/Geometry.js').default) => Promise<unknown>} [opts.confirmModify]
+ *   - asked before a modified feature is saved; a falsy result restores the
+ *   original geometry. Without it, changes save right away.
  */
 export function createFeatureEditor({
   source,
@@ -47,12 +53,21 @@ export function createFeatureEditor({
   detailUrl,
   allowCreate,
   onNeedProperties,
+  modifyCondition,
+  confirmModify,
 }) {
   let drawInteraction = null;
   let modifyInteraction = null;
   let snapInteraction = null;
 
-  async function saveFeature(feature, { isNew }) {
+  // original: the geometry before the edit, required unless isNew.
+  async function saveFeature(feature, { isNew, original }) {
+    // The map must not keep showing a geometry the server does not have.
+    const discardEdit = () => {
+      if (isNew) source.removeFeature(feature);
+      else feature.setGeometry(original);
+    };
+
     const geometry = geojsonFormat.writeGeometryObject(feature.getGeometry());
     const payload = { [geomFieldName]: geometry };
 
@@ -84,7 +99,7 @@ export function createFeatureEditor({
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         showValidationError(data);
-        if (isNew) source.removeFeature(feature);
+        discardEdit();
         return;
       }
       if (isNew && data.id != null) feature.setId(data.id);
@@ -92,15 +107,28 @@ export function createFeatureEditor({
       clearValidationError();
     } catch {
       showValidationError('Network error — could not save.');
-      if (isNew) source.removeFeature(feature);
+      discardEdit();
     }
   }
 
   function start() {
-    modifyInteraction = new Modify({ source });
+    modifyInteraction = new Modify({ source, condition: modifyCondition });
     map.addInteraction(modifyInteraction);
+    const originals = new Map();
+    modifyInteraction.on('modifystart', (evt) => {
+      evt.features.forEach((feature) => {
+        originals.set(feature, feature.getGeometry().clone());
+      });
+    });
     modifyInteraction.on('modifyend', (evt) => {
-      evt.features.forEach((feature) => saveFeature(feature, { isNew: false }));
+      evt.features.forEach(async (feature) => {
+        const original = originals.get(feature);
+        if (confirmModify && !(await confirmModify(feature, original))) {
+          feature.setGeometry(original);
+          return;
+        }
+        saveFeature(feature, { isNew: false, original });
+      });
     });
 
     if (allowCreate) {

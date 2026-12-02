@@ -1,7 +1,8 @@
 // A minimal modal prompting for the non-geometry fields a newly-drawn
 // feature needs before it can be saved (e.g. a StudyArea's label/project).
 // Not a full admin-form clone — just enough for the map dashboard's create
-// flow to have somewhere to collect required fields.
+// flow to have somewhere to collect required fields. Without fields it is a
+// plain confirmation. Resolves null on cancel.
 export function promptForFields(title, fields) {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
@@ -53,8 +54,9 @@ export function promptForFields(title, fields) {
     modal.append(actions);
 
     overlay.append(modal);
-    document.body.append(overlay);
-    inputs[fields[0]?.name]?.focus();
+    // In fullscreen, only children of the fullscreen element are visible.
+    (document.fullscreenElement ?? document.body).append(overlay);
+    (inputs[fields[0]?.name] ?? cancelBtn).focus();
 
     function cleanup() {
       overlay.remove();
