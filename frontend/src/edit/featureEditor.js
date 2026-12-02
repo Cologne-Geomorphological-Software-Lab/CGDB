@@ -38,6 +38,9 @@ const doubleClickZoom = map
  * @param {() => Promise<object|null>} [opts.onNeedProperties] - prompts for
  *   the non-geometry fields a new feature needs (e.g. label/project);
  *   resolves null if the user cancels. Required when allowCreate is true.
+ * @param {import('ol/events/condition.js').Condition} [opts.modifyCondition]
+ *   - decides on pointer down whether a drag may start. Defaults to OL's own
+ *   condition (primary button).
  */
 export function createFeatureEditor({
   source,
@@ -47,6 +50,7 @@ export function createFeatureEditor({
   detailUrl,
   allowCreate,
   onNeedProperties,
+  modifyCondition,
 }) {
   let drawInteraction = null;
   let modifyInteraction = null;
@@ -97,7 +101,7 @@ export function createFeatureEditor({
   }
 
   function start() {
-    modifyInteraction = new Modify({ source });
+    modifyInteraction = new Modify({ source, condition: modifyCondition });
     map.addInteraction(modifyInteraction);
     modifyInteraction.on('modifyend', (evt) => {
       evt.features.forEach((feature) => saveFeature(feature, { isNew: false }));

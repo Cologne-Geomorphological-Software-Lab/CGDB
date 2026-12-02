@@ -19,6 +19,15 @@ export const locationsLayer = new VectorLayer({
   zIndex: 10,
 });
 
+// Whether a location is currently drawn as part of a cluster bubble rather
+// than as its own marker. Depends on the zoom level.
+export function isClustered(location) {
+  return clusterSource.getFeatures().some((cluster) => {
+    const inner = cluster.get('features');
+    return inner.length > 1 && inner.includes(location);
+  });
+}
+
 // All fetched location features, unfiltered — the source of truth for
 // ui/filters.js's client-side filtering.
 export async function fetchLocations(url) {
