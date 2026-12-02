@@ -10,6 +10,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Security
+
+- Editing a project, including its member list, needs the role "Principal
+  Investigator" in addition to membership. Other members see the project
+  read-only. This also applies to users who created a project: assign them
+  the role if they should keep editing it. The role group receives the
+  permission on the next `migrate`.
+
 ### Added
 
 - A Docker demo: `docker compose -f compose.demo.yml up` starts CGDB with
