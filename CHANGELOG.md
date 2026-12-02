@@ -27,6 +27,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   the project, as on their own pages. Before, the role alone decided, so a
   "Principal Investigator" could delete them there without the delete
   permission, which is granted separately on the project's page.
+- The form of a raster dataset offers and accepts only scenes of projects
+  the user can view, as the REST API does. Scenes already in a dataset stay
+  there. Datasets may combine projects on purpose; list the links between
+  projects with `RasterDataset.scenes.through.objects.exclude(
+  rasterscene__project=F("rasterdataset__project"))` and remove those that
+  should not exist.
 
 ### Added
 

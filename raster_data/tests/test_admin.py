@@ -17,7 +17,8 @@ from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
 from prototype.models import Project
-from raster_data.models import DataSource, RasterScene
+from prototype.tests.roles import give_role
+from raster_data.models import DataSource, RasterDataset, RasterScene
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -301,4 +302,70 @@ class LocalPathPrecedenceTest(TestCase):
             2,
             "recompute read file (5 bands) instead of corpus_path (2 bands) "
             "- effective_path prefers corpus_path, _local_path_for must too.",
+        )
+
+
+class DatasetSceneScopeTest(TestCase):
+    """The dataset form offers only scenes the user may view."""
+
+    def setUp(self) -> None:
+        self.project = Project.objects.create(title="Own", label="DSO")
+        other_project = Project.objects.create(title="Other", label="DSX")
+        self.own_scene = RasterScene.objects.create(
+            project=self.project, corpus_path="/corpus/own.tif"
+        )
+        self.other_scene = RasterScene.objects.create(
+            project=other_project, corpus_path="/corpus/other.tif"
+        )
+        user = give_role(
+            User.objects.create_user(username="dataset_user", is_staff=True)
+        )
+        for action in ("view", "add", "change"):
+            assign_perm(f"{action}_project", user, self.project)
+        self.client.force_login(user)
+        self.add_url = reverse("admin:raster_data_rasterdataset_add")
+
+    def _save(
+        self, url: str, scenes: list[RasterScene]
+    ) -> _MonkeyPatchedWSGIResponse:
+        return self.client.post(
+            url,
+            {
+                "project": self.project.pk,
+                "name": "Set",
+                "slug": "set",
+                "description": "",
+                "scenes": [scene.pk for scene in scenes],
+            },
+        )
+
+    def test_form_lists_only_visible_scenes(self) -> None:
+        response = self.client.get(self.add_url)
+        self.assertContains(response, "/corpus/own.tif")
+        self.assertNotContains(response, "/corpus/other.tif")
+
+    def test_scene_of_another_project_is_rejected(self) -> None:
+        response = self._save(self.add_url, [self.other_scene])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("scenes", response.context["adminform"].form.errors)
+        self.assertFalse(RasterDataset.objects.exists())
+
+    def test_own_scene_is_accepted(self) -> None:
+        response = self._save(self.add_url, [self.own_scene])
+        self.assertEqual(response.status_code, 302)
+        dataset = RasterDataset.objects.get()
+        self.assertEqual(list(dataset.scenes.all()), [self.own_scene])
+
+    def test_scenes_already_in_the_dataset_survive_saving(self) -> None:
+        dataset = RasterDataset.objects.create(
+            project=self.project, name="Set", slug="set"
+        )
+        dataset.scenes.add(self.other_scene)
+        url = reverse(
+            "admin:raster_data_rasterdataset_change", args=[dataset.pk]
+        )
+        response = self._save(url, [self.own_scene, self.other_scene])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            set(dataset.scenes.all()), {self.own_scene, self.other_scene}
         )
