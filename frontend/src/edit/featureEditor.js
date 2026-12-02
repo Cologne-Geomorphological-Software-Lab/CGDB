@@ -60,7 +60,14 @@ export function createFeatureEditor({
   let modifyInteraction = null;
   let snapInteraction = null;
 
-  async function saveFeature(feature, { isNew }) {
+  // original: the geometry before the edit, required unless isNew.
+  async function saveFeature(feature, { isNew, original }) {
+    // The map must not keep showing a geometry the server does not have.
+    const discardEdit = () => {
+      if (isNew) source.removeFeature(feature);
+      else feature.setGeometry(original);
+    };
+
     const geometry = geojsonFormat.writeGeometryObject(feature.getGeometry());
     const payload = { [geomFieldName]: geometry };
 
@@ -92,7 +99,7 @@ export function createFeatureEditor({
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         showValidationError(data);
-        if (isNew) source.removeFeature(feature);
+        discardEdit();
         return;
       }
       if (isNew && data.id != null) feature.setId(data.id);
@@ -100,7 +107,7 @@ export function createFeatureEditor({
       clearValidationError();
     } catch {
       showValidationError('Network error — could not save.');
-      if (isNew) source.removeFeature(feature);
+      discardEdit();
     }
   }
 
@@ -120,7 +127,7 @@ export function createFeatureEditor({
           feature.setGeometry(original);
           return;
         }
-        saveFeature(feature, { isNew: false });
+        saveFeature(feature, { isNew: false, original });
       });
     });
 

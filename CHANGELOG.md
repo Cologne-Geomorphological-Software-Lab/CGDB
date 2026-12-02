@@ -81,6 +81,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   "Cancel" puts the marker back. Locations inside a cluster can no longer be
   dragged. Before, dragging a cluster moved one of the hidden locations and
   saved it without notice (#333).
+- When saving an edit on the map fails, the location, study area or transect
+  returns to its saved geometry. Before, the map kept showing the unsaved one
+  until the page was reloaded (#333).
 - A page the user may not open shows a styled "Access denied" page inside
   the admin layout, with the sidebar, a way back and a note on what access
   needs (a role group and project membership). Before, it was a bare
