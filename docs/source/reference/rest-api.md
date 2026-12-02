@@ -1,6 +1,6 @@
 # REST API
 
-CGDB exposes most research data through a REST API under `/api/v1/`, next to the Django admin. The interactive documentation (drf-spectacular with Swagger UI) at `/api/v1/schema/swagger-ui/` is the complete, current list of endpoints; this page is an overview.
+CGDB exposes most research data through a REST API under `/api/v1/`, next to the Django admin. The interactive documentation (drf-spectacular with Swagger UI) at `/api/v1/schema/swagger-ui/` is the complete, current list of endpoints; this page is an overview. Responses are JSON; there is no browsable HTML version of the endpoints.
 
 ## Authentication
 

@@ -26,7 +26,7 @@ from unfold.contrib.filters.admin import RelatedDropdownFilter
 from unfold.decorators import display
 
 from field_data.models import Sample
-from prototype.access import scope_to_accessible_projects
+from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
     CreatedUpdatedModelAdminMixin,
     NestedProjectPermissionMixin,
@@ -410,7 +410,7 @@ class RawMeasurementAdmin(
     list_filter = [
         (
             "sample__location__project",
-            RelatedDropdownFilter,
+            VisibleRelatedDropdownFilter,
         ),
         (
             "device",
@@ -447,9 +447,6 @@ class RawMeasurementAdmin(
         clean() still rejects a mismatch.
         """
         if db_field.name == "sample":
-            kwargs["queryset"] = scope_to_accessible_projects(
-                request.user, Sample.objects.all()
-            )
             object_id = (
                 request.resolver_match.kwargs.get("object_id")
                 if request.resolver_match
