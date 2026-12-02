@@ -20,6 +20,7 @@ from prototype.models import Project
 
 if TYPE_CHECKING:
     from django.contrib.admin import ModelAdmin as _AdminBase
+    from django.contrib.admin.options import InlineModelAdmin as _InlineBase
     from django.contrib.auth.models import User
     from django.db.models import ForeignKey, Model
     from django.forms import ModelChoiceField, ModelForm
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
         user: User
 else:
     _AdminBase = object
+    _InlineBase = object
     _ResourceBase = object
 
 
@@ -666,6 +668,55 @@ class HybridProjectPermissionMixin(_AdminBase):
                 msg = "You do not have permission to move this record into that project."
                 raise PermissionDenied(msg)
         super().save_model(request, obj, form, change)
+
+
+class ProjectInlinePermissionMixin(_InlineBase):
+    """Apply the project permissions to rows added or deleted in an inline.
+
+    Django asks an inline only for the role's model permission; the parent's
+    admin class checks the project for the parent, not for the rows below it.
+    List this mixin before the inline class. Changing rows needs no check
+    here, because the parent's form already requires change_project.
+    """
+
+    # Paths from the parent object to its project: a location or study area,
+    # a layer, or a measurement.
+    project_paths: tuple[str, ...] = (
+        "project",
+        "location__project",
+        "sample__location__project",
+    )
+
+    def _parent_allows(
+        self, request: AuthenticatedHttpRequest, action: str, obj: Model | None
+    ) -> bool:
+        """Return True if the user may *action* data in the parent's project.
+
+        *obj* is the parent, or None on the parent's add form, where the
+        project is not known yet and the parent's own checks decide.
+        """
+        if obj is None or request.user.is_superuser:
+            return True
+        project = resolve_project(obj, self.project_paths)
+        return project is not None and has_project_perm(
+            request.user, action, project
+        )
+
+    def has_add_permission(
+        self, request: AuthenticatedHttpRequest, obj: Model | None
+    ) -> bool:
+        """Allow add when the user also has add_project on the parent's project."""
+        return super().has_add_permission(request, obj) and (
+            self._parent_allows(request, "add", obj)
+        )
+
+    def has_delete_permission(
+        self, request: AuthenticatedHttpRequest, obj: Model | None = None
+    ) -> bool:
+        """Allow delete when the user also has delete_project on the parent's project."""
+        return super().has_delete_permission(request, obj) and (
+            self._parent_allows(request, "delete", obj)
+        )
 
 
 class ProjectScopedResourceMixin(_ResourceBase):

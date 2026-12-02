@@ -22,6 +22,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   Behind a reverse proxy that connects over HTTP, such as nginx in front of
   Gunicorn, set `API_NUM_PROXIES = 1` in `local_settings.py` before
   upgrading; otherwise all users share one login limit (#327).
+- Adding and deleting samples, layers, sites, photos, pollen counts and
+  element maps on their parent's page needs the add or delete permission on
+  the project, as on their own pages. Before, the role alone decided, so a
+  "Principal Investigator" could delete them there without the delete
+  permission, which is granted separately on the project's page.
 
 ### Added
 

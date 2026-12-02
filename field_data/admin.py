@@ -33,6 +33,7 @@ from prototype.mixins import (
     HybridProjectPermissionMixin,
     NestedProjectPermissionMixin,
     ProjectBasedPermissionMixin,
+    ProjectInlinePermissionMixin,
     _project_scoped_queryset,
 )
 
@@ -77,7 +78,9 @@ else:
     _AdminBase = object
 
 
-class FieldPhotoTabularInline(GenericTabularInline):
+class FieldPhotoTabularInline(
+    ProjectInlinePermissionMixin, GenericTabularInline
+):
     """Generic tabular inline for FieldPhoto records attached to any model.
 
     FieldPhoto.file lives in protected storage, so the widget's "Currently"
@@ -94,7 +97,7 @@ class FieldPhotoTabularInline(GenericTabularInline):
     ]
 
 
-class SampleTabularInline(TabularInline):
+class SampleTabularInline(ProjectInlinePermissionMixin, TabularInline):
     """Tabular inline for Sample records nested under a Location."""
 
     model = Sample
@@ -110,7 +113,7 @@ class SampleTabularInline(TabularInline):
     ]
 
 
-class SiteStackedInline(StackedInline):
+class SiteStackedInline(ProjectInlinePermissionMixin, StackedInline):
     """Stacked inline for Site records nested under a StudyArea."""
 
     model = Site
@@ -121,7 +124,7 @@ class SiteStackedInline(StackedInline):
     extra = 0
 
 
-class LayerStackedInline(StackedInline):
+class LayerStackedInline(ProjectInlinePermissionMixin, StackedInline):
     """Stacked inline for Layer records nested under a Location."""
 
     model = Layer
