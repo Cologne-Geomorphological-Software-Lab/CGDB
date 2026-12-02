@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 from unittest import mock
 
@@ -11,7 +12,7 @@ from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.models import Permission, User
 from django.contrib.gis.gdal import GDALRaster
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from guardian.shortcuts import assign_perm
@@ -369,3 +370,77 @@ class DatasetSceneScopeTest(TestCase):
         self.assertEqual(
             set(dataset.scenes.all()), {self.own_scene, self.other_scene}
         )
+
+
+class RecomputeMetadataScopeTest(TestCase):
+    """The action reads only corpus files and needs the change permission."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "corpus"
+        self.workdir = Path(tmp.name).resolve() / "workdir"
+        for directory in (self.root, self.workdir):
+            directory.mkdir()
+        settings_override = override_settings(RASTER_CORPUS_ROOT=self.root)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.workdir)
+
+        self.project = Project.objects.create(title="P", label="RMS")
+        self.scene = RasterScene.objects.create(
+            project=self.project, corpus_path=str(self.root / "scene.tif")
+        )
+
+    def _use_relative_path(self) -> None:
+        self.scene.corpus_path = "scene.tif"
+        self.scene.save()
+
+    def _login(self, role: str, *actions: str) -> None:
+        user = give_role(
+            User.objects.create_user(username="recompute", is_staff=True), role
+        )
+        for action in actions:
+            assign_perm(f"{action}_project", user, self.project)
+        self.client.force_login(user)
+
+    def _recompute(self) -> str:
+        """Run the action on the scene and return the stored CRS."""
+        self.client.post(
+            reverse("admin:raster_data_rasterscene_changelist"),
+            {
+                "action": "recompute_metadata_from_file",
+                ACTION_CHECKBOX_NAME: [str(self.scene.pk)],
+            },
+        )
+        self.scene.refresh_from_db()
+        return self.scene.crs
+
+    def test_relative_path_is_read_below_the_corpus_root(self) -> None:
+        self._use_relative_path()
+        _make_geotiff(str(self.root / "scene.tif"))
+        self._login("Researcher", "view", "change")
+        self.assertEqual(self._recompute(), "EPSG:4326")
+
+    def test_working_directory_is_not_read(self) -> None:
+        self._use_relative_path()
+        _make_geotiff(str(self.workdir / "scene.tif"))
+        self._login("Researcher", "view", "change")
+        self.assertEqual(self._recompute(), "")
+
+    def test_link_out_of_the_corpus_is_not_followed(self) -> None:
+        _make_geotiff(str(self.workdir / "outside.tif"))
+        (self.root / "scene.tif").symlink_to(self.workdir / "outside.tif")
+        self._login("Researcher", "view", "change")
+        self.assertEqual(self._recompute(), "")
+
+    def test_role_must_allow_changes(self) -> None:
+        _make_geotiff(str(self.root / "scene.tif"))
+        self._login("Viewer", "view", "change")
+        self.assertEqual(self._recompute(), "")
+
+    def test_project_must_allow_changes(self) -> None:
+        _make_geotiff(str(self.root / "scene.tif"))
+        self._login("Researcher", "view")
+        self.assertEqual(self._recompute(), "")
