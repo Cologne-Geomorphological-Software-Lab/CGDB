@@ -50,3 +50,9 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    ignore:
+      # psycopg2-binary and others have no wheels for 3.15 yet, and the slim
+      # image cannot build them. Raise this together with the Python versions
+      # in tests.yml.
+      - dependency-name: python
+        versions: [">=3.15"]

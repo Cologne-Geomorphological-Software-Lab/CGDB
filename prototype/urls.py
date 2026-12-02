@@ -26,7 +26,7 @@ from geodata.api_views import landform_tile
 from prototype.api_router import router
 from prototype.api_views import ThrottledObtainAuthToken
 from prototype.protected_media import protected_media_view
-from prototype.views import map_dashboard, wms_proxy
+from prototype.views import map_dashboard, throttled_admin_login, wms_proxy
 
 # A styled 403 inside the admin layout instead of Django's bare page (#245).
 handler403 = "prototype.views.permission_denied"
@@ -63,6 +63,8 @@ urlpatterns = [
         ThrottledObtainAuthToken.as_view(),
         name="api_token_auth",
     ),
+    # Before admin.site.urls, whose own login view has no rate limit.
+    path("login/", throttled_admin_login),
     path("", admin.site.urls),
     path("api-auth/", include("rest_framework.urls")),
 ]

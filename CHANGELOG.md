@@ -17,6 +17,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   read-only. This also applies to users who created a project: assign them
   the role if they should keep editing it. The role group receives the
   permission on the next `migrate`.
+- The admin login accepts 30 attempts per hour and client address, and the
+  rate limits no longer trust the `X-Forwarded-For` header by default.
+  Behind a reverse proxy that connects over HTTP, such as nginx in front of
+  Gunicorn, set `API_NUM_PROXIES = 1` in `local_settings.py` before
+  upgrading; otherwise all users share one login limit (#327).
 
 ### Added
 

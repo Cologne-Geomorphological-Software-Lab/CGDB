@@ -20,7 +20,8 @@ Configure `prototype/local_settings.py`:
 
 ## Security and operation
 
-- The REST API is rate-limited (`REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`). The counters live in the database cache, so they hold across all server processes.
+- The REST API is rate-limited (`REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`). The counters live in the database cache, so they hold across all server processes. The admin login has its own limit there (`admin_login`).
+- The limits for logins and anonymous requests count per client address. Set `API_NUM_PROXIES` in `local_settings.py` to the number of reverse proxies that append the client address to `X-Forwarded-For`: `0` (the default) for Apache with mod_wsgi and nothing in front of it, `1` for nginx or Apache in front of Gunicorn or uWSGI. If it is too low, all clients share one limit; if it is too high, clients can evade it.
 - Set up monitoring and logging.
 - Apply security updates regularly.
 - Back up the database regularly. The backup maintenance job does this on demand; see [Data orchestration](orchestration.md).

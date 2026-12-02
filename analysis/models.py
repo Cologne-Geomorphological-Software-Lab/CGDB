@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import json
 from itertools import pairwise
 from pathlib import Path
@@ -362,7 +362,7 @@ class PollenCount(BaseModel):
 
 def current_year() -> int:
     """Return the current calendar year in the Europe/Berlin timezone."""
-    return datetime.datetime.now(tz=ZoneInfo("Europe/Berlin")).date().year
+    return dt.datetime.now(tz=ZoneInfo("Europe/Berlin")).date().year
 
 
 def max_value_current_year(value: int) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
@@ -23,6 +24,7 @@ from django.utils.safestring import mark_safe
 from django.utils.timezone import make_aware, now
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
+from rest_framework.throttling import ScopedRateThrottle
 
 from analysis.models import (
     GenericMeasurement,
@@ -501,6 +503,35 @@ def _build_monthly_performance(
         [f"{MONTH_NAMES[month - 1]} {year}", counts[(year, month)]]
         for year, month in months
     ]
+
+
+class _AdminLoginThrottleScope:
+    """Stand-in for the view argument of ScopedRateThrottle.allow_request()."""
+
+    throttle_scope = "admin_login"
+
+
+def throttled_admin_login(request: HttpRequest) -> HttpResponse:
+    """Serve the admin login, limiting the login attempts per client address.
+
+    The admin login is a plain Django view, so the REST API's throttles never
+    applied to it. Only submitted forms count, not opening the page.
+    """
+    from django.contrib import admin as _admin
+
+    if request.method == "POST":
+        throttle = ScopedRateThrottle()
+        if not throttle.allow_request(request, _AdminLoginThrottleScope()):
+            response = HttpResponse(
+                "Too many login attempts. Try again later.",
+                status=429,
+                content_type="text/plain",
+            )
+            wait = throttle.wait()
+            if wait is not None:
+                response["Retry-After"] = str(math.ceil(wait))
+            return response
+    return _admin.site.login(request)
 
 
 def permission_denied(
