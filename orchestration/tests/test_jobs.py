@@ -406,7 +406,7 @@ class TestCoerceDfColumns:
 
         df = pd.DataFrame({"val": [Opaque()]})
         _coerce_df_columns(df)
-        assert df["val"][0] == "opaque"
+        assert df["val"].tolist() == ["opaque"]
 
     def test_none_values_kept_as_none(self):
         import pandas as pd
@@ -424,7 +424,7 @@ class TestCoerceDfColumns:
 
         df = pd.DataFrame({"val": ["hello"]})
         _coerce_df_columns(df)
-        assert df["val"][0] == "hello"
+        assert df["val"].tolist() == ["hello"]
 
     def test_integers_not_coerced(self):
         import pandas as pd
@@ -433,7 +433,7 @@ class TestCoerceDfColumns:
 
         df = pd.DataFrame({"val": pd.array([42], dtype="int64")})
         _coerce_df_columns(df)
-        assert df["val"][0] == 42
+        assert df["val"].tolist() == [42]
 
     def test_mixed_column_coerces_only_opaque(self):
         import pandas as pd
@@ -446,8 +446,7 @@ class TestCoerceDfColumns:
 
         df = pd.DataFrame({"val": ["keep", Opaque(), None]})
         _coerce_df_columns(df)
-        assert df["val"][0] == "keep"
-        assert df["val"][1] == "x"
+        assert df["val"].tolist()[:2] == ["keep", "x"]
         # pandas may store None as NaN in object columns after apply()
         # pandas-stubs' isna() overload can't narrow to the scalar case here.
         assert df["val"][2] is None or bool(pd.isna(df["val"][2]))
@@ -481,7 +480,7 @@ class TestCoerceDfColumns:
 
         df = pd.DataFrame({"age": [Decimal("12.500"), None]})
         _coerce_df_columns(df)
-        assert df["age"][0] == 12.5
+        assert df["age"].tolist()[0] == 12.5
         assert isinstance(df["age"][0], float)
 
 

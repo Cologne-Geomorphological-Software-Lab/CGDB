@@ -5,6 +5,7 @@ import json
 from django.contrib.gis.db.models.functions import AsGeoJSON
 from django.contrib.gis.geos import Polygon
 from django.db import connection
+from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 from drf_spectacular.types import OpenApiTypes
@@ -92,7 +93,7 @@ class LandformViewSet(ReadOnlyModelViewSet):
             return LandformGeoSerializer
         return LandformListSerializer
 
-    def get_queryset(self) -> object:  # type: ignore[override]
+    def get_queryset(self) -> QuerySet[Landform]:
         """Defer geometry for list actions; return full queryset for detail."""
         if self.action == "retrieve":
             return Landform.objects.all()

@@ -58,6 +58,7 @@ ignore = [
     # --- Style / formatter ---
     "E501",    # Line too long (enforced by line-length above)
     "COM812",  # Trailing comma: ruff-format manages this; COM812 conflicts with the formatter
+    "CPY001",  # Copyright notice per file: LICENSE covers the whole repository
     # --- Django-specific exemptions ---
     "RUF012",  # ClassVar on mutable class attributes: no ruff auto-fix, 211 Django admin/model attrs
     "SLF001",  # Private member accessed: Model._meta is Django's documented API for model metadata
@@ -102,6 +103,10 @@ ignore = [
 "docs/source/conf.py" = ["INP001", "A001", "E402"]
 # make_aware(datetime(...)) is the correct Django DST-safe pattern; naive datetime is only intermediate
 "prototype/views.py" = ["DTZ001"]
+
+[tool.ruff.format]
+# Code blocks in the documentation are laid out by hand.
+exclude = ["*.md"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["prototype", "field_data", "analysis", "orchestration"]

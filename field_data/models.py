@@ -934,10 +934,9 @@ class Location(BaseModel):
                     "Internal data source cannot have a reference assignment."
                 )
                 raise ValidationError(msg)
-        elif self.data_source == "literature":
-            if not self.reference:
-                msg = "Literature data source requires a reference assignment."
-                raise ValidationError(msg)
+        elif self.data_source == "literature" and not self.reference:
+            msg = "Literature data source requires a reference assignment."
+            raise ValidationError(msg)
 
         self._validate_coordinates()
         self._validate_identifier_unique_in_project()
