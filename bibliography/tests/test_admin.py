@@ -13,10 +13,12 @@ from typing import TYPE_CHECKING, cast
 from django.contrib import admin as django_admin
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
 from bibliography.admin import ReferenceAdmin, ReferenceAdminForm
 from bibliography.models import Author, Reference
+from prototype.tests.roles import give_role
 
 if TYPE_CHECKING:
     from prototype.mixins import AuthenticatedHttpRequest
@@ -131,3 +133,77 @@ class ReferenceAdminDeletePermissionTest(TestCase):
                 request, obj=self.reference
             )
         )
+
+
+class AuthorReferenceInlineTest(TestCase):
+    """The author page lists references but does not edit existing ones.
+
+    Changing a reference needs the permission on that record, which only the
+    reference's own page checks (CreatorScopedEditMixin).
+    """
+
+    def setUp(self) -> None:
+        self.author = Author.objects.create(last_name="Doe", first_name="Jo")
+        self.reference = Reference.objects.create(
+            title="Original", year=2020, type="Paper", lead_author=self.author
+        )
+        # The PI role may change and delete references in general, so only
+        # the inline can stop the edits below.
+        user = give_role(
+            User.objects.create_user(username="author_editor", is_staff=True)
+        )
+        self.client.force_login(user)
+        self.url = reverse(
+            "admin:bibliography_author_change", args=[self.author.pk]
+        )
+
+    def _save(self, total: int, **rows: str) -> None:
+        response = self.client.post(
+            self.url,
+            {
+                "last_name": "Doe",
+                "first_name": "Jo",
+                "lead_author-TOTAL_FORMS": str(total),
+                "lead_author-INITIAL_FORMS": "1",
+                "lead_author-0-id": str(self.reference.pk),
+                "lead_author-0-lead_author": str(self.author.pk),
+                "lead_author-0-title": "Original",
+                "lead_author-0-year": "2020",
+                "lead_author-0-type": "Paper",
+                **{f"lead_author-{key}": val for key, val in rows.items()},
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_existing_reference_is_listed_with_a_link(self) -> None:
+        response = self.client.get(self.url)
+        self.assertContains(response, "Original")
+        self.assertContains(
+            response,
+            reverse(
+                "admin:bibliography_reference_change", args=[self.reference.pk]
+            ),
+        )
+
+    def test_existing_reference_cannot_be_changed(self) -> None:
+        self._save(1, **{"0-title": "Changed"})
+        self.reference.refresh_from_db()
+        self.assertEqual(self.reference.title, "Original")
+
+    def test_existing_reference_cannot_be_deleted(self) -> None:
+        self._save(1, **{"0-DELETE": "on"})
+        self.assertTrue(
+            Reference.objects.filter(pk=self.reference.pk).exists()
+        )
+
+    def test_reference_can_be_added(self) -> None:
+        self._save(
+            2,
+            **{
+                "1-lead_author": str(self.author.pk),
+                "1-title": "New",
+                "1-year": "2021",
+                "1-type": "Paper",
+            },
+        )
+        self.assertTrue(Reference.objects.filter(title="New").exists())

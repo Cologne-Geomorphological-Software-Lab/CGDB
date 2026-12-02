@@ -257,13 +257,30 @@ class ReferenceAdmin(CreatorScopedEditMixin, ExportMixin, ModelAdmin):
 
 
 class LeadAuthorReferenceInline(TabularInline):
-    """Inline showing references where this author is the lead author."""
+    """Inline showing references where this author is the lead author.
+
+    New references can be added here. Existing ones are read-only: changing
+    them needs the permission on the single reference, which an inline does
+    not check. The link leads to the reference's own page, which does.
+    """
 
     model = Reference
     fk_name = "lead_author"
     extra = 0
     fields = ["title", "year", "type"]
     show_change_link = True
+
+    def has_change_permission(
+        self, _request: HttpRequest, _obj: Author | None = None
+    ) -> bool:
+        """Never change existing references here, see the class docstring."""
+        return False
+
+    def has_delete_permission(
+        self, _request: HttpRequest, _obj: Author | None = None
+    ) -> bool:
+        """Never delete references here, see the class docstring."""
+        return False
 
 
 class AuthorAdmin(ExportMixin, ModelAdmin):
