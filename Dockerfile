@@ -26,7 +26,9 @@ FROM python:3.14-slim-trixie
 
 # GDAL/GEOS/PROJ for GeoDjango, libpq for psycopg, and a PostgreSQL client
 # new enough to back up the PostGIS 16 server (Debian trixie ships 17).
+# The upgrade brings in Debian security fixes that the base image lacks.
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         binutils \
         gdal-bin \
