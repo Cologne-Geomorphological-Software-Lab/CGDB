@@ -20,21 +20,29 @@ directly sidesteps that entirely.
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.settings import api_settings
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse as TestResponse
 
 # DRF's THROTTLE_RATES is set from api_settings at import time with no type
 # annotation basedpyright can see (unstubbed library) — it's always a dict at
 # runtime.
 _PRODUCTION_RATES = cast("dict[str, str]", ScopedRateThrottle.THROTTLE_RATES)
-_FAST_LOGIN_RATE = {**_PRODUCTION_RATES, "login": "2/min"}
+_FAST_LOGIN_RATE = {
+    **_PRODUCTION_RATES,
+    "login": "2/min",
+    "admin_login": "2/min",
+}
 
 
 @patch.object(ScopedRateThrottle, "THROTTLE_RATES", _FAST_LOGIN_RATE)
@@ -96,3 +104,67 @@ class LoginThrottleProductionRateTest(TestCase):
         assert ThrottledObtainAuthToken.throttle_scope == "login"
         rates = cast("dict[str, str]", ScopedRateThrottle.THROTTLE_RATES)
         assert rates["login"] == "10/hour"
+
+
+@patch.object(ScopedRateThrottle, "THROTTLE_RATES", _FAST_LOGIN_RATE)
+class LoginThrottleClientAddressTest(TestCase):
+    """The client address comes from the server, not from a request header."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _statuses(self) -> list[int]:
+        client = APIClient()
+        responses = [
+            client.post(
+                reverse("api_token_auth"),
+                {"username": "nobody", "password": "wrong"},
+                format="json",
+                headers={"x-forwarded-for": f"10.0.0.{i}"},
+            )
+            for i in range(3)
+        ]
+        return [cast("TestResponse", r).status_code for r in responses]
+
+    def test_changing_x_forwarded_for_does_not_reset_the_limit(self) -> None:
+        assert self._statuses() == [400, 400, 429]
+
+    def test_one_trusted_proxy_separates_clients(self) -> None:
+        with patch.object(api_settings, "NUM_PROXIES", 1):
+            assert self._statuses() == [400, 400, 400]
+
+
+@patch.object(ScopedRateThrottle, "THROTTLE_RATES", _FAST_LOGIN_RATE)
+class AdminLoginThrottleTest(TestCase):
+    def setUp(self) -> None:
+        cache.clear()
+        self.addCleanup(cache.clear)
+        User.objects.create_user(
+            username="admin_login", password="right", is_staff=True
+        )
+        self.url = reverse("admin:login")
+
+    def _login(self, password: str):
+        return self.client.post(
+            self.url, {"username": "admin_login", "password": password}
+        )
+
+    def test_attempts_over_the_rate_return_429(self) -> None:
+        assert [self._login("wrong").status_code for _ in range(2)] == [
+            200,
+            200,
+        ]
+        response = self._login("right")
+        assert response.status_code == 429
+        assert int(response["Retry-After"]) > 0
+        assert "_auth_user_id" not in self.client.session
+
+    def test_login_within_the_rate_works(self) -> None:
+        self._login("wrong")
+        assert self._login("right").status_code == 302
+
+    def test_opening_the_login_page_is_not_limited(self) -> None:
+        assert {self.client.get(self.url).status_code for _ in range(5)} == {
+            200
+        }

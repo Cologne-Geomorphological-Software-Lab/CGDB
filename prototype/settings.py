@@ -319,6 +319,10 @@ REST_FRAMEWORK = {
         # ThrottledObtainAuthToken (prototype/api_views.py) to slow down
         # credential-stuffing against the login endpoint specifically.
         "login": "10/hour",
+        # The admin login form (prototype.views.throttled_admin_login).
+        # Higher than "login", because an institute can share one address
+        # and successful logins count as well.
+        "admin_login": "30/hour",
         # geodata.api_views.landform_tile: each ST_AsMVT query is more
         # expensive than a typical API call, but normal map panning/zooming
         # legitimately requests dozens of tiles per viewport change — wide
@@ -400,12 +404,21 @@ PROTECTED_MEDIA_ROOT = BASE_DIR / "protected_media"
 PROTECTED_MEDIA_SERVER = "django"
 PROTECTED_MEDIA_ACCEL_PREFIX = "/protected-media-internal/"
 
+# Number of reverse proxies in front of Django that append the client address
+# to X-Forwarded-For. The login and API rate limits count per address. With 0
+# the header is ignored and the connecting address counts. Behind a proxy
+# that connects over HTTP (nginx or Apache in front of Gunicorn) set it to 1
+# in local_settings.py, otherwise all clients share one limit.
+API_NUM_PROXIES = 0
+
 try:
     from .local_settings import *  # noqa: F401, F403
 except ImportError:
     import logging
 
     logging.warning("local_settings.py not found; running with locked-down defaults.")
+
+REST_FRAMEWORK["NUM_PROXIES"] = API_NUM_PROXIES
 
 if not globals().get("SECRET_KEY"):
     raise ImproperlyConfigured(

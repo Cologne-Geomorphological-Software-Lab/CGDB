@@ -16,6 +16,11 @@ SECURE_HSTS_PRELOAD = True
 SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
+# Reverse proxies in front of Django that append to X-Forwarded-For: 0 for
+# Apache with mod_wsgi, 1 for nginx or Apache in front of Gunicorn. The login
+# and API rate limits depend on it.
+# API_NUM_PROXIES = 0
+
 DATABASES = {
     "default": {
         "ENGINE": "",
