@@ -66,7 +66,6 @@ urlpatterns = [
     # Before admin.site.urls, whose own login view has no rate limit.
     path("login/", throttled_admin_login),
     path("", admin.site.urls),
-    path("api-auth/", include("rest_framework.urls")),
 ]
 
 if settings.DEBUG:

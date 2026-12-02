@@ -28,6 +28,8 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.decorators import display
 
+from prototype.access import scope_to_accessible_projects
+from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     HybridProjectPermissionMixin,
@@ -429,7 +431,9 @@ class TagFilterMixin(_AdminBase):
         """Filter tag choices to the current model's content type and project."""
         if db_field.name == "tags":
             ct = ContentType.objects.get_for_model(self.model)
-            qs = Tag.objects.filter(content_type=ct)
+            qs = scope_to_accessible_projects(
+                request.user, Tag.objects.filter(content_type=ct)
+            )
             object_id = (
                 request.resolver_match.kwargs.get("object_id")
                 if request.resolver_match
@@ -551,7 +555,7 @@ class LocationAdmin(
         ),
         (
             "project",
-            RelatedDropdownFilter,
+            VisibleRelatedDropdownFilter,
         ),
         (
             "reference",
@@ -559,7 +563,7 @@ class LocationAdmin(
         ),
         (
             "campaign",
-            RelatedDropdownFilter,
+            VisibleRelatedDropdownFilter,
         ),
         (
             "date_of_record",
@@ -726,7 +730,7 @@ class StudyAreaAdmin(
     list_filter = [
         ("climate_koeppen", ChoicesDropdownFilter),
         ("ecozone_schultz", ChoicesDropdownFilter),
-        ("project", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -791,7 +795,7 @@ class SiteAdmin(
     ]
     search_fields = ["label", "study_area__label"]
     list_filter = [
-        ("study_area", RelatedDropdownFilter),
+        ("study_area", VisibleRelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -837,7 +841,7 @@ class CampaignAdmin(ExportMixin, ProjectBasedPermissionMixin, ModelAdmin):
     raw_id_fields = ["project"]
     autocomplete_fields = ["study_areas"]
     list_filter = [
-        ("project", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
         ("date_start", RangeDateFilter),
         ("date_end", RangeDateFilter),
         ("destination_country", RelatedDropdownFilter),
@@ -942,11 +946,11 @@ class LayerAdmin(
     list_filter = [
         (
             "location__project",
-            RelatedDropdownFilter,
+            VisibleRelatedDropdownFilter,
         ),
         (
             "location",
-            RelatedDropdownFilter,
+            VisibleRelatedDropdownFilter,
         ),
     ]
     list_filter_sheet = False
@@ -1020,9 +1024,9 @@ class SampleAdmin(
     ]
     inlines = []
     list_filter = [
-        ("project", RelatedDropdownFilter),
-        ("location__campaign", RelatedDropdownFilter),
-        ("location", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
+        ("location__campaign", VisibleRelatedDropdownFilter),
+        ("location", VisibleRelatedDropdownFilter),
         ("status", ChoicesDropdownFilter),
     ]
     list_filter_sheet = False
@@ -1317,7 +1321,7 @@ class TagAdmin(ExportMixin, ProjectBasedPermissionMixin, ModelAdmin):
     ordering = ["word"]
     list_filter = [
         ("content_type", RelatedDropdownFilter),
-        ("project", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -1401,8 +1405,8 @@ class TransectAdmin(
     list_display = ["identifier", "study_area", "campaign"]
     search_fields = ["identifier", "study_area__label"]
     list_filter = [
-        ("study_area", RelatedDropdownFilter),
-        ("campaign", RelatedDropdownFilter),
+        ("study_area", VisibleRelatedDropdownFilter),
+        ("campaign", VisibleRelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True

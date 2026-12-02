@@ -16,7 +16,8 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.decorators import display
 
-from prototype.mixins import CreatorScopedEditMixin
+from prototype.filters import VisibleRelatedDropdownFilter
+from prototype.mixins import CreatorScopedEditMixin, VisibleChoicesMixin
 
 from .models import Author, Reference, ReferenceKeyword
 from .resources import AuthorResource, ReferenceResource
@@ -106,7 +107,9 @@ class ReferenceAdminForm(forms.ModelForm):
         return cleaned
 
 
-class ReferenceAdmin(CreatorScopedEditMixin, ExportMixin, ModelAdmin):
+class ReferenceAdmin(
+    VisibleChoicesMixin, CreatorScopedEditMixin, ExportMixin, ModelAdmin
+):
     """Admin for the Reference model with tabbed fieldsets and custom list display.
 
     tech debt LBG4: laboratory/geodata's admins use plain staff/model-level
@@ -205,7 +208,7 @@ class ReferenceAdmin(CreatorScopedEditMixin, ExportMixin, ModelAdmin):
         ("lead_author", RelatedDropdownFilter),
         ("year", RangeNumericFilter),
         ("published", ChoicesDropdownFilter),
-        ("project", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True

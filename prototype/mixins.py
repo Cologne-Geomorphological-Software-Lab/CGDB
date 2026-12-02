@@ -22,8 +22,12 @@ if TYPE_CHECKING:
     from django.contrib.admin import ModelAdmin as _AdminBase
     from django.contrib.admin.options import InlineModelAdmin as _InlineBase
     from django.contrib.auth.models import User
-    from django.db.models import ForeignKey, Model
-    from django.forms import ModelChoiceField, ModelForm
+    from django.db.models import ForeignKey, ManyToManyField, Model
+    from django.forms import (
+        ModelChoiceField,
+        ModelForm,
+        ModelMultipleChoiceField,
+    )
     from django.http import HttpRequest
     from import_export.resources import ModelResource as _ResourceBase
 
@@ -127,7 +131,69 @@ class CreatedUpdatedModelAdminMixin(_AdminBase):
         super().save_model(request, obj, form, change)
 
 
-class ProjectBasedPermissionMixin(_AdminBase):
+class VisibleChoicesMixin(_AdminBase):
+    """Offer related records in a form only if the user can view them.
+
+    Applies to every relation whose target is registered with an admin class
+    that uses this mixin too, i.e. to project data and projects; shared
+    catalogues such as devices stay complete. The target's get_queryset()
+    decides what is visible. Values the edited record already has stay
+    selectable, so that saving does not drop them.
+
+    The queryset is also what the form validates against, so raw-id and
+    autocomplete fields reject other records as well. A subclass that passes
+    its own queryset keeps it.
+    """
+
+    def _visible_choices(
+        self,
+        db_field: ForeignKey | ManyToManyField,
+        request: AuthenticatedHttpRequest,
+    ) -> QuerySet | None:
+        """Return the visible records for *db_field*, None for no limit."""
+        related_model = cast("type[Model]", db_field.related_model)
+        related_admin = self.admin_site._registry.get(related_model)
+        if not isinstance(related_admin, VisibleChoicesMixin):
+            return None
+        visible = Q(pk__in=related_admin.get_queryset(request).values("pk"))
+        match = request.resolver_match
+        object_id = match.kwargs.get("object_id") if match else None
+        if object_id:
+            visible |= Q(
+                pk__in=self.model._default_manager.filter(pk=object_id).values(
+                    db_field.name
+                )
+            )
+        return related_model._default_manager.filter(visible)
+
+    def formfield_for_foreignkey(
+        self,
+        db_field: ForeignKey,
+        request: AuthenticatedHttpRequest,
+        **kwargs: object,
+    ) -> ModelChoiceField | None:
+        """Limit the choices of a foreign key, see the class docstring."""
+        if "queryset" not in kwargs:
+            choices = self._visible_choices(db_field, request)
+            if choices is not None:
+                kwargs["queryset"] = choices
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def formfield_for_manytomany(
+        self,
+        db_field: ManyToManyField,
+        request: AuthenticatedHttpRequest,
+        **kwargs: object,
+    ) -> ModelMultipleChoiceField | None:
+        """Limit the choices of a many-to-many field, see the class docstring."""
+        if "queryset" not in kwargs:
+            choices = self._visible_choices(db_field, request)
+            if choices is not None:
+                kwargs["queryset"] = choices
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
+
+
+class ProjectBasedPermissionMixin(VisibleChoicesMixin):
     """Mixin for admin classes that need project-based permissions.
 
     Literature data (data_source='literature') is visible to all users but
@@ -384,7 +450,7 @@ class CreatorScopedEditMixin(_AdminBase):
         return request.user.has_perm(delete_perm, obj)
 
 
-class NestedProjectPermissionMixin(_AdminBase):
+class NestedProjectPermissionMixin(VisibleChoicesMixin):
     """Mixin for admin classes where the project relationship is nested.
 
     For example, layer.location.project. Set project_path to the ORM lookup path.
@@ -541,7 +607,7 @@ class NestedProjectPermissionMixin(_AdminBase):
         super().save_model(request, obj, form, change)
 
 
-class HybridProjectPermissionMixin(_AdminBase):
+class HybridProjectPermissionMixin(VisibleChoicesMixin):
     """Mixin for models with both a direct project FK and an indirect one through location.
 
     For example, Sample which can have project or location.project.

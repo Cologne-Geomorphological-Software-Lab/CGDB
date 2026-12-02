@@ -16,7 +16,11 @@ from unfold.contrib.filters.admin import (
 from unfold.decorators import display
 
 from .access import has_model_perm, sync_member_permissions
-from .mixins import AUDIT_READONLY_FIELDS, GuardianPermissionMixin
+from .mixins import (
+    AUDIT_READONLY_FIELDS,
+    GuardianPermissionMixin,
+    VisibleChoicesMixin,
+)
 from .models import (
     Project,
     ProjectUserObjectPermission,
@@ -192,7 +196,7 @@ class ResearcherAdmin(PermissionBasedModelAdmin, ModelAdmin):
         return [str(obj), "", "?"]
 
 
-class ProjectAdmin(PermissionBasedModelAdmin, ModelAdmin):
+class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
     """Admin for Project with Guardian permissions and member permission syncing."""
 
     save_on_top = True

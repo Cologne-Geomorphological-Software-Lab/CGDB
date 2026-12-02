@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
@@ -12,13 +12,12 @@ from unfold.decorators import display
 
 if TYPE_CHECKING:
     from django.contrib.admin.options import _FieldsetSpec
-    from django.db.models import ManyToManyField, QuerySet
-    from django.forms import ModelMultipleChoiceField
+    from django.db.models import QuerySet
     from django.http import HttpRequest
 
     from prototype.mixins import AuthenticatedHttpRequest
 
-from prototype.access import scope_to_accessible_projects
+from prototype.filters import VisibleRelatedFilter
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
@@ -101,7 +100,7 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         "file_link",
         "project",
     )
-    list_filter = ("data_source", "project", "crs")
+    list_filter = ("data_source", ("project", VisibleRelatedFilter), "crs")
     search_fields = ("corpus_path", "file", "crs")
     autocomplete_fields = ("data_source",)
     fieldsets = cast(
@@ -272,7 +271,7 @@ class RasterDatasetAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         "scene_count",
         "project",
     )
-    list_filter = ("project",)
+    list_filter = (("project", VisibleRelatedFilter),)
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ("scenes",)
@@ -293,32 +292,6 @@ class RasterDatasetAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
             ),
         ),
     )
-
-    def formfield_for_manytomany(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
-        self,
-        db_field: ManyToManyField[Any, Any],
-        request: AuthenticatedHttpRequest,
-        **kwargs: object,
-    ) -> ModelMultipleChoiceField[Any] | None:
-        """Offer only scenes the user may view, as the API does.
-
-        Scenes already in the dataset stay selectable. Otherwise saving the
-        form would drop those of projects the user cannot view.
-        """
-        if db_field.name == "scenes" and not request.user.is_superuser:
-            scenes = scope_to_accessible_projects(
-                request.user, RasterScene.objects.all()
-            )
-            match = request.resolver_match
-            dataset_id = match.kwargs.get("object_id") if match else None
-            if dataset_id:
-                scenes |= RasterScene.objects.filter(
-                    pk__in=RasterDataset.scenes.through.objects.filter(
-                        rasterdataset_id=dataset_id
-                    ).values("rasterscene_id")
-                )
-            kwargs["queryset"] = scenes
-        return super().formfield_for_manytomany(db_field, request, **kwargs)
 
     @display(description="Scenes")
     def scene_count(self, obj: RasterDataset) -> int:

@@ -43,6 +43,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   `RASTER_CORPUS_ROOT`, as its validation always assumed. Before, it read
   relative to the server's working directory, which could be a file outside
   the corpus. Links that lead out of the corpus are not followed.
+- Filters and forms in the admin list and accept only records of projects
+  the user can view. Before, they named the projects, campaigns, study
+  areas, sites, transects, locations, samples, layers, tags and raw
+  measurements of every project. Values a record already has stay
+  selectable (#345).
 
 ### Added
 
@@ -63,6 +68,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The REST API answers in JSON only. Its browsable HTML pages and their
+  login at `/api-auth/` are gone, because their forms listed the records of
+  every project. Use Swagger UI at `/api/v1/schema/swagger-ui/` instead
+  (#345).
 - The DuckDB export writes list and dict values (`GrainSize.classes`,
   `measured_data`) as JSON text and decimal values (`RadiocarbonDating.age`)
   as floats. Before, lists arrived as Python reprs such as `[0.04, 0.05]`
