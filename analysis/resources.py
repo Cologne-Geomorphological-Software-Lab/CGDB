@@ -25,7 +25,7 @@ class LuminescenceDatingResource(
 ):
     """Import/export resource for LuminescenceDating."""
 
-    project_path = "sample__location__project"
+    project_path = "sample__project"
 
     sample = fields.Field(
         column_name="sample",
@@ -160,7 +160,7 @@ class RadiocarbonDatingResource(
 ):
     """Import/export resource for RadiocarbonDating."""
 
-    project_path = "sample__location__project"
+    project_path = "sample__project"
 
     sample = fields.Field(
         column_name="sample",
@@ -205,7 +205,7 @@ class GrainSizeResource(ProjectScopedResourceMixin, resources.ModelResource):
     "file" for every imported row instead of trusting a CSV column.
     """
 
-    project_path = "sample__location__project"
+    project_path = "sample__project"
 
     sample = fields.Field(
         column_name="sample",
