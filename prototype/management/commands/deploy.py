@@ -28,7 +28,9 @@ Usage:
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -80,7 +82,11 @@ class Command(BaseCommand):
         self._check_clean_working_tree()
         backup_path = self._backup_database(dry_run=dry_run)
 
-        self._run(["uv", "sync"], dry_run=dry_run)
+        self._run(
+            ["uv", "sync"],
+            dry_run=dry_run,
+            extra_env={"UV_PYTHON": self._deployment_python()},
+        )
 
         # See module docstring: one-shot build, not a running server.
         # collectstatic below needs this to have already run so it has
@@ -246,21 +252,40 @@ class Command(BaseCommand):
         self.stdout.write(f"Backup written to {output_path}")
         return str(output_path)
 
+    def _deployment_python(self) -> str:
+        """Return the interpreter `uv sync` must keep for the venv.
+
+        .python-version pins the interpreter for CI and development. Without
+        an override, `uv sync` follows it here too and rebuilds the venv on a
+        Python that mod_wsgi is not linked against (#306). Resolved, because
+        uv may replace the venv that sys.executable lies in.
+        """
+        return os.environ.get("UV_PYTHON") or str(
+            Path(sys.executable).resolve()
+        )
+
     def _run(
         self,
         cmd: list[str],
         *,
         dry_run: bool,
         cwd: Path | str | None = None,
+        extra_env: dict[str, str] | None = None,
     ) -> None:
         """Print, and unless dry_run, execute an OS-level deploy step."""
-        printable = " ".join(cmd)
+        extra_env = extra_env or {}
+        printable = " ".join(
+            [*(f"{key}={value}" for key, value in extra_env.items()), *cmd]
+        )
         if dry_run:
             self.stdout.write(f"==> Would run: {printable}")
             return
         self.stdout.write(f"==> {printable}")
         subprocess.run(  # noqa: S603 — fixed, code-defined argv; no user input
-            cmd, check=True, cwd=cwd if cwd is not None else settings.BASE_DIR
+            cmd,
+            check=True,
+            cwd=cwd if cwd is not None else settings.BASE_DIR,
+            env={**os.environ, **extra_env},
         )
 
     def _service_exists(self, service: str) -> bool:
