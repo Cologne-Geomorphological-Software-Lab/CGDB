@@ -43,12 +43,21 @@ sudo python manage.py deploy
 
 1. a clean-working-tree check
 2. a database backup before migrating (SQLite copy or `pg_dump`, whichever is active)
-3. `uv sync`
+3. `uv sync`, on the Python interpreter the deployment already uses (see below)
 4. `npm ci && npm run build`, which compiles the map dashboard's frontend to `static/dist/` and exits (see [Frontend](../getting-started/installation.md#frontend-map-dashboard))
 5. `migrate`
 6. `move_protected_media`, which moves uploads and backups left under `MEDIA_ROOT` by versions before 2.0.2 (see [Protected files](protected-files.md))
 7. `collectstatic`
 8. a restart of both services, followed by a check that each is `active` afterwards, not only that the restart command succeeded
+
+`.python-version` sets the interpreter for CI and development, not for the server. `manage.py deploy` keeps the one it was started with, because mod_wsgi only works with the Python version it was built for. To change it, install a mod_wsgi built for the new version, rebuild the virtual environment, and then deploy from it:
+
+```bash
+sudo UV_PYTHON=/usr/bin/python3.15 uv sync
+sudo python manage.py deploy
+```
+
+Always set `UV_PYTHON` when you run `uv sync` by hand on the server; without it, uv follows `.python-version`. If `UV_PYTHON` is set when `manage.py deploy` runs, the command uses that value instead.
 
 On a failed migration, the error message names the backup's path so you can decide whether to restore it; nothing is rolled back automatically. Before the confirmation prompt, the command lists staff users without a role group, who can't see any project data (see [Roles and projects](roles-and-projects.md)).
 

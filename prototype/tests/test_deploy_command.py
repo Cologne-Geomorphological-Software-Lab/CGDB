@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import sys
+import tempfile
 from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -159,7 +163,7 @@ class DeployCommandTests(TestCase):
         ]
         assert effectful_calls == []
         stdout = stdout_io.getvalue()
-        assert "Would run: uv sync" in stdout
+        assert "uv sync" in stdout
         assert "Would run: manage.py move_protected_media" in stdout
         assert "Would run: sudo systemctl restart apache2" in stdout
         assert "Would check apache2 is active" in stdout
@@ -290,6 +294,71 @@ class DeployCommandTests(TestCase):
         assert "apache2: active" in stdout
         assert "cgdb-dagster-daemon: active" in stdout
         assert stderr_io.getvalue() == ""
+
+
+class DeployInterpreterTests(TestCase):
+    """`uv sync` keeps the interpreter the deployment runs on.
+
+    .python-version would otherwise make it rebuild the venv on a Python
+    that mod_wsgi is not linked against (#306)."""
+
+    def _deploy(self, *args: str, uv_python: str | None = None):
+        """Run deploy; return its output and the subprocess.run mock."""
+        env = {k: v for k, v in os.environ.items() if k != "UV_PYTHON"}
+        if uv_python is not None:
+            env["UV_PYTHON"] = uv_python
+        subprocess_run = MagicMock(side_effect=_subprocess_side_effect())
+        stdout_io = StringIO()
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch(
+                "prototype.management.commands.deploy.subprocess.run",
+                subprocess_run,
+            ),
+            patch("prototype.management.commands.deploy.call_command"),
+            patch(f"{_MAINT}._is_sqlite", return_value=True),
+            patch(f"{_MAINT}._backup_sqlite", return_value="backup.gz"),
+        ):
+            call_command(
+                "deploy", "--yes", *args, stdout=stdout_io, stderr=StringIO()
+            )
+        return stdout_io.getvalue(), subprocess_run
+
+    def _sync_env(self, subprocess_run: MagicMock) -> dict[str, str]:
+        (call,) = [
+            c
+            for c in subprocess_run.call_args_list
+            if c.args[0] == ["uv", "sync"]
+        ]
+        return call.kwargs["env"]
+
+    def test_sync_uses_the_running_interpreter(self):
+        _, subprocess_run = self._deploy()
+        env = self._sync_env(subprocess_run)
+        assert env["UV_PYTHON"] == str(Path(sys.executable).resolve())
+        # Added to the environment, not replacing it: uv needs PATH.
+        assert env["PATH"] == os.environ["PATH"]
+
+    def test_symlinked_venv_python_is_resolved_to_its_base(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve() / "python3.14"
+            base.touch()
+            link = Path(tmp) / "venv-python"
+            try:
+                link.symlink_to(base)
+            except OSError:
+                self.skipTest("creating symlinks is not permitted here")
+            with patch.object(sys, "executable", str(link)):
+                _, subprocess_run = self._deploy()
+        assert self._sync_env(subprocess_run)["UV_PYTHON"] == str(base)
+
+    def test_uv_python_set_by_the_operator_wins(self):
+        _, subprocess_run = self._deploy(uv_python="/opt/python3.15")
+        assert self._sync_env(subprocess_run)["UV_PYTHON"] == "/opt/python3.15"
+
+    def test_dry_run_prints_the_interpreter(self):
+        output, _ = self._deploy("--dry-run", uv_python="/opt/python3.15")
+        assert "Would run: UV_PYTHON=/opt/python3.15 uv sync" in output
 
 
 class StaffWithoutRoleWarningTests(TestCase):
