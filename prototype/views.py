@@ -309,7 +309,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
     ]
     measurement_totals = [
         _total_and_period(
-            _scope(m.objects.all(), "sample__location__project", project_ids),
+            _scope(m.objects.all(), "sample__project", project_ids),
             since,
             now,
         )
@@ -397,7 +397,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
                             {
                                 "data": _build_monthly_performance(
                                     [GenericMeasurement, GrainSize],
-                                    "sample__location__project",
+                                    "sample__project",
                                     project_ids,
                                 ),
                                 "borderColor": "var(--color-primary-700)",
@@ -415,7 +415,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
                             {
                                 "data": _build_monthly_performance(
                                     [LuminescenceDating, RadiocarbonDating],
-                                    "sample__location__project",
+                                    "sample__project",
                                     project_ids,
                                 ),
                                 "borderColor": "var(--color-primary-300)",
@@ -471,8 +471,8 @@ def _build_monthly_performance(
     month, so N models cost N queries total instead of 12*N. If
     *project_ids* is set, every model's queryset is additionally filtered
     via *project_lookup* (the field path from that model back to Project,
-    e.g. "project" for Sample, "sample__location__project" for
-    measurement models) — see stat_data's F14 fix.
+    e.g. "project" for Sample, "sample__project" for measurement models) —
+    see stat_data's F14 fix.
     """
     today = now()
     months = [

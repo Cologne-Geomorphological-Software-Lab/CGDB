@@ -750,7 +750,7 @@ class ProjectInlinePermissionMixin(_InlineBase):
     project_paths: tuple[str, ...] = (
         "project",
         "location__project",
-        "sample__location__project",
+        "sample__project",
     )
 
     def _parent_allows(

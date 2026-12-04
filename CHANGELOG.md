@@ -91,6 +91,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Project members can add, edit and import measurements for samples that have
+  a project but no location. The admin now takes the project from the sample,
+  as the REST API does, also in lists, on the dashboard and in the project
+  filter of raw measurements. Before, such measurements were hidden from
+  everyone but superusers (#338).
 - `manage.py deploy` keeps the Python interpreter the deployment runs on.
   Before, `uv sync` followed `.python-version`, could rebuild the virtual
   environment on Python 3.13 and left a server whose mod_wsgi uses another

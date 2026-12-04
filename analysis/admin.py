@@ -381,7 +381,7 @@ class RawMeasurementAdmin(
     list_fullwidth = True
     warn_unsaved_form = True
     # The measurement's own project, as in the API and the file download.
-    # Not "sample__location__project": sample is a ManyToManyField, so that
+    # Not a path through sample: that is a ManyToManyField, so such a
     # path never reached a project, and the object checks fell back to the
     # role permission alone, letting a view-only member change and delete.
     project_path = "project"
@@ -409,7 +409,7 @@ class RawMeasurementAdmin(
     filter_horizontal = ["sample"]
     list_filter = [
         (
-            "sample__location__project",
+            "project",
             VisibleRelatedDropdownFilter,
         ),
         (
@@ -534,7 +534,7 @@ class CountingAdmin(
 
     change_form_show_cancel_button = True
     warn_unsaved_form = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     inlines = [PollenCountInline]
     list_display = ["type"]
     list_fullwidth = True
@@ -566,7 +566,7 @@ class LuminescenceDatingAdmin(
     """Admin for LuminescenceDating with tabbed fieldsets and color-coded display columns."""
 
     resource_classes = [LuminescenceDatingResource]
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     save_on_top = True
     change_form_show_cancel_button = True
     compressed_fields = True
@@ -709,12 +709,8 @@ class LuminescenceDatingAdmin(
     )
 
     def get_queryset(self, request: AuthenticatedHttpRequest) -> QuerySet:
-        """Return queryset with sample location and project pre-fetched."""
-        return (
-            super()
-            .get_queryset(request)
-            .select_related("sample__location__project")
-        )
+        """Return queryset with the sample and its project pre-fetched."""
+        return super().get_queryset(request).select_related("sample__project")
 
 
 class RadiocarbonDatingAdmin(
@@ -727,7 +723,7 @@ class RadiocarbonDatingAdmin(
 
     resource_classes = [RadiocarbonDatingResource]
     change_form_show_cancel_button = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     raw_id_fields = ["sample"]
     list_fullwidth = True
     list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
@@ -745,7 +741,7 @@ class CosmogenicNuclideDatingAdmin(
     change_form_show_cancel_button = True
     warn_unsaved_form = True
     compressed_fields = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     list_fullwidth = True
     list_display = [
         "lab_id",
@@ -991,7 +987,7 @@ class GrainSizeAdmin(
     change_form_show_cancel_button = True
     warn_unsaved_form = True
     compressed_fields = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     form = GrainSizeImportForm
 
     list_fullwidth = True
@@ -1241,7 +1237,7 @@ class GenericMeasurementAdmin(
     change_form_show_cancel_button = True
     warn_unsaved_form = True
     compressed_fields = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     resource_classes = [GenericMeasurementResource]
 
     list_display = ["parameter__token", "method", "value_with_error"]
@@ -1349,7 +1345,7 @@ class MicroXRFAdmin(
     """Admin for MicroXRFMeasurement with element map inlines."""
 
     change_form_show_cancel_button = True
-    project_path = "sample__location__project"
+    project_path = "sample__project"
     list_fullwidth = True
     list_display = ["measurement_date", "method"]
     raw_id_fields = ["sample"]
