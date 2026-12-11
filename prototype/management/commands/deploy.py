@@ -29,6 +29,7 @@ Usage:
 from __future__ import annotations
 
 import os
+import stat
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -43,6 +44,22 @@ if TYPE_CHECKING:
     from argparse import ArgumentParser
 
 _SERVICES = ("apache2", "cgdb-dagster-daemon")
+
+
+def _reachable_by_all_users(path: Path) -> bool:
+    """Whether every user, including the service user, can run *path*.
+
+    Each directory above it and the file itself need the execute bit for
+    "others". A missing path counts as unreachable, so the check fails
+    closed.
+    """
+    try:
+        return all(
+            part.stat().st_mode & stat.S_IXOTH
+            for part in (*reversed(path.parents), path)
+        )
+    except OSError:
+        return False
 
 
 class Command(BaseCommand):
@@ -74,6 +91,9 @@ class Command(BaseCommand):
 
         # Before the prompt, so the operator can still abort and assign roles.
         self._warn_about_staff_without_role()
+        # Before the prompt and the backup, and in --dry-run too, so a
+        # trial run already shows the problem.
+        self._check_deployment_python()
 
         if not dry_run and not options["yes"] and not self._confirm():
             self.stdout.write("Aborted.")
@@ -263,6 +283,31 @@ class Command(BaseCommand):
         return os.environ.get("UV_PYTHON") or str(
             Path(sys.executable).resolve()
         )
+
+    def _check_deployment_python(self) -> None:
+        """Refuse a root deploy onto an interpreter the services cannot run.
+
+        `sudo uv run python manage.py deploy` without UV_PYTHON runs on
+        root's own uv-managed Python under /root/.local. `uv sync` would
+        then build the venv on it, the service user cannot enter /root,
+        and systemd fails with 203/EXEC. Without root, or with UV_PYTHON
+        set, the operator chose the interpreter and nothing is checked.
+        """
+        geteuid = getattr(os, "geteuid", None)
+        if geteuid is None or geteuid() != 0 or os.environ.get("UV_PYTHON"):
+            return
+        python = self._deployment_python()
+        if _reachable_by_all_users(Path(python)):
+            return
+        msg = (
+            "Deploying as root without UV_PYTHON would rebuild the virtual"
+            f" environment on {python}, which the service user cannot"
+            " reach, so the services would fail to start (systemd"
+            " 203/EXEC). Set UV_PYTHON to the system interpreter, e.g."
+            " `sudo UV_PYTHON=/usr/bin/python3 uv run python manage.py"
+            " deploy`. See docs/source/operations/deployment.md."
+        )
+        raise CommandError(msg)
 
     def _run(
         self,

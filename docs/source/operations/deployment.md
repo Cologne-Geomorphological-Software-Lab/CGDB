@@ -59,6 +59,12 @@ sudo python manage.py deploy
 
 Always set `UV_PYTHON` when you run `uv sync` by hand on the server; without it, uv follows `.python-version`. If `UV_PYTHON` is set when `manage.py deploy` runs, the command uses that value instead.
 
+Started through `sudo uv run`, the command may run on root's own uv-managed Python under `/root/.local`. A virtual environment built on it does not start: the service user cannot enter `/root`, and systemd reports `203/EXEC`. When `deploy` runs as root without `UV_PYTHON` on an interpreter that not every user can reach, it therefore stops before the backup and names the interpreter it found. Set `UV_PYTHON` to the system interpreter:
+
+```bash
+sudo UV_PYTHON=/usr/bin/python3 uv run python manage.py deploy
+```
+
 On a failed migration, the error message names the backup's path so you can decide whether to restore it; nothing is rolled back automatically. Before the confirmation prompt, the command lists staff users without a role group, who can't see any project data (see [Roles and projects](roles-and-projects.md)).
 
 The command needs a person at the keyboard: it asks for confirmation (skip with `--yes`), and no cron job, webhook or CI step starts it. `--dry-run` prints every step without executing anything, for example to review it before the first real run on a server. The implementation is in `prototype/management/commands/deploy.py`.
