@@ -8,6 +8,7 @@ import tempfile
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 from django.core.management import call_command
@@ -302,15 +303,27 @@ class DeployInterpreterTests(TestCase):
     .python-version would otherwise make it rebuild the venv on a Python
     that mod_wsgi is not linked against (#306)."""
 
-    def _deploy(self, *args: str, uv_python: str | None = None):
-        """Run deploy; return its output and the subprocess.run mock."""
+    def _deploy(
+        self,
+        *args: str,
+        uv_python: str | None = None,
+        euid: int = 1000,
+        subprocess_run: MagicMock | None = None,
+    ):
+        """Run deploy; return its output and the subprocess.run mock.
+
+        *euid* is the effective user id the command sees; os.geteuid does
+        not exist on Windows, hence create=True.
+        """
         env = {k: v for k, v in os.environ.items() if k != "UV_PYTHON"}
         if uv_python is not None:
             env["UV_PYTHON"] = uv_python
-        subprocess_run = MagicMock(side_effect=_subprocess_side_effect())
+        if subprocess_run is None:
+            subprocess_run = MagicMock(side_effect=_subprocess_side_effect())
         stdout_io = StringIO()
         with (
             patch.dict(os.environ, env, clear=True),
+            patch("os.geteuid", return_value=euid, create=True),
             patch(
                 "prototype.management.commands.deploy.subprocess.run",
                 subprocess_run,
@@ -355,6 +368,51 @@ class DeployInterpreterTests(TestCase):
     def test_uv_python_set_by_the_operator_wins(self):
         _, subprocess_run = self._deploy(uv_python="/opt/python3.15")
         assert self._sync_env(subprocess_run)["UV_PYTHON"] == "/opt/python3.15"
+
+    def test_root_without_uv_python_on_a_private_interpreter_aborts(self):
+        private = "/root/.local/share/uv/python/cpython-3.14/bin/python3.14"
+        subprocess_run = MagicMock(side_effect=_subprocess_side_effect())
+        with (
+            patch.object(sys, "executable", private),
+            self.assertRaises(CommandError) as ctx,
+        ):
+            self._deploy(euid=0, subprocess_run=subprocess_run)
+        message = str(ctx.exception)
+        assert str(Path(private).resolve()) in message
+        assert "UV_PYTHON=/usr/bin/python3" in message
+        assert all(
+            c.args[0] != ["uv", "sync"] for c in subprocess_run.call_args_list
+        )
+
+    def test_root_with_uv_python_deploys(self):
+        private = "/root/.local/share/uv/python/cpython-3.14/bin/python3.14"
+        with patch.object(sys, "executable", private):
+            _, subprocess_run = self._deploy(
+                euid=0, uv_python="/usr/bin/python3"
+            )
+        env = self._sync_env(subprocess_run)
+        assert env["UV_PYTHON"] == "/usr/bin/python3"
+
+    def test_non_root_deploys_on_its_own_interpreter(self):
+        private = "/home/deploy/.local/bin/python3.14"
+        with patch.object(sys, "executable", private):
+            _, subprocess_run = self._deploy(euid=1000)
+        env = self._sync_env(subprocess_run)
+        assert env["UV_PYTHON"] == str(Path(private).resolve())
+
+    @skipUnless(os.name == "posix", "needs POSIX permission bits")
+    def test_root_on_a_system_interpreter_deploys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = Path(tmp).resolve() / "bin"
+            bindir.mkdir()
+            python = bindir / "python3"
+            python.touch()
+            # TemporaryDirectory creates 700; open it up like /usr/bin.
+            for part in (bindir.parent, bindir, python):
+                part.chmod(0o755)
+            with patch.object(sys, "executable", str(python)):
+                _, subprocess_run = self._deploy(euid=0)
+        assert self._sync_env(subprocess_run)["UV_PYTHON"] == str(python)
 
     def test_dry_run_prints_the_interpreter(self):
         output, _ = self._deploy("--dry-run", uv_python="/opt/python3.15")

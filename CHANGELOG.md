@@ -143,6 +143,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- `manage.py deploy` run as root without `UV_PYTHON` stops when its
+  interpreter lies where the service user cannot reach it, for example
+  root's own uv-managed Python under `/root/.local` after
+  `sudo uv run python manage.py deploy`. Before, it rebuilt the virtual
+  environment on that interpreter, and the services failed to start with
+  systemd error 203/EXEC. The message names the interpreter and says to
+  set `UV_PYTHON` to the system interpreter.
 - A sample's location, layer, parent sample and project must agree. A layer
   must belong to the sample's location, a subsample must have its parent's
   location, project and layer (or no layer), and a sample cannot be its own
