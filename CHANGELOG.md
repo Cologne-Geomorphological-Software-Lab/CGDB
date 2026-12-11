@@ -65,8 +65,25 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   the admin, the API, the table import and export, and existing datings
   keep an empty value. A date without its uncertainty could not be
   calibrated or published (#194).
+- Researchers have their own given name, family name, email address and
+  organisation, so people who never log in, such as external partners,
+  former staff or co-authors, can be entered without a user account.
+  Organisations (universities, labs, companies) have their own admin page;
+  the role groups may view, add and change them. A filled ORCID must be
+  unique, and the admin warns when a new researcher has the same name as an
+  existing one (#355).
 
 ### Changed
+
+- A researcher's name no longer comes from the linked user. The upgrade
+  copies first and last name from the user once; later changes to the user
+  do not carry over. Researchers without a user, or whose user has no last
+  name, get the family name "(unnamed)": list them with
+  `manage.py list_unnamed_researchers` and enter their names in the admin.
+  If two researchers share an ORCID, `migrate` stops and names it; merge or
+  correct the records and run it again. The sidebar shows "Researchers" to
+  everyone who may view them, no longer only to those who may view user
+  accounts (#355).
 
 - The REST API answers in JSON only. Its browsable HTML pages and their
   login at `/api-auth/` are gone, because their forms listed the records of

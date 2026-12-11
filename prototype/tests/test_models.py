@@ -23,25 +23,24 @@ from prototype.models import Project, Researcher, ResearchGroup
 class ResearcherStrTest(SimpleTestCase):
     """Unit tests for Researcher.__str__ – no DB required."""
 
-    def _make_researcher(self, last_name: str, first_name: str):
-        user = User(last_name=last_name, first_name=first_name)
-        r = Researcher()
-        r.user = user
-        return r
-
-    def test_str_normal_user(self):
-        r = self._make_researcher("Schmidt", "Anna")
+    def test_str_family_and_given_name(self):
+        r = Researcher(family_name="Schmidt", given_name="Anna")
         self.assertEqual(str(r), "Schmidt, Anna")
 
-    def test_str_empty_names(self):
-        r = self._make_researcher("", "")
-        self.assertEqual(str(r), ", ")
+    def test_str_family_name_only(self):
+        """A single name shows without a dangling comma."""
+        r = Researcher(family_name="Suharto")
+        self.assertEqual(str(r), "Suharto")
 
-    def test_str_with_none_user(self):
-        """A researcher without a linked user gets a placeholder label."""
-        r = Researcher()
-        r.user = None
-        self.assertEqual(str(r), "Researcher (no user)")
+    def test_str_without_user_uses_own_name(self):
+        r = Researcher(family_name="Okafor", given_name="Ngozi", user=None)
+        self.assertEqual(str(r), "Okafor, Ngozi")
+
+    def test_str_ignores_the_user_name(self):
+        """The name belongs to the person; a renamed login does not change it."""
+        user = User(last_name="Other", first_name="Login")
+        r = Researcher(family_name="Schmidt", given_name="Anna", user=user)
+        self.assertEqual(str(r), "Schmidt, Anna")
 
 
 # ===========================================================================

@@ -132,7 +132,13 @@ def _ensure_accounts(password: str) -> tuple[User, User]:
 
 def _create_project(pi: User, viewer: User) -> Project:
     researcher, _ = Researcher.objects.get_or_create(
-        user=pi, defaults={"academic_rank": "D", "position": "WiMa"}
+        user=pi,
+        defaults={
+            "given_name": pi.first_name,
+            "family_name": pi.last_name,
+            "academic_rank": "D",
+            "position": "WiMa",
+        },
     )
     group, _ = ResearchGroup.objects.get_or_create(
         label=GROUP_LABEL, defaults={"head_of_group": researcher}
