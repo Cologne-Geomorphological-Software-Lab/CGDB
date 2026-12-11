@@ -536,6 +536,40 @@ class ExposureType(BaseModel):
         return f"{self.main_type}: {self.name_en} ({self.abbreviation})"
 
 
+class DrillingMethod(BaseModel):
+    """How a borehole was drilled, e.g. percussion corer or hand auger.
+
+    A lookup maintained by administrators: no fixed list ships with the
+    code. Every role may view the entries, only superusers edit them
+    (#359).
+
+    Attributes:
+        abbreviation (CharField): Short form, e.g. "PC".
+        name_ger (CharField): German name.
+        name_en (CharField): English name.
+        liner_possible (BooleanField): Whether the method can drill with a
+            closed liner. Location.clean() rejects `liner` for methods
+            that cannot.
+    """
+
+    abbreviation = models.CharField(max_length=10)
+    name_ger = models.CharField(max_length=100)
+    name_en = models.CharField(max_length=100)
+    liner_possible = models.BooleanField(
+        default=False,
+        help_text="Can this method drill with a closed liner?",
+    )
+
+    class Meta:
+        """Ordering of DrillingMethod."""
+
+        ordering = ["name_en"]
+
+    def __str__(self) -> str:
+        """Return the English name and abbreviation."""
+        return f"{self.name_en} ({self.abbreviation})"
+
+
 # Coordinate-system constants shared with the admin form validation.
 _SRID_WGS84 = 4326
 _UTM_N_SRID_MIN = 32601  # WGS84 UTM Zone 1N
@@ -635,7 +669,8 @@ class Location(BaseModel):
         transect (ForeignKey): Reference to the associated Transect.
         processor (ForeignKey): Reference to the Researcher who processed the location.
         exposure_type (ForeignKey): Reference to the associated ExposureType.
-        liner (BooleanField): Indicates if the location was drilled using a closed liner.
+        drilling_method (ForeignKey): How a borehole was drilled. Boreholes only.
+        liner (BooleanField): Whether a borehole was drilled with a closed liner. Boreholes only.
         sampling (BooleanField): Indicates if samples were taken at the location.
         gradient_upslope (FloatField): Gradient upslope value.
         gradient_downslope (FloatField): Gradient downslope value.
@@ -834,9 +869,19 @@ class Location(BaseModel):
         blank=True,
         null=True,
     )
+    drilling_method = models.ForeignKey(
+        DrillingMethod,
+        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        help_text="How the borehole was drilled. Boreholes only.",
+    )
     liner = models.BooleanField(
         default=False,
-        help_text="Was the location drilled using a closed liner?",
+        help_text=(
+            "Drilled with a closed liner (as opposed to an open sampler)?"
+            " Boreholes only."
+        ),
     )
     sampling = models.BooleanField(
         default=False,
@@ -940,6 +985,41 @@ class Location(BaseModel):
 
         self._validate_coordinates()
         self._validate_identifier_unique_in_project()
+        self._validate_drilling()
+
+    @property
+    def is_borehole(self) -> bool:
+        """Whether the exposure type is a borehole (main type "B")."""
+        return (
+            self.exposure_type is not None
+            and self.exposure_type.main_type == "B"
+        )
+
+    def _validate_drilling(self) -> None:
+        """Allow drilling method and liner only where they mean something.
+
+        Both describe how a borehole was drilled, so outcrops, excavations
+        and locations without an exposure type carry neither, and a liner
+        needs a method that can use one (#359).
+        """
+        errors: dict[str, str] = {}
+        if not self.is_borehole:
+            if self.drilling_method is not None:
+                errors["drilling_method"] = (
+                    "Only boreholes have a drilling method."
+                )
+            if self.liner:
+                errors["liner"] = "Only boreholes are drilled with a liner."
+        elif (
+            self.liner
+            and self.drilling_method is not None
+            and not self.drilling_method.liner_possible
+        ):
+            errors["liner"] = (
+                f"{self.drilling_method} does not drill with a liner."
+            )
+        if errors:
+            raise ValidationError(errors)
 
     def _validate_coordinates(self) -> None:
         """Check the coordinate ranges and that PROJ can transform them."""
@@ -1221,6 +1301,166 @@ class Layer(BaseModel):
             raise ValidationError({"location": msg})
 
 
+class CoreSection(BaseModel):
+    """A kept part of a borehole's core, e.g. one liner segment or half.
+
+    A 12 m core is stored as several segments, often split lengthwise into
+    an archive and a working half that end up in different boxes. A sample
+    taken from kept core material points to its section (`Sample.core_section`);
+    samples taken in the field point only to the location (#359).
+
+    Attributes:
+        location (ForeignKey): The borehole. Cannot change once samples or
+            halves refer to the section.
+        identifier (CharField): Segment name or number, e.g. "3" or "C3".
+        depth_top (DecimalField): Drilled top depth in cm, like sample
+            depths. Core loss and compaction are not modelled.
+        depth_bottom (DecimalField): Drilled bottom depth in cm.
+        half (CharField): Whole section, or its archive or working half.
+        split_from (ForeignKey): For a half, the whole section it was split
+            from. Halves share location, identifier and depths with it.
+        note (TextField): Free remarks, e.g. on the state of the material.
+    """
+
+    WHOLE = "whole"
+    ARCHIVE = "archive"
+    WORKING = "working"
+    HALF_CHOICES = [
+        (WHOLE, "Whole"),
+        (ARCHIVE, "Archive half"),
+        (WORKING, "Working half"),
+    ]
+    _DEPTH_HELP = (
+        "Drilled depth in cm, like sample depths. Core loss and compaction"
+        " are not corrected."
+    )
+
+    location = models.ForeignKey(
+        Location,
+        on_delete=models.RESTRICT,
+        related_name="core_sections",
+        help_text="The borehole this section comes from.",
+    )
+    identifier = models.CharField(max_length=40)
+    depth_top = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        help_text=_DEPTH_HELP,
+    )
+    depth_bottom = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        help_text=_DEPTH_HELP,
+    )
+    half = models.CharField(max_length=10, choices=HALF_CHOICES, default=WHOLE)
+    split_from = models.ForeignKey(
+        "self",
+        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        related_name="halves",
+        help_text="For a half: the whole section it was split from.",
+    )
+    note = models.TextField(blank=True)
+
+    class Meta:
+        """Uniqueness and ordering of CoreSection."""
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["location", "identifier", "half"],
+                name="unique_core_section_half_per_location",
+            ),
+        ]
+        ordering = ["location", "depth_top", "identifier", "half"]
+
+    def __str__(self) -> str:
+        """Return location and identifier, plus the half if split."""
+        label = f"{self.location}-{self.identifier}"
+        if self.half != self.WHOLE:
+            label += f" ({self.get_half_display().lower()})"  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+        return label
+
+    def clean(self) -> None:
+        """Check borehole, depths, halves and the location lock."""
+        errors: dict[str, list[str]] = {}
+        if self.location_id is not None and not self.location.is_borehole:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            errors.setdefault("location", []).append(
+                "Core sections belong to boreholes only."
+            )
+        if (
+            self.depth_top is not None
+            and self.depth_bottom is not None
+            and self.depth_top >= self.depth_bottom
+        ):
+            errors.setdefault("depth_bottom", []).append(
+                "The bottom depth must be greater than the top depth."
+            )
+        self._check_half(errors)
+        self._check_location_unchanged(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_half(self, errors: dict[str, list[str]]) -> None:
+        """A half is split from a whole section and matches it."""
+        source = self.split_from
+        if source is None:
+            if self.half != self.WHOLE:
+                errors.setdefault("split_from", []).append(
+                    "A half needs the whole section it was split from."
+                )
+            return
+        if self.half == self.WHOLE or source.half != self.WHOLE:
+            errors.setdefault("split_from", []).append(
+                "Only an archive or working half is split from a whole"
+                " section."
+            )
+            return
+        differing = [
+            field
+            for field in (
+                "location",
+                "identifier",
+                "depth_top",
+                "depth_bottom",
+            )
+            if getattr(self, field) != getattr(source, field)
+        ]
+        if differing:
+            errors.setdefault("split_from", []).append(
+                f"A half has the {', '.join(differing)} of the section it"
+                f" was split from ({source})."
+            )
+
+    def _check_location_unchanged(self, errors: dict[str, list[str]]) -> None:
+        """Refuse a location change once samples or halves refer to it."""
+        if self.pk is None:
+            return
+        stored = (
+            CoreSection.objects.filter(pk=self.pk)
+            .values_list("location_id", flat=True)
+            .first()
+        )
+        if stored is None or stored == self.location_id:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            return
+        has_halves = CoreSection.objects.filter(split_from_id=self.pk).exists()
+        has_samples = Sample.objects.filter(core_section_id=self.pk).exists()
+        if has_halves or has_samples:
+            errors.setdefault("location", []).append(
+                "The location of this section cannot change while samples"
+                " or halves refer to it."
+            )
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Validate on every save path, then save."""
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
 class Sample(BaseModel):
     """Model representing a Sample that belongs to a Project.
 
@@ -1234,6 +1474,8 @@ class Sample(BaseModel):
         description (CharField): Description of the sample.
         material (CharField): Material of the sample.
         layer (ForeignKey): Reference to the layer where the sample was found.
+        core_section (ForeignKey): The kept core section the sample was taken
+            from. Empty for samples taken in the field.
         depth_top (DecimalField): Depth at the top of the sample (in cm). For literature data with only midpoint, use same value as depth_bottom.
         depth_bottom (DecimalField): Depth at the bottom of the sample (in cm). For literature data with only midpoint, use same value as depth_top.
         depth_mid (property): Midpoint depth of the sample, automatically calculated from top and bottom values.
@@ -1242,17 +1484,20 @@ class Sample(BaseModel):
 
     Business Logic:
         - Sample needs either a project OR a location (or both)
-        - Location, layer, parent sample and project must agree: the layer
-          belongs to the location, a subsample has its parent's location,
-          project and layer (or no layer), and a sample is never its own
-          ancestor (#357)
-        - Empty fields are filled from the parent, then the layer, then
-          the location
-        - A sample with subsamples changes location or layer only together
-          with them, through field_data.consistency.move_sample_with_subsamples
+        - Location, layer, core section, parent sample and project must
+          agree: layer and core section belong to the location, the sample
+          lies within the core section's depths, a subsample has its
+          parent's location, project, layer and core section (or a half
+          split from it), and a sample is never its own ancestor (#357)
+        - Empty fields are filled from the parent, then the layer or core
+          section, then the location
+        - A sample with subsamples changes location, layer or core section
+          only together with them, through
+          field_data.consistency.move_sample_with_subsamples
 
     Methods:
-        clean(): Checks that location, layer, parent and project agree.
+        clean(): Checks that location, layer, core section, parent and
+            project agree.
         save(): Fills empty fields from related records, then validates.
     """
 
@@ -1322,6 +1567,17 @@ class Sample(BaseModel):
         blank=True,
         null=True,
     )
+    core_section = models.ForeignKey(
+        CoreSection,
+        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        related_name="samples",
+        help_text=(
+            "The kept core section the sample was taken from. Leave empty"
+            " for samples taken in the field."
+        ),
+    )
     weight = models.DecimalField(
         max_digits=6,
         decimal_places=2,
@@ -1382,16 +1638,20 @@ class Sample(BaseModel):
         The rules (numbered as in issue #357):
 
         - K1: the layer belongs to the sample's location.
+        - K2: the core section belongs to the sample's location.
         - K3: a subsample has its parent's location and project.
-        - K4: a subsample has its parent's layer, or none.
+        - K4: a subsample has its parent's layer, or none, and its parent's
+          core section, a half split from it, or none.
         - K5: the parent is neither the sample itself nor a descendant.
+        - K6: the sample's depths lie within the core section's.
         - K8: the project is the location's project.
 
-        K3 and K4 compare only fields that are set on both sides; save()
-        fills empty fields from the parent before it validates.
+        K3, K4 and K6 compare only values that are set on both sides;
+        save() fills empty fields from the parent before it validates.
 
-        Changing location or layer of a sample that has subsamples is
-        refused: use move_sample_with_subsamples() to move them together.
+        Changing location, layer or core section of a sample that has
+        subsamples is refused: use move_sample_with_subsamples() to move
+        them together.
         """
         if not self.project and not self.location:
             msg = "Sample must have either a project or a location."
@@ -1399,6 +1659,8 @@ class Sample(BaseModel):
 
         errors: dict[str, list[str]] = {}
         self._check_layer(errors)
+        if self.core_section is not None:
+            self._check_core_section(self.core_section, errors)
         self._check_project(errors)
         if self.parent is not None:
             self._check_parent(self.parent, errors)
@@ -1416,6 +1678,33 @@ class Sample(BaseModel):
             errors.setdefault("layer", []).append(
                 f"Layer {self.layer} belongs to location"
                 f" {self.layer.location}, not to {self.location}."
+            )
+
+    def _check_core_section(
+        self, section: CoreSection, errors: dict[str, list[str]]
+    ) -> None:
+        """K2 and K6: the core section fits location and depths."""
+        if (
+            self.location is not None
+            and section.location_id != self.location.pk  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+        ):
+            errors.setdefault("core_section", []).append(
+                f"Core section {section} belongs to location"
+                f" {section.location}, not to {self.location}."
+            )
+        outside = (
+            self.depth_top is not None
+            and section.depth_top is not None
+            and self.depth_top < section.depth_top
+        ) or (
+            self.depth_bottom is not None
+            and section.depth_bottom is not None
+            and self.depth_bottom > section.depth_bottom
+        )
+        if outside:
+            errors.setdefault("core_section", []).append(
+                f"The sample's depths lie outside core section {section}"
+                f" ({section.depth_top}-{section.depth_bottom} cm)."
             )
 
     def _check_project(self, errors: dict[str, list[str]]) -> None:
@@ -1449,6 +1738,25 @@ class Sample(BaseModel):
                     f" subsample must have the same {field} or leave it"
                     " empty."
                 )
+        self._check_parent_core_section(parent, errors)
+
+    def _check_parent_core_section(
+        self, parent: Sample, errors: dict[str, list[str]]
+    ) -> None:
+        """K4: a subsample comes from the parent's section or a half of it."""
+        own_section = self.core_section
+        parent_section = parent.core_section
+        if (
+            own_section is not None
+            and parent_section is not None
+            and own_section != parent_section
+            and own_section.split_from_id != parent_section.pk  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+        ):
+            errors.setdefault("core_section", []).append(
+                f"Parent sample {parent} comes from core section"
+                f" {parent_section}; a subsample must come from the same"
+                " section, a half split from it, or leave it empty."
+            )
 
     def _is_own_ancestor(self, parent: Sample) -> bool:
         """K5: True if *parent* is this sample or one of its descendants.
@@ -1468,19 +1776,20 @@ class Sample(BaseModel):
         return False
 
     def _check_subsamples_follow(self, errors: dict[str, list[str]]) -> None:
-        """Refuse a location or layer change while subsamples exist."""
+        """Refuse a location, layer or core section change with subsamples."""
         if self.pk is None or self._moving_subtree:
             return
+        fields = ("location", "layer", "core_section")
         stored = (
             Sample.objects.filter(pk=self.pk)
-            .values_list("location_id", "layer_id")
+            .values_list(*(f"{field}_id" for field in fields))
             .first()
         )
         if stored is None:
             return
         changed = [
             field
-            for field, old in zip(("location", "layer"), stored, strict=True)
+            for field, old in zip(fields, stored, strict=True)
             if old != getattr(self, f"{field}_id")
         ]
         if not changed:
@@ -1500,30 +1809,37 @@ class Sample(BaseModel):
                 )
 
     def _fill_from_relations(self) -> None:
-        """Fill empty fields from parent, then layer, then location.
+        """Fill empty fields from parent, then layer or core section, then location.
 
         Only empty fields are filled. A value that disagrees stays as it
         is, so clean() reports the conflict instead of hiding it.
         """
         if self.parent is not None:
             self._fill_from_parent(self.parent)
-        if self.layer is not None and self.location is None:
-            self.location = self.layer.location
+        if self.location is None:
+            source = self.layer or self.core_section
+            if source is not None:
+                self.location = source.location
         if self.location and self.location.project and not self.project:
             self.project = self.location.project
 
     def _fill_from_parent(self, parent: Sample) -> None:
-        """Take location, project and layer from *parent* where empty.
+        """Take location, project, layer and core section from *parent*.
 
-        The layer is only taken when the sample sits at the parent's
-        location; at another location clean() reports the conflict.
+        Only empty fields are filled. Layer and core section are only
+        taken when the sample sits at the parent's location; at another
+        location clean() reports the conflict.
         """
         if self.location is None:
             self.location = parent.location
         if self.project is None:
             self.project = parent.project
-        if self.layer is None and self.location == parent.location:
+        if self.location != parent.location:
+            return
+        if self.layer is None:
             self.layer = parent.layer
+        if self.core_section is None:
+            self.core_section = parent.core_section
 
     def save(self, *args: object, **kwargs: object) -> None:
         """Fill empty fields from related records, then validate and save."""

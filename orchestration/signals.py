@@ -27,6 +27,9 @@ _DEFAULT_DUCKDB_CONFIGS = [
     ("analysis", "Parameter", "dim"),
     ("field_data", "Location", "dim"),
     ("field_data", "Layer", "dim"),
+    # Targets of Sample.core_section and Location.drilling_method (#359).
+    ("field_data", "CoreSection", "dim"),
+    ("field_data", "DrillingMethod", "dim"),
     ("field_data", "Campaign", "dim"),
     ("field_data", "StudyArea", "dim"),
     ("prototype", "Project", "dim"),

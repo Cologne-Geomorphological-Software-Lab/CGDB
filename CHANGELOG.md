@@ -81,8 +81,27 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   after upgrading so that the groups receive the new permissions. Storage
   locations are the first part of sample logistics; what is stored where
   follows with the custody history (#358).
+- Boreholes record how they were drilled. Drilling methods are a list that
+  superusers keep in the admin; every role can choose from it. A liner
+  requires a method that can drill with one.
+- Core sections record the kept parts of a borehole's core: segments and
+  their archive and working halves, with drilled depths. The admin action
+  "Split into halves" creates both halves and keeps the whole section for
+  samples taken before the split. A sample taken from kept core points to
+  its section, which must belong to the sample's location and contain its
+  depths; a subsample comes from its parent's section or a half of it.
+  Locations show whether core material is kept, and the API lists
+  sections at `/api/v1/core-sections/` and drilling methods at
+  `/api/v1/drilling-methods/`. The DuckDB export includes both. Run
+  `manage.py create_permission_groups` after upgrading so that the groups
+  receive the new permissions (#359).
 
 ### Changed
+
+- "Liner" can only be set on boreholes. Locations of other exposure types
+  or without one that have it set fail on their next save: list them with
+  `manage.py list_misplaced_liners` before upgrading and give them the
+  borehole exposure type or clear the liner (#359).
 
 - A researcher's name no longer comes from the linked user. The upgrade
   copies first and last name from the user once; later changes to the user

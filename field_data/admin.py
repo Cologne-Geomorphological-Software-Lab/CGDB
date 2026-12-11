@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING, Any
 
 from django import forms as django_forms
 from django.contrib import messages
+from django.contrib.admin import SimpleListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis import admin
 from django.core.exceptions import PermissionDenied
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from import_export.admin import ExportMixin, ImportExportMixin
@@ -39,13 +41,15 @@ from prototype.mixins import (
     _project_scoped_queryset,
 )
 
-from .consistency import move_sample_with_subsamples
+from .consistency import move_sample_with_subsamples, split_core_section
 from .models import (
     _SRID_WGS84,
     _UTM_N_SRID_MIN,
     _UTM_S_SRID_MIN,
     Campaign,
+    CoreSection,
     Country,
+    DrillingMethod,
     ExposureType,
     FieldPhoto,
     Layer,
@@ -229,6 +233,44 @@ class ExposureTypeAdmin(ImportExportMixin, ModelAdmin):
     ]
     list_filter_sheet = False
     list_filter_submit = True
+
+
+class DrillingMethodAdmin(ModelAdmin):
+    """Admin for drilling methods; every role views, superusers edit."""
+
+    change_form_show_cancel_button = True
+    list_fullwidth = True
+    list_display = ["name_en", "name_ger", "abbreviation", "liner_possible"]
+    list_filter = ["liner_possible"]
+    search_fields = ["name_en", "name_ger", "abbreviation"]
+    readonly_fields = AUDIT_READONLY_FIELDS
+
+
+class HasCoreSectionsFilter(SimpleListFilter):
+    """Filter locations by whether core material is kept."""
+
+    title = "core material kept"
+    parameter_name = "has_core_sections"
+
+    def lookups(
+        self,
+        request: object,  # noqa: ARG002 — signature fixed by SimpleListFilter
+        model_admin: object,  # noqa: ARG002 — see above
+    ) -> list[tuple[str, str]]:
+        """Offer yes and no."""
+        return [("yes", "Yes"), ("no", "No")]
+
+    def queryset(
+        self,
+        request: object,  # noqa: ARG002 — signature fixed by SimpleListFilter
+        queryset: QuerySet[Any],
+    ) -> QuerySet[Any]:
+        """Keep locations with or without core sections."""
+        if self.value() == "yes":
+            return queryset.filter(has_core_sections=True)
+        if self.value() == "no":
+            return queryset.filter(has_core_sections=False)
+        return queryset
 
 
 class BulkTagForm(django_forms.Form):
@@ -470,6 +512,18 @@ def _srid_choices() -> list[tuple[int, str]]:
     ]
 
 
+class CoreSectionTabularInline(ProjectInlinePermissionMixin, TabularInline):
+    """Core sections on a borehole's page."""
+
+    model = CoreSection
+    fk_name = "location"
+    tab = True
+    extra = 0
+    show_change_link = True
+    fields = ["identifier", "half", "depth_top", "depth_bottom", "note"]
+    readonly_fields = ["half"]
+
+
 class LocationAdminForm(django_forms.ModelForm):  # type: ignore[type-arg]
     """ModelForm for Location with a SRID dropdown instead of a raw integer field."""
 
@@ -538,6 +592,7 @@ class LocationAdmin(
         "reference",
         "campaign",
         "date_of_record",
+        "has_core_sections",
     ]
     raw_id_fields = [
         "project",
@@ -570,15 +625,32 @@ class LocationAdmin(
             "date_of_record",
             RangeDateFilter,
         ),
+        ("drilling_method", RelatedDropdownFilter),
+        HasCoreSectionsFilter,
     ]
     list_filter_sheet = False
     list_filter_submit = True
 
     inlines = [
         LayerStackedInline,
+        CoreSectionTabularInline,
         SampleTabularInline,
         FieldPhotoTabularInline,
     ]
+
+    def get_inlines(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest, obj: Location | None
+    ) -> list[Any]:
+        """Show core sections only on boreholes."""
+        inlines = list(super().get_inlines(request, obj))
+        if obj is None or not obj.is_borehole:
+            inlines.remove(CoreSectionTabularInline)
+        return inlines
+
+    @display(description="Core kept", boolean=True)
+    def has_core_sections(self, obj: Location) -> bool:
+        """Whether core material of this location is kept."""
+        return bool(getattr(obj, "has_core_sections", False))
 
     search_fields = ["identifier", "campaign__label"]
 
@@ -634,12 +706,23 @@ class LocationAdmin(
     def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
     ) -> QuerySet[Location]:
-        """Return queryset with related project, campaign, and reference pre-fetched."""
-        return (
+        """Return queryset with related records and has_core_sections.
+
+        has_core_sections says whether core material is kept. It is
+        independent of `liner`: a lined borehole may have no kept material
+        and an open sampler's material may be kept in trays (#359).
+        """
+        queryset: QuerySet[Location] = (
             super()
             .get_queryset(request)
             .select_related("project", "campaign", "reference")
+            .annotate(
+                has_core_sections=Exists(
+                    CoreSection.objects.filter(location=OuterRef("pk"))
+                )
+            )
         )
+        return queryset
 
     fieldsets = (
         (
@@ -678,7 +761,8 @@ class LocationAdmin(
                 "classes": ["tab"],
                 "fields": (
                     ("study_site", "transect"),
-                    ("liner", "sampling"),
+                    ("drilling_method", "liner"),
+                    "sampling",
                 ),
             },
         ),
@@ -1072,6 +1156,112 @@ class LayerAdmin(
         return queryset, may_have_duplicates
 
 
+class CoreSectionAdmin(
+    ExportMixin,
+    NestedProjectPermissionMixin,
+    ModelAdmin,
+):
+    """Kept core sections of boreholes; access follows the borehole."""
+
+    change_form_show_cancel_button = True
+    list_fullwidth = True
+    project_path = "location__project"
+    list_display = [
+        "location",
+        "identifier",
+        "half",
+        "depth_top",
+        "depth_bottom",
+    ]
+    list_filter = [
+        ("location", VisibleRelatedDropdownFilter),
+        ("half", ChoicesDropdownFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
+    search_fields = ["identifier", "location__identifier"]
+    raw_id_fields = ["location", "split_from"]
+    readonly_fields = AUDIT_READONLY_FIELDS
+    actions = ["split_into_halves"]
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    ("location", "identifier"),
+                    ("depth_top", "depth_bottom"),
+                    ("half", "split_from"),
+                    "note",
+                    ("created_by", "created_at"),
+                    ("updated_by", "modified_at"),
+                ),
+            },
+        ),
+    )
+
+    def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest
+    ) -> QuerySet[CoreSection]:
+        """Fetch the borehole along, for the list and __str__."""
+        return super().get_queryset(request).select_related("location")
+
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Offer only the sample's own borehole's sections on its form.
+
+        A convenience: Sample.clean() rejects a section of another
+        location on every path (rule K2, #357).
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        sample = _sample_autocomplete_source(
+            request, self.admin_site, "core_section"
+        )
+        if sample is not None and sample.location_id is not None:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            queryset = queryset.filter(location_id=sample.location_id)  # pyright: ignore[reportAttributeAccessIssue]  # see above
+        return queryset, may_have_duplicates
+
+    @admin.action(description="Split into halves", permissions=["change"])
+    def split_into_halves(
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[CoreSection],
+    ) -> None:
+        """Create an archive and a working half for each whole section.
+
+        The whole section stays: samples taken before the split refer to
+        it. Sections that are halves or already split are skipped.
+        """
+        split = skipped = 0
+        for section in queryset.filter(half=CoreSection.WHOLE):
+            if not self.has_change_permission(request, section) or (
+                section.halves.exists()  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+            ):
+                skipped += 1
+                continue
+            split_core_section(section)
+            split += 1
+        skipped += queryset.exclude(half=CoreSection.WHOLE).count()
+        if split:
+            self.message_user(
+                request,
+                f"{split} section(s) split into archive and working halves.",
+                messages.SUCCESS,
+            )
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped} section(s) skipped: halves, already split, or"
+                " no permission to change them.",
+                messages.WARNING,
+            )
+
+
 class MoveSamplesForm(django_forms.Form):
     """Target of the "Move with subsamples" action."""
 
@@ -1082,6 +1272,12 @@ class MoveSamplesForm(django_forms.Form):
         queryset=Layer.objects.none(),
         required=False,
         label="New layer",
+        help_text="Optional. Must belong to the new location.",
+    )
+    core_section = django_forms.ModelChoiceField(
+        queryset=CoreSection.objects.none(),
+        required=False,
+        label="New core section",
         help_text="Optional. Must belong to the new location.",
     )
 
@@ -1097,16 +1293,20 @@ class MoveSamplesForm(django_forms.Form):
         self.fields["layer"].queryset = Layer.objects.filter(  # type: ignore[attr-defined]
             location__in=location_qs
         ).select_related("location")
+        self.fields["core_section"].queryset = CoreSection.objects.filter(  # type: ignore[attr-defined]
+            location__in=location_qs
+        ).select_related("location")
 
     def clean(self) -> dict[str, Any]:
-        """Check that the layer belongs to the chosen location."""
+        """Check that layer and core section belong to the new location."""
         cleaned = super().clean() or {}
         location = cleaned.get("location")
-        layer = cleaned.get("layer")
-        if location and layer and layer.location_id != location.pk:
-            self.add_error(
-                "layer", f"Layer {layer} does not belong to {location}."
-            )
+        for field in ("layer", "core_section"):
+            target = cleaned.get(field)
+            if location and target and target.location_id != location.pk:
+                self.add_error(
+                    field, f"{target} does not belong to {location}."
+                )
         return cleaned
 
 
@@ -1133,6 +1333,7 @@ class SampleAdmin(
         "processor",
         "parent",
         "layer",
+        "core_section",
         "type",
     ]
     list_display = [
@@ -1195,7 +1396,8 @@ class SampleAdmin(
                 "fields": (
                     ("type", "material"),
                     ("depth_top", "depth_bottom", "depth_mid"),
-                    ("layer", "weight"),
+                    ("layer", "core_section"),
+                    "weight",
                     "description",
                 ),
             },
@@ -1313,12 +1515,7 @@ class SampleAdmin(
         if "_apply_move" in request.POST:
             form = MoveSamplesForm(location_qs, request.POST)
             if form.is_valid():
-                self._apply_move(
-                    request,
-                    queryset,
-                    form.cleaned_data["location"],
-                    form.cleaned_data["layer"],
-                )
+                self._apply_move(request, queryset, form.cleaned_data)
                 if skipped:
                     self.message_user(
                         request,
@@ -1349,15 +1546,18 @@ class SampleAdmin(
         self,
         request: AuthenticatedHttpRequest,
         queryset: QuerySet[Sample],
-        location: Location,
-        layer: Layer | None,
+        target: dict[str, Any],
     ) -> None:
         """Move each selected tree and report the result per tree.
 
-        A selected sample whose ancestor is selected too moves with that
-        ancestor's tree, not on its own.
+        *target* is the cleaned MoveSamplesForm: location, layer and core
+        section. A selected sample whose ancestor is selected too moves
+        with that ancestor's tree, not on its own.
         """
         from django.core.exceptions import ValidationError
+
+        location = target["location"]
+        layer = target["layer"]
 
         selected = list(queryset.order_by("identifier"))
         selected_ids = {sample.pk for sample in selected}
@@ -1366,7 +1566,9 @@ class SampleAdmin(
             if _has_ancestor_in(sample, selected_ids):
                 continue
             try:
-                moved = move_sample_with_subsamples(sample, location, layer)
+                moved = move_sample_with_subsamples(
+                    sample, location, layer, target["core_section"]
+                )
             except ValidationError as exc:
                 self.message_user(
                     request,
@@ -1720,6 +1922,8 @@ class TransectAdmin(
 admin.site.register(Country, CountryAdmin)
 admin.site.register(Province, ProvinceAdmin)
 admin.site.register(ExposureType, ExposureTypeAdmin)
+admin.site.register(DrillingMethod, DrillingMethodAdmin)
+admin.site.register(CoreSection, CoreSectionAdmin)
 admin.site.register(Campaign, CampaignAdmin)
 admin.site.register(StudyArea, StudyAreaAdmin)
 admin.site.register(Site, SiteAdmin)

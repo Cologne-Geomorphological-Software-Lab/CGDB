@@ -4,6 +4,8 @@ from rest_framework.routers import DefaultRouter
 
 from .api_views import (
     CampaignViewSet,
+    CoreSectionViewSet,
+    DrillingMethodViewSet,
     ExposureTypeViewSet,
     LayerViewSet,
     LocationViewSet,
@@ -19,8 +21,12 @@ router.register(r"samples", SampleViewSet, basename="sample")
 router.register(r"campaigns", CampaignViewSet, basename="campaign")
 router.register(r"study-areas", StudyAreaViewSet, basename="studyarea")
 router.register(r"layers", LayerViewSet, basename="layer")
+router.register(r"core-sections", CoreSectionViewSet, basename="coresection")
 router.register(r"transects", TransectViewSet, basename="transect")
 router.register(
     r"exposure-types", ExposureTypeViewSet, basename="exposuretype"
 )
 router.register(r"sample-types", SampleTypeViewSet, basename="sampletype")
+router.register(
+    r"drilling-methods", DrillingMethodViewSet, basename="drillingmethod"
+)

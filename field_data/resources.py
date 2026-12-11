@@ -8,6 +8,7 @@ from prototype.mixins import ProjectScopedResourceMixin
 from .models import (
     Campaign,
     Country,
+    DrillingMethod,
     ExposureType,
     Location,
     Project,
@@ -27,6 +28,11 @@ class LocationResource(ProjectScopedResourceMixin, resources.ModelResource):
         column_name="exposure_type",
         attribute="exposure_type",
         widget=ForeignKeyWidget(ExposureType, field="name_en"),
+    )
+    drilling_method = fields.Field(
+        column_name="drilling_method",
+        attribute="drilling_method",
+        widget=ForeignKeyWidget(DrillingMethod, field="name_en"),
     )
     campaign = fields.Field(
         column_name="campaign",
@@ -55,6 +61,7 @@ class LocationResource(ProjectScopedResourceMixin, resources.ModelResource):
             "easting",
             "northing",
             "exposure_type",
+            "drilling_method",
             "gradient_downslope",
             "gradient_upslope",
             "identifier",
