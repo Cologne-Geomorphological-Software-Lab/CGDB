@@ -44,6 +44,7 @@ _ALL_DOMAIN = [
     "field_data.location",
     "field_data.sample",
     "field_data.layer",
+    "field_data.coresection",
     "field_data.campaign",
     "field_data.studyarea",
     "field_data.site",
@@ -91,13 +92,16 @@ _ALL_DOMAIN = [
 ]
 
 # Shared registers that every role may read but no role edits. Landforms
-# are maintained by superusers (e.g. via the import_landforms command);
-# storage locations by the "Laboratory" domain group below.
+# and drilling methods are maintained by superusers (landforms e.g. via
+# the import_landforms command); storage locations by the "Laboratory"
+# domain group below.
 _VIEW_ONLY_FOR_ALL_ROLES = [
     "geodata.landform",
     # The institution's storage register: every role sees where things are
     # kept, the "Laboratory" group edits it (#358).
     "logistics.storagelocation",
+    # Drilling methods: a lookup that superusers maintain (#359).
+    "field_data.drillingmethod",
 ]
 
 # Models deliberately outside the role groups. Every model of a CGDB app must
@@ -139,6 +143,7 @@ GROUPS = {
         "field_data.location",
         "field_data.sample",
         "field_data.layer",
+        "field_data.coresection",
         "field_data.campaign",
         "field_data.studyarea",
         "field_data.site",

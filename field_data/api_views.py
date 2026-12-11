@@ -31,6 +31,8 @@ from prototype.api_permissions import IsProjectMember, RoleModelPermission
 
 from .models import (
     Campaign,
+    CoreSection,
+    DrillingMethod,
     ExposureType,
     Layer,
     Location,
@@ -41,6 +43,8 @@ from .models import (
 )
 from .serializers import (
     CampaignSerializer,
+    CoreSectionSerializer,
+    DrillingMethodSerializer,
     ExposureTypeSerializer,
     LayerSerializer,
     LocationGeoSerializer,
@@ -138,6 +142,7 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
         "data_source",
         "location_type",
         "exposure_type",
+        "drilling_method",
         "sampling",
         "study_site__study_area",
     ]
@@ -154,7 +159,12 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
         """Return locations filtered to projects the user can access."""
         user = cast("User", self.request.user)
         qs = Location.objects.select_related(
-            "project", "campaign", "study_site", "transect", "exposure_type"
+            "project",
+            "campaign",
+            "study_site",
+            "transect",
+            "exposure_type",
+            "drilling_method",
         )
         if user.is_superuser:
             return qs
@@ -404,12 +414,31 @@ class LayerViewSet(ReadOnlyModelViewSet):
         )
 
 
+class CoreSectionViewSet(ReadOnlyModelViewSet):
+    """Read-only list of core sections scoped to accessible projects."""
+
+    serializer_class = CoreSectionSerializer
+    permission_classes = [RoleModelPermission, IsProjectMember]
+    filterset_fields = ["location", "half"]
+    ordering_fields = ["location", "depth_top", "identifier"]
+    ordering = ["location", "depth_top", "identifier"]
+
+    def get_queryset(self) -> QuerySet[CoreSection]:
+        """Return core sections of boreholes the user can access."""
+        user = cast("User", self.request.user)
+        qs = CoreSection.objects.select_related("location__project")
+        if user.is_superuser:
+            return qs
+        project_ids = accessible_projects(user).values_list("id", flat=True)
+        return qs.filter(location__project_id__in=project_ids)
+
+
 class SampleViewSet(ReadOnlyModelViewSet):
     """Read-only list of samples scoped to accessible projects."""
 
     serializer_class = SampleSerializer
     permission_classes = [RoleModelPermission, IsProjectMember]
-    filterset_fields = ["project", "location", "layer", "type"]
+    filterset_fields = ["project", "location", "layer", "core_section", "type"]
     search_fields = ["identifier", "igsn"]
     ordering_fields = ["identifier", "date", "created_at"]
     ordering = ["-created_at"]
@@ -435,6 +464,16 @@ class ExposureTypeViewSet(ReadOnlyModelViewSet):
     permission_classes = [RoleModelPermission]
     queryset = ExposureType.objects.all()
     serializer_class = ExposureTypeSerializer
+    ordering_fields = ["name_en"]
+    ordering = ["name_en"]
+
+
+class DrillingMethodViewSet(ReadOnlyModelViewSet):
+    """Lookup table — no project scoping needed."""
+
+    permission_classes = [RoleModelPermission]
+    queryset = DrillingMethod.objects.all()
+    serializer_class = DrillingMethodSerializer
     ordering_fields = ["name_en"]
     ordering = ["name_en"]
 

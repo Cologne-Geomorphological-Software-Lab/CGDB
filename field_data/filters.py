@@ -14,6 +14,7 @@ class LocationFilter(filters.FilterSet):
         model = Location
         fields = [
             "exposure_type",
+            "drilling_method",
             "identifier",
             "liner",
             "sampling",

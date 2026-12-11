@@ -10,6 +10,8 @@ from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
 from .models import (
     Campaign,
+    CoreSection,
+    DrillingMethod,
     ExposureType,
     Layer,
     Location,
@@ -44,6 +46,22 @@ class ExposureTypeSerializer(serializers.ModelSerializer):
 
         model = ExposureType
         fields = ["id", "main_type", "abbreviation", "name_en", "name_ger"]
+
+
+class DrillingMethodSerializer(serializers.ModelSerializer):
+    """Serializer for DrillingMethod lookup values."""
+
+    class Meta:
+        """Serializer metadata."""
+
+        model = DrillingMethod
+        fields = [
+            "id",
+            "abbreviation",
+            "name_en",
+            "name_ger",
+            "liner_possible",
+        ]
 
 
 class SampleTypeSerializer(serializers.ModelSerializer):
@@ -249,6 +267,25 @@ class LayerSerializer(serializers.ModelSerializer):
         ]
 
 
+class CoreSectionSerializer(serializers.ModelSerializer):
+    """Serializer for kept core sections of boreholes."""
+
+    class Meta:
+        """Serializer metadata."""
+
+        model = CoreSection
+        fields = [
+            "id",
+            "location",
+            "identifier",
+            "depth_top",
+            "depth_bottom",
+            "half",
+            "split_from",
+            "note",
+        ]
+
+
 class SampleSerializer(serializers.ModelSerializer):
     """Serializer for Sample records, including computed depth_mid."""
 
@@ -265,6 +302,7 @@ class SampleSerializer(serializers.ModelSerializer):
             "project",
             "location",
             "layer",
+            "core_section",
             "type",
             "date",
             "depth_top",
@@ -297,6 +335,7 @@ class LocationGeoSerializer(GeoFeatureModelSerializer):
             "gps_accuracy",
             "positioning_method",
             "sampling",
+            "drilling_method",
             "liner",
             "gradient_upslope",
             "gradient_downslope",

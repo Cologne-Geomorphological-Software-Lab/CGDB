@@ -1,4 +1,4 @@
-"""Consistency of a sample's location, layer, parent sample and project.
+"""Consistency of a sample's location, layer, core section, parent and project.
 
 Sample.clean() enforces the rules on every save (issue #357). This module
 holds what clean() cannot do on its own:
@@ -9,8 +9,8 @@ holds what clean() cannot do on its own:
 - move_sample_with_subsamples() moves a sample and all its subsamples to
   another location in one transaction, which clean() refuses one by one.
 
-Rule numbers follow issue #357. K2 and K6 (core sections) and K7 (depth
-within the layer) are not implemented yet.
+Rule numbers follow issue #357. K7 (depth within the layer) waits for a
+fixed layer depth unit (#237).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from django.db import transaction
 from django.db.models import F, Q
 
-from .models import Sample
+from .models import CoreSection, Sample
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -38,10 +38,13 @@ class Violation(NamedTuple):
 
 
 def find_violations() -> Iterator[Violation]:
-    """Yield every stored sample that breaks K1, K3, K4 or K5."""
+    """Yield every stored sample that breaks K1 to K6."""
     yield from _layer_violations()
+    yield from _core_section_violations()
     yield from _parent_violations()
+    yield from _parent_core_section_violations()
     yield from _cycle_violations()
+    yield from _depth_violations()
 
 
 def _layer_violations() -> Iterator[Violation]:
@@ -66,6 +69,68 @@ def _layer_violations() -> Iterator[Violation]:
             f"Sample '{identifier}' (id={pk}) is at location '{location}'"
             f" but its layer {layer} belongs to location"
             f" '{layer_location}'.",
+        )
+
+
+def _core_section_violations() -> Iterator[Violation]:
+    """K2: the core section belongs to another location."""
+    rows = (
+        Sample.objects.filter(
+            core_section__isnull=False, location__isnull=False
+        )
+        .exclude(core_section__location_id=F("location_id"))
+        .values_list("pk", "identifier", "core_section__location__identifier")
+        .order_by("pk")
+    )
+    for pk, identifier, section_location in rows.iterator():
+        yield Violation(
+            "K2",
+            pk,
+            identifier,
+            f"Sample '{identifier}' (id={pk}) comes from a core section of"
+            f" location '{section_location}', not of its own location.",
+        )
+
+
+def _parent_core_section_violations() -> Iterator[Violation]:
+    """K4: a subsample's core section is neither the parent's nor its half."""
+    rows = (
+        Sample.objects.filter(
+            core_section__isnull=False, parent__core_section__isnull=False
+        )
+        .exclude(core_section_id=F("parent__core_section_id"))
+        .exclude(core_section__split_from_id=F("parent__core_section_id"))
+        .values_list("pk", "identifier", "parent__identifier")
+        .order_by("pk")
+    )
+    for pk, identifier, parent in rows.iterator():
+        yield Violation(
+            "K4",
+            pk,
+            identifier,
+            f"Sample '{identifier}' (id={pk}) comes from another core"
+            f" section than its parent sample '{parent}'.",
+        )
+
+
+def _depth_violations() -> Iterator[Violation]:
+    """K6: the sample lies outside its core section's depths."""
+    rows = (
+        Sample.objects.filter(core_section__isnull=False)
+        .filter(
+            Q(depth_top__lt=F("core_section__depth_top"))
+            | Q(depth_bottom__gt=F("core_section__depth_bottom"))
+        )
+        .values_list("pk", "identifier")
+        .order_by("pk")
+    )
+    for pk, identifier in rows.iterator():
+        yield Violation(
+            "K6",
+            pk,
+            identifier,
+            f"Sample '{identifier}' (id={pk}) lies outside the depths of"
+            " its core section.",
         )
 
 
@@ -138,15 +203,19 @@ def _cycle_violations() -> Iterator[Violation]:
 
 
 def move_sample_with_subsamples(
-    sample: Sample, location: Location, layer: Layer | None
+    sample: Sample,
+    location: Location,
+    layer: Layer | None,
+    core_section: CoreSection | None = None,
 ) -> int:
-    """Move *sample* and all its subsamples to *location* and *layer*.
+    """Move *sample* and all its subsamples to a new location.
 
     Every sample is saved, so clean() still checks each one against its
-    parent and the new location. Every sample in the tree gets *layer*:
-    a subsample's layer is its parent's or empty (K4), and save() fills an
-    empty one from the parent anyway. Returns the number of samples
-    moved. Raises ValidationError, and changes nothing, if any sample in
+    parent and the new location. Every sample in the tree gets *layer* and
+    *core_section*: a subsample's layer and section are its parent's or
+    empty (K4), and save() fills empty ones from the parent anyway; a
+    subsample that came from a half of the old section comes from the new
+    section afterwards. Returns the number of samples moved. Raises ValidationError, and changes nothing, if any sample in
     the tree fails validation.
     """
     moved = 0
@@ -156,6 +225,7 @@ def move_sample_with_subsamples(
             current, parent = pending.pop()
             current.location = location
             current.layer = layer
+            current.core_section = core_section
             if parent is not None:
                 # The in-memory parent already carries the new location, so
                 # the subsample is checked against it and not the old row.
@@ -171,3 +241,24 @@ def move_sample_with_subsamples(
                 for child in Sample.objects.filter(parent_id=current.pk)
             )
     return moved
+
+
+def split_core_section(section: CoreSection) -> list[CoreSection]:
+    """Create an archive and a working half of the whole *section*.
+
+    The halves copy location, identifier and depths and point back to the
+    section, which stays: samples taken before the split refer to it.
+    Custody events for the split follow with #360.
+    """
+    with transaction.atomic():
+        return [
+            CoreSection.objects.create(
+                location=section.location,
+                identifier=section.identifier,
+                depth_top=section.depth_top,
+                depth_bottom=section.depth_bottom,
+                half=half,
+                split_from=section,
+            )
+            for half in (CoreSection.ARCHIVE, CoreSection.WORKING)
+        ]

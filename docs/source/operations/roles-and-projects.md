@@ -40,3 +40,9 @@ Research groups are groups of the own institution. A project needs none: service
 Storage locations (admin: Laboratory › Storage locations) record where samples and cores are kept: buildings, rooms, cabinets, shelves and freezers, and the boxes, core trays and bags inside them. They belong to the institution, not to a project. Every user with a role sees them; users in the domain group "Laboratory" add and change them. After upgrading to the version that introduces them, run `python manage.py create_permission_groups` once, so that the role groups receive the new permissions.
 
 Each location has a short code for labels, made of upper-case letters and digits without 0, O, 1, I and L. A place cannot be inside a box, tray or bag; a box can be inside another container. A location that contains others cannot be deleted. Locations that are no longer in use are set inactive instead.
+
+## Drilling methods and core sections
+
+Drilling methods (admin: Field Data › Drilling Methods) are a list that superusers maintain; no entries ship with CGDB. Every role sees them and can choose them on a borehole. A method that cannot drill with a closed liner does not allow "Liner" on the borehole.
+
+Core sections are the kept parts of a borehole's core. They belong to the borehole's project: members see and edit them like the borehole's layers, and the "Field Data" domain group includes them. A sample taken in the field keeps pointing to its location only; a sample taken later from kept core material also points to its section.

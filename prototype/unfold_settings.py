@@ -304,10 +304,30 @@ UNFOLD = {
                         ),
                     },
                     {
+                        "title": _("Core Sections"),
+                        "icon": "view_agenda",
+                        "link": reverse_lazy(
+                            "admin:field_data_coresection_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "field_data.view_coresection"
+                        ),
+                    },
+                    {
                         "title": _("Samples"),
                         "icon": "total_dissolved_solids",
                         "link": reverse_lazy(
                             "admin:field_data_sample_changelist",
+                        ),
+                    },
+                    {
+                        "title": _("Drilling Methods"),
+                        "icon": "construction",
+                        "link": reverse_lazy(
+                            "admin:field_data_drillingmethod_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "field_data.view_drillingmethod"
                         ),
                     },
                 ],
