@@ -998,6 +998,23 @@ class Location(BaseModel):
         super().save(*args, **kwargs)
 
 
+# How many sample identifiers a validation message names before it
+# adds "and more".
+_LISTED_SAMPLES = 10
+
+
+def _format_identifiers(identifiers: list[str]) -> str:
+    """Join sample identifiers for a message, cut after _LISTED_SAMPLES.
+
+    Callers fetch at most _LISTED_SAMPLES + 1 rows, so a longer list only
+    says that more exist, not how many.
+    """
+    shown = ", ".join(identifiers[:_LISTED_SAMPLES])
+    if len(identifiers) > _LISTED_SAMPLES:
+        return f"{shown} and more"
+    return shown
+
+
 class Layer(BaseModel):
     """Layer model representing a geological layer with various attributes.
 
@@ -1162,6 +1179,47 @@ class Layer(BaseModel):
         """Return the location identifier and layer identifier."""
         return str(f"{self.location}-{self.identifier}")
 
+    def clean(self) -> None:
+        """Refuse a location change while samples refer to this layer."""
+        self._check_location_unchanged()
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Refuse a location change while samples refer to this layer.
+
+        Checked here as well as in clean() because Layer.save() does not
+        call full_clean(): imports and scripts reach save() directly.
+        """
+        self._check_location_unchanged()
+        super().save(*args, **kwargs)
+
+    def _check_location_unchanged(self) -> None:
+        """Raise if location changes while samples point at this layer.
+
+        Moving the layer would leave every sample on it with a layer from
+        one location and a location of another (rule K1 in Sample.clean).
+        """
+        if self.pk is None:
+            return
+        stored = (
+            Layer.objects.filter(pk=self.pk)
+            .values_list("location_id", flat=True)
+            .first()
+        )
+        if stored is None or stored == self.location_id:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            return
+        identifiers = list(
+            Sample.objects.filter(layer_id=self.pk)
+            .order_by("identifier")
+            .values_list("identifier", flat=True)[: _LISTED_SAMPLES + 1]
+        )
+        if identifiers:
+            msg = (
+                "The location of this layer cannot change while samples"
+                f" refer to it: {_format_identifiers(identifiers)}."
+                " Move or detach the samples first."
+            )
+            raise ValidationError({"location": msg})
+
 
 class Sample(BaseModel):
     """Model representing a Sample that belongs to a Project.
@@ -1184,12 +1242,18 @@ class Sample(BaseModel):
 
     Business Logic:
         - Sample needs either a project OR a location (or both)
-        - If both are set, they must be consistent
-        - Location provides project context automatically
+        - Location, layer, parent sample and project must agree: the layer
+          belongs to the location, a subsample has its parent's location,
+          project and layer (or no layer), and a sample is never its own
+          ancestor (#357)
+        - Empty fields are filled from the parent, then the layer, then
+          the location
+        - A sample with subsamples changes location or layer only together
+          with them, through field_data.consistency.move_sample_with_subsamples
 
     Methods:
-        clean(): Validates the project assignment logic.
-        save(): Automatically assigns project based on location if not set.
+        clean(): Checks that location, layer, parent and project agree.
+        save(): Fills empty fields from related records, then validates.
     """
 
     STATUS_CHOICES = [
@@ -1308,25 +1372,162 @@ class Sample(BaseModel):
             ),
         ]
 
+    # Set by move_sample_with_subsamples() so the subsample check in clean()
+    # lets the whole subtree move together. Not a field.
+    _moving_subtree: bool = False
+
     def clean(self) -> None:
-        """Validate that the sample has a project or location and that they are consistent."""
+        """Check that location, layer, parent sample and project agree.
+
+        The rules (numbered as in issue #357):
+
+        - K1: the layer belongs to the sample's location.
+        - K3: a subsample has its parent's location and project.
+        - K4: a subsample has its parent's layer, or none.
+        - K5: the parent is neither the sample itself nor a descendant.
+        - K8: the project is the location's project.
+
+        K3 and K4 compare only fields that are set on both sides; save()
+        fills empty fields from the parent before it validates.
+
+        Changing location or layer of a sample that has subsamples is
+        refused: use move_sample_with_subsamples() to move them together.
+        """
         if not self.project and not self.location:
             msg = "Sample must have either a project or a location."
             raise ValidationError(msg)
 
+        errors: dict[str, list[str]] = {}
+        self._check_layer(errors)
+        self._check_project(errors)
+        if self.parent is not None:
+            self._check_parent(self.parent, errors)
+        self._check_subsamples_follow(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_layer(self, errors: dict[str, list[str]]) -> None:
+        """K1: the layer belongs to the sample's location."""
+        if (
+            self.layer is not None
+            and self.location is not None
+            and self.layer.location_id != self.location.pk  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+        ):
+            errors.setdefault("layer", []).append(
+                f"Layer {self.layer} belongs to location"
+                f" {self.layer.location}, not to {self.location}."
+            )
+
+    def _check_project(self, errors: dict[str, list[str]]) -> None:
+        """K8: the project is the location's project."""
         if (
             self.project
             and self.location
             and self.location.project
             and self.location.project != self.project
         ):
-            msg = "Sample project must match location project."
-            raise ValidationError(msg)
+            errors.setdefault("project", []).append(
+                "Sample project must match location project."
+            )
 
-    def save(self, *args: object, **kwargs: object) -> None:
-        """Assign project from location if not set, then validate and save."""
+    def _check_parent(
+        self, parent: Sample, errors: dict[str, list[str]]
+    ) -> None:
+        """K3, K4 and K5: a subsample agrees with its parent."""
+        if self.pk is not None and self._is_own_ancestor(parent):
+            errors.setdefault("parent", []).append(
+                "A sample cannot be its own parent or the parent of one"
+                " of its ancestors."
+            )
+            return
+        for field in ("location", "project", "layer"):
+            own = getattr(self, field)
+            theirs = getattr(parent, field)
+            if own is not None and theirs is not None and own != theirs:
+                errors.setdefault(field, []).append(
+                    f"Parent sample {parent} has {field} {theirs}; a"
+                    f" subsample must have the same {field} or leave it"
+                    " empty."
+                )
+
+    def _is_own_ancestor(self, parent: Sample) -> bool:
+        """K5: True if *parent* is this sample or one of its descendants.
+
+        Walks up from *parent*. The visited set stops the walk on a cycle
+        that already exists in the data, written by a bulk update.
+        """
+        visited: set[int] = set()
+        current: Sample | None = parent
+        while current is not None:
+            if current.pk == self.pk:
+                return True
+            if current.pk in visited:
+                return False
+            visited.add(current.pk)
+            current = current.parent
+        return False
+
+    def _check_subsamples_follow(self, errors: dict[str, list[str]]) -> None:
+        """Refuse a location or layer change while subsamples exist."""
+        if self.pk is None or self._moving_subtree:
+            return
+        stored = (
+            Sample.objects.filter(pk=self.pk)
+            .values_list("location_id", "layer_id")
+            .first()
+        )
+        if stored is None:
+            return
+        changed = [
+            field
+            for field, old in zip(("location", "layer"), stored, strict=True)
+            if old != getattr(self, f"{field}_id")
+        ]
+        if not changed:
+            return
+        identifiers = list(
+            Sample.objects.filter(parent_id=self.pk)
+            .order_by("identifier")
+            .values_list("identifier", flat=True)[: _LISTED_SAMPLES + 1]
+        )
+        if identifiers:
+            for field in changed:
+                errors.setdefault(field, []).append(
+                    f"This sample has subsamples"
+                    f" ({_format_identifiers(identifiers)}). Use the"
+                    ' "Move with subsamples" action to change its'
+                    f" {field} together with theirs."
+                )
+
+    def _fill_from_relations(self) -> None:
+        """Fill empty fields from parent, then layer, then location.
+
+        Only empty fields are filled. A value that disagrees stays as it
+        is, so clean() reports the conflict instead of hiding it.
+        """
+        if self.parent is not None:
+            self._fill_from_parent(self.parent)
+        if self.layer is not None and self.location is None:
+            self.location = self.layer.location
         if self.location and self.location.project and not self.project:
             self.project = self.location.project
+
+    def _fill_from_parent(self, parent: Sample) -> None:
+        """Take location, project and layer from *parent* where empty.
+
+        The layer is only taken when the sample sits at the parent's
+        location; at another location clean() reports the conflict.
+        """
+        if self.location is None:
+            self.location = parent.location
+        if self.project is None:
+            self.project = parent.project
+        if self.layer is None and self.location == parent.location:
+            self.layer = parent.layer
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Fill empty fields from related records, then validate and save."""
+        self._fill_from_relations()
 
         # full_clean() (not just clean()) so field-level validators are
         # enforced on every save path - see Location.save()'s equivalent

@@ -39,6 +39,7 @@ from prototype.mixins import (
     _project_scoped_queryset,
 )
 
+from .consistency import move_sample_with_subsamples
 from .models import (
     _SRID_WGS84,
     _UTM_N_SRID_MIN,
@@ -900,6 +901,67 @@ class CampaignAdmin(ExportMixin, ProjectBasedPermissionMixin, ModelAdmin):
     )
 
 
+def _sample_autocomplete_source(
+    request: AuthenticatedHttpRequest,
+    admin_site: admin.AdminSite,
+    field_name: str,
+) -> Sample | None:
+    """Return the sample whose change form asks for *field_name* choices.
+
+    The admin autocomplete request names the field but not the record, so
+    the record comes from the Referer, as in TagAdmin.get_search_results.
+    The sample is looked up through SampleAdmin's permission-filtered
+    queryset, so a crafted Referer reveals nothing outside the user's
+    projects. Returns None on the add form and for any other request.
+    """
+    if (
+        request.GET.get("app_label") != "field_data"
+        or request.GET.get("model_name") != "sample"
+        or request.GET.get("field_name") != field_name
+    ):
+        return None
+    match = re.search(
+        r"/field_data/sample/(\d+)/change/",
+        request.META.get("HTTP_REFERER", ""),
+    )
+    if not match:
+        return None
+    try:
+        sample_admin = admin_site.get_model_admin(Sample)
+    except admin.sites.NotRegistered:  # type: ignore[attr-defined]
+        return None
+    return sample_admin.get_queryset(request).filter(pk=match.group(1)).first()
+
+
+def _has_ancestor_in(sample: Sample, ids: set[int]) -> bool:
+    """Return True if an ancestor of *sample* has its id in *ids*."""
+    seen: set[int] = {sample.pk}
+    current = sample.parent
+    while current is not None and current.pk not in seen:
+        if current.pk in ids:
+            return True
+        seen.add(current.pk)
+        current = current.parent
+    return False
+
+
+def _descendant_ids(sample: Sample) -> set[int]:
+    """Return the ids of *sample*'s subsamples at every depth."""
+    found: set[int] = set()
+    level = {sample.pk}
+    while level:
+        level = (
+            set(
+                Sample.objects.filter(parent_id__in=level).values_list(
+                    "pk", flat=True
+                )
+            )
+            - found
+        )
+        found |= level
+    return found
+
+
 class LayerAdminForm(django_forms.ModelForm):  # type: ignore[type-arg]
     """ModelForm for Layer with help text on Munsell colour fields."""
 
@@ -989,6 +1051,64 @@ class LayerAdmin(
         ),
     )
 
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Offer only the sample's own location's layers on its change form.
+
+        A convenience: Sample.clean() rejects a layer from another location
+        on every path (rule K1, #357). On the add form the location is not
+        known yet, so every visible layer is offered.
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        sample = _sample_autocomplete_source(request, self.admin_site, "layer")
+        if sample is not None and sample.location_id is not None:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            queryset = queryset.filter(location_id=sample.location_id)  # pyright: ignore[reportAttributeAccessIssue]  # see above
+        return queryset, may_have_duplicates
+
+
+class MoveSamplesForm(django_forms.Form):
+    """Target of the "Move with subsamples" action."""
+
+    location = django_forms.ModelChoiceField(
+        queryset=Location.objects.none(), label="New location"
+    )
+    layer = django_forms.ModelChoiceField(
+        queryset=Layer.objects.none(),
+        required=False,
+        label="New layer",
+        help_text="Optional. Must belong to the new location.",
+    )
+
+    def __init__(
+        self,
+        location_qs: QuerySet[Location],
+        *args: object,
+        **kwargs: object,
+    ) -> None:
+        """Bind the locations the user may add samples to."""
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.fields["location"].queryset = location_qs  # type: ignore[attr-defined]
+        self.fields["layer"].queryset = Layer.objects.filter(  # type: ignore[attr-defined]
+            location__in=location_qs
+        ).select_related("location")
+
+    def clean(self) -> dict[str, Any]:
+        """Check that the layer belongs to the chosen location."""
+        cleaned = super().clean() or {}
+        location = cleaned.get("location")
+        layer = cleaned.get("layer")
+        if location and layer and layer.location_id != location.pk:
+            self.add_error(
+                "layer", f"Layer {layer} does not belong to {location}."
+            )
+        return cleaned
+
 
 class SampleAdmin(
     BulkTagActionMixin,
@@ -1023,6 +1143,11 @@ class SampleAdmin(
         "colored_status",
     ]
     inlines = []
+    actions = [
+        "add_tags_to_selected",
+        "remove_tags_from_selected",
+        "move_with_subsamples",
+    ]
     list_filter = [
         ("project", VisibleRelatedDropdownFilter),
         ("location__campaign", VisibleRelatedDropdownFilter),
@@ -1120,6 +1245,152 @@ class SampleAdmin(
                 "project",
             )
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Offer only possible parents on a sample's change form.
+
+        That is samples of the same project, minus the sample itself and
+        its subsamples. A convenience: Sample.clean() enforces rules K3 and
+        K5 (#357) on every path.
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        sample = _sample_autocomplete_source(
+            request, self.admin_site, "parent"
+        )
+        if sample is not None:
+            if sample.project_id is not None:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+                queryset = queryset.filter(project_id=sample.project_id)  # pyright: ignore[reportAttributeAccessIssue]  # see above
+            queryset = queryset.exclude(
+                pk__in={sample.pk, *_descendant_ids(sample)}
+            )
+        return queryset, may_have_duplicates
+
+    @admin.action(description="Move with subsamples", permissions=["change"])
+    def move_with_subsamples(
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Sample],
+    ) -> HttpResponse | None:
+        """Move the selected samples and all their subsamples together.
+
+        Changing the location or layer of a sample with subsamples one by
+        one is refused (#357), because each subsample would disagree with
+        its parent in between. This action moves each selected sample with
+        its whole subtree in one transaction; if any sample in a tree fails
+        validation, that tree stays where it was.
+        """
+        from django.template.response import TemplateResponse
+
+        selected_count = queryset.count()
+        queryset = self._changeable(request, queryset)
+        skipped = selected_count - queryset.count()
+        if not queryset.exists():
+            self.message_user(
+                request,
+                "You have no permission to change the selected samples.",
+                messages.WARNING,
+            )
+            return None
+
+        location_qs = (
+            Location.objects.all()
+            if request.user.is_superuser
+            else _project_scoped_queryset(
+                request,
+                self.model,  # pyright: ignore[reportArgumentType]  # basedpyright mis-infers self.model through this mixin's unparameterized ModelAdmin base; mypy resolves it correctly
+                "location",
+                Location,
+                "project",
+            )
+        )
+        if "_apply_move" in request.POST:
+            form = MoveSamplesForm(location_qs, request.POST)
+            if form.is_valid():
+                self._apply_move(
+                    request,
+                    queryset,
+                    form.cleaned_data["location"],
+                    form.cleaned_data["layer"],
+                )
+                if skipped:
+                    self.message_user(
+                        request,
+                        f"{skipped} selected sample(s) skipped: no"
+                        " permission to change them.",
+                        messages.WARNING,
+                    )
+                return None
+        else:
+            form = MoveSamplesForm(location_qs)
+
+        return TemplateResponse(
+            request,
+            "admin/field_data/move_samples_action.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Move with subsamples",
+                "queryset": queryset,
+                "action_name": "move_with_subsamples",
+                "form": form,
+                "action_checkbox_name": ACTION_CHECKBOX_NAME,
+                "opts": self.model._meta,
+                "media": self.media + form.media,
+            },
+        )
+
+    def _apply_move(
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Sample],
+        location: Location,
+        layer: Layer | None,
+    ) -> None:
+        """Move each selected tree and report the result per tree.
+
+        A selected sample whose ancestor is selected too moves with that
+        ancestor's tree, not on its own.
+        """
+        from django.core.exceptions import ValidationError
+
+        selected = list(queryset.order_by("identifier"))
+        selected_ids = {sample.pk for sample in selected}
+        moved_total = 0
+        for sample in selected:
+            if _has_ancestor_in(sample, selected_ids):
+                continue
+            try:
+                moved = move_sample_with_subsamples(sample, location, layer)
+            except ValidationError as exc:
+                self.message_user(
+                    request,
+                    f"{sample} was not moved: {' '.join(exc.messages)}",
+                    messages.ERROR,
+                )
+                continue
+            moved_total += moved
+            LogEntry.objects.log_actions(
+                request.user.pk,
+                [sample],
+                CHANGE,
+                change_message=(
+                    f"Moved to {location}"
+                    f"{f', layer {layer}' if layer else ''}"
+                    f" with {moved - 1} subsample(s)"
+                ),
+            )
+        if moved_total:
+            self.message_user(
+                request,
+                f"{moved_total} sample(s) moved to {location}.",
+                messages.SUCCESS,
+            )
 
     # Registry: (url_slug, model_import_path) — drives get_urls() without 18 delegates.
     _ANALYSIS_REGISTRY = [

@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 _CHECK_TYPE_MODEL_MAP: dict[str, tuple[str, str]] = {
     "orphan_samples": ("field_data", "sample"),
     "missing_geometries": ("field_data", "location"),
+    "sample_consistency": ("field_data", "sample"),
 }
 
 # Maps check_type to a filtered changelist URL suffix
@@ -51,6 +52,7 @@ _CHECK_TYPE_CHANGELIST_FILTER: dict[str, str] = {
 _CHECK_TYPE_LABELS: dict[str, str] = {
     "orphan_samples": "Orphans",
     "missing_geometries": "Missing geometry",
+    "sample_consistency": "Inconsistent samples",
     "guardian_maintenance_permissions": "Guardian",
 }
 

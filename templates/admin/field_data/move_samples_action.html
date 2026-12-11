@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n admin_urls static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    {{ media }}
+    <script src="{% static 'admin/js/cancel.js' %}" async></script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }}{% endblock %}
+
+{% block content %}
+<div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+    <p class="font-semibold p-4 text-font-important-light dark:text-font-important-dark">
+        {% blocktranslate count count=queryset.count %}Move {{ count }} selected sample and all its subsamples.{% plural %}Move {{ count }} selected samples and all their subsamples.{% endblocktranslate %}
+    </p>
+
+    <ul class="px-4 pb-4 text-sm">
+        {% for obj in queryset %}
+            <li>{{ obj }}{% if obj.location %} ({{ obj.location }}){% endif %}</li>
+        {% endfor %}
+    </ul>
+
+    <form method="post" class="border-t border-base-200 p-4 dark:border-base-800">
+        {% csrf_token %}
+
+        {% for obj in queryset %}
+            <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk|unlocalize }}">
+        {% endfor %}
+        <input type="hidden" name="action" value="{{ action_name }}">
+        <input type="hidden" name="_apply_move" value="yes">
+
+        {% if form.non_field_errors %}
+            <ul class="errorlist mb-4">
+                {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="mb-4">
+                <label for="{{ field.id_for_label }}"
+                       class="block font-semibold mb-2 text-font-important-light dark:text-font-important-dark">
+                    {{ field.label }}
+                </label>
+                {{ field }}
+                {% if field.help_text %}
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ field.help_text }}</p>
+                {% endif %}
+                {% if field.errors %}
+                    <ul class="errorlist mt-1">
+                        {% for error in field.errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <div class="flex items-center gap-3 pt-2">
+            <button type="submit" class="button">{% translate "Move" %}</button>
+            <a href="#" class="button cancel-link">{% translate "Cancel" %}</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
