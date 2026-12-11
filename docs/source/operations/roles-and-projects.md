@@ -46,3 +46,13 @@ Each location has a short code for labels, made of upper-case letters and digits
 Drilling methods (admin: Field Data › Drilling Methods) are a list that superusers maintain; no entries ship with CGDB. Every role sees them and can choose them on a borehole. A method that cannot drill with a closed liner does not allow "Liner" on the borehole.
 
 Core sections are the kept parts of a borehole's core. They belong to the borehole's project: members see and edit them like the borehole's layers, and the "Field Data" domain group includes them. A sample taken in the field keeps pointing to its location only; a sample taken later from kept core material also points to its section.
+
+## Custody history
+
+Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The list of all events is under Laboratory › Custody events.
+
+Where a sample or core section is now, and its custody status, follow from the event with the latest date, not from the one entered last. A backdated event therefore does not overwrite a newer one. Events cannot be changed or deleted. To correct a mistake, record a new event. Once an object has been consumed, disposed or split, a further event needs a reason in its note.
+
+Events are recorded with the actions "Move to…", "Mark consumed" and "Mark disposed" on the sample and core section lists, and with "Move to…" on the storage location list for containers. Whoever may change a sample or core section may record events for it; for containers, the "Laboratory" group does. Moving a box moves its contents: they keep the box as their location. A new subsample starts where its parent is, and "Split into halves" puts both halves where the whole section was.
+
+The page of a storage location lists the samples and core sections stored directly there. Those of projects the user cannot see are only counted.

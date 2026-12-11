@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from django.contrib.contenttypes.fields import (
     GenericForeignKey,
@@ -18,12 +19,42 @@ from django.core.validators import (
     MinValueValidator,
     StepValueValidator,
 )
+from django.db import transaction
 from django.db.models import Q
 
+from logistics.choices import CUSTODY_STATUS_CHOICES, UNKNOWN
 from prototype.models import BaseModel, Project, Researcher
 from prototype.storage import get_protected_storage
 
 logger = logging.getLogger(__name__)
+
+
+def _current_storage_field(related_name: str) -> models.ForeignKey[Any, Any]:
+    """Where a sample or core section is now; set by custody events only.
+
+    Both fields are written by logistics.services.record_custody_event()
+    (#360), never by forms or imports.
+    """
+    return models.ForeignKey(
+        "logistics.StorageLocation",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name=related_name,
+        help_text="Where it is now, from the latest custody event.",
+    )
+
+
+def _custody_status_field() -> models.CharField[Any, Any]:
+    """Custody status after the latest custody event."""
+    return models.CharField(
+        max_length=20,
+        choices=CUSTODY_STATUS_CHOICES,
+        default=UNKNOWN,
+        editable=False,
+        help_text="Custody status after the latest custody event.",
+    )
 
 
 class Country(models.Model):
@@ -1320,6 +1351,10 @@ class CoreSection(BaseModel):
         split_from (ForeignKey): For a half, the whole section it was split
             from. Halves share location, identifier and depths with it.
         note (TextField): Free remarks, e.g. on the state of the material.
+        current_storage (ForeignKey): Where the section is now. Set only by
+            custody events (logistics.services.record_custody_event).
+        custody_status (CharField): Custody status after the latest
+            custody event, e.g. in storage or split.
     """
 
     WHOLE = "whole"
@@ -1366,6 +1401,8 @@ class CoreSection(BaseModel):
         help_text="For a half: the whole section it was split from.",
     )
     note = models.TextField(blank=True)
+    current_storage = _current_storage_field("core_sections")
+    custody_status = _custody_status_field()
 
     class Meta:
         """Uniqueness and ordering of CoreSection."""
@@ -1476,6 +1513,11 @@ class Sample(BaseModel):
         layer (ForeignKey): Reference to the layer where the sample was found.
         core_section (ForeignKey): The kept core section the sample was taken
             from. Empty for samples taken in the field.
+        current_storage (ForeignKey): Where the sample is now. Set only by
+            custody events (logistics.services.record_custody_event); a new
+            subsample starts where its parent is.
+        custody_status (CharField): Custody status after the latest
+            custody event, e.g. in storage or consumed.
         depth_top (DecimalField): Depth at the top of the sample (in cm). For literature data with only midpoint, use same value as depth_bottom.
         depth_bottom (DecimalField): Depth at the bottom of the sample (in cm). For literature data with only midpoint, use same value as depth_top.
         depth_mid (property): Midpoint depth of the sample, automatically calculated from top and bottom values.
@@ -1578,6 +1620,8 @@ class Sample(BaseModel):
             " for samples taken in the field."
         ),
     )
+    current_storage = _current_storage_field("samples")
+    custody_status = _custody_status_field()
     weight = models.DecimalField(
         max_digits=6,
         decimal_places=2,
@@ -1849,7 +1893,35 @@ class Sample(BaseModel):
         # enforced on every save path - see Location.save()'s equivalent
         # change (tech debt FD7) for the full rationale.
         self.full_clean()
-        super().save(*args, **kwargs)
+        creating = self.pk is None
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if creating and self.parent is not None:
+                self._start_where_parent_is(self.parent)
+
+    def _start_where_parent_is(self, parent: Sample) -> None:
+        """Store a new subsample where its parent is now (#360).
+
+        Writes a "derived" custody event when the parent has a current
+        storage location; the parent itself is unchanged.
+        """
+        storage_id = (
+            Sample.objects.filter(pk=parent.pk)
+            .values_list("current_storage_id", flat=True)
+            .first()
+        )
+        if storage_id is None:
+            return
+        # Imported here: logistics.services imports this module.
+        from logistics.models import CustodyEvent, StorageLocation
+        from logistics.services import record_custody_event
+
+        record_custody_event(
+            sample=self,
+            kind=CustodyEvent.DERIVED,
+            to_storage=StorageLocation.objects.get(pk=storage_id),
+            note=f"Subsample of {parent}.",
+        )
 
     def __str__(self) -> str:
         """Return the sample identifier."""

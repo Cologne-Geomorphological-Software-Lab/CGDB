@@ -85,6 +85,10 @@ _ALL_DOMAIN = [
     "laboratory.firmware",
     "laboratory.method",
     "laboratory.manufacturer",
+    # Logistics: custody events are append-only and recorded by whoever
+    # may change the sample, core section or container (#360); the admin
+    # refuses change and delete whatever the permission says.
+    "logistics.custodyevent",
     # Prototype (researchers/groups — projects via Guardian only)
     "prototype.researcher",
     "prototype.organisation",

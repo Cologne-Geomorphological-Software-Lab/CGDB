@@ -8,6 +8,8 @@ holds what clean() cannot do on its own:
   The integrity check job and the list_inconsistent_samples command use it.
 - move_sample_with_subsamples() moves a sample and all its subsamples to
   another location in one transaction, which clean() refuses one by one.
+- split_core_section() cuts a whole core section into two halves and
+  records the custody events for it.
 
 Rule numbers follow issue #357. K7 (depth within the layer) waits for a
 fixed layer depth unit (#237).
@@ -19,6 +21,9 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
 from django.db.models import F, Q
+
+from logistics.models import CustodyEvent
+from logistics.services import record_custody_event
 
 from .models import CoreSection, Sample
 
@@ -247,11 +252,18 @@ def split_core_section(section: CoreSection) -> list[CoreSection]:
     """Create an archive and a working half of the whole *section*.
 
     The halves copy location, identifier and depths and point back to the
-    section, which stays: samples taken before the split refer to it.
-    Custody events for the split follow with #360.
+    section, which stays: samples taken before the split refer to it. The
+    section gets a "split" custody event; each half a "derived" event to
+    the section's storage location, if it had one (#360).
     """
     with transaction.atomic():
-        return [
+        storage = (
+            CoreSection.objects.filter(pk=section.pk)
+            .select_related("current_storage")
+            .get()
+            .current_storage
+        )
+        halves = [
             CoreSection.objects.create(
                 location=section.location,
                 identifier=section.identifier,
@@ -262,3 +274,13 @@ def split_core_section(section: CoreSection) -> list[CoreSection]:
             )
             for half in (CoreSection.ARCHIVE, CoreSection.WORKING)
         ]
+        record_custody_event(core_section=section, kind=CustodyEvent.SPLIT)
+        if storage is not None:
+            for half in halves:
+                record_custody_event(
+                    core_section=half,
+                    kind=CustodyEvent.DERIVED,
+                    to_storage=storage,
+                    note=f"Half of {section}.",
+                )
+        return halves

@@ -70,6 +70,11 @@ def _form_post_data(response, overrides: dict) -> dict:
         elif isinstance(value, (list, tuple)) or hasattr(value, "all"):
             value = [getattr(v, "pk", v) for v in value]
         data[name] = value
+    # Inline formsets need their management form, as a browser sends it.
+    for inline in response.context.get("inline_admin_formsets", []):
+        management = inline.formset.management_form
+        for name in management.fields:
+            data[management.add_prefix(name)] = management.initial.get(name)
     data.update(overrides)
     data["_save"] = "Save"
     return data
