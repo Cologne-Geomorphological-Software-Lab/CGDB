@@ -75,11 +75,11 @@ jobs:
       # (run-basedpyright.cmd, run-bandit.cmd, run-xenon.cmd), so that a
       # commit made with --no-verify still has to pass them here.
       - name: basedpyright
-        run: uv run basedpyright analysis bibliography field_data geodata laboratory orchestration prototype raster_data
+        run: uv run basedpyright analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
       - name: bandit
-        run: uv run bandit -q -c pyproject.toml -r analysis bibliography field_data geodata laboratory orchestration prototype raster_data
+        run: uv run bandit -q -c pyproject.toml -r analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
       - name: xenon (complexity gate)
-        run: uv run xenon --max-absolute B --max-modules B --max-average A -e "*/migrations/*" analysis bibliography field_data geodata laboratory orchestration prototype raster_data
+        run: uv run xenon --max-absolute B --max-modules B --max-average A -e "*/migrations/*" analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
       - name: zizmor (workflow security)
         env:
           GH_TOKEN: ${{ github.token }}

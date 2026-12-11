@@ -90,10 +90,14 @@ _ALL_DOMAIN = [
     "prototype.researchgroup",
 ]
 
-# Global reference layers maintained by superusers (e.g. via the
-# import_landforms command): every role may read them, nobody edits them.
+# Shared registers that every role may read but no role edits. Landforms
+# are maintained by superusers (e.g. via the import_landforms command);
+# storage locations by the "Laboratory" domain group below.
 _VIEW_ONLY_FOR_ALL_ROLES = [
     "geodata.landform",
+    # The institution's storage register: every role sees where things are
+    # kept, the "Laboratory" group edits it (#358).
+    "logistics.storagelocation",
 ]
 
 # Models deliberately outside the role groups. Every model of a CGDB app must
@@ -179,6 +183,7 @@ GROUPS = {
         "laboratory.firmware",
         "laboratory.method",
         "laboratory.manufacturer",
+        "logistics.storagelocation",
     ),
 }
 

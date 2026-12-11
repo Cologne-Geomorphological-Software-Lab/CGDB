@@ -34,3 +34,9 @@ A lead who should work in CGDB therefore needs a user account, membership in the
 A missing person can be added from the "+" next to the project lead field. That short form asks only for name, position and organisation; academic rank, ORCID and the rest can be filled in later on the researcher's page.
 
 Research groups are groups of the own institution. A project needs none: service projects and projects led from outside leave the field empty.
+
+## Storage locations
+
+Storage locations (admin: Laboratory › Storage locations) record where samples and cores are kept: buildings, rooms, cabinets, shelves and freezers, and the boxes, core trays and bags inside them. They belong to the institution, not to a project. Every user with a role sees them; users in the domain group "Laboratory" add and change them. After upgrading to the version that introduces them, run `python manage.py create_permission_groups` once, so that the role groups receive the new permissions.
+
+Each location has a short code for labels, made of upper-case letters and digits without 0, O, 1, I and L. A place cannot be inside a box, tray or bag; a box can be inside another container. A location that contains others cannot be deleted. Locations that are no longer in use are set inactive instead.

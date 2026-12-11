@@ -72,6 +72,15 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   the role groups may view, add and change them. A filled ORCID must be
   unique, and the admin warns when a new researcher has the same name as an
   existing one (#355).
+- Storage locations record where samples and cores are kept: buildings,
+  rooms, cabinets, shelves and freezers, and the boxes, core trays and bags
+  inside them, each with a short code for labels and the full path such as
+  "Bldg 13 › Core store › Box 17". Every role sees them in the admin under
+  Laboratory and in the read-only API at `/api/v1/storage-locations/`; the
+  group "Laboratory" edits them. Run `manage.py create_permission_groups`
+  after upgrading so that the groups receive the new permissions. Storage
+  locations are the first part of sample logistics; what is stored where
+  follows with the custody history (#358).
 
 ### Changed
 
