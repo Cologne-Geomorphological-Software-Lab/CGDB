@@ -16,6 +16,7 @@ Every endpoint needs authentication. Either method works:
 | `field_data` | read-only, project-scoped | Locations, samples, campaigns, study areas, layers, transects, plus the GeoJSON `map` actions used by the `/map/` dashboard |
 | `analysis` | read-only, project-scoped | All analytical models (luminescence, radiocarbon and cosmogenic dating, grain size, micro-XRF, pollen counts, generic measurements and more); scoping follows each model's path to its sample and project |
 | `laboratory` | read-only, catalog | Devices, methods, manufacturers, accessories, calibration: a shared equipment catalog, not project-scoped |
+| `logistics` | read-only, catalog | Storage locations (`/api/v1/storage-locations/`): the institution's register of places and containers, with the full path of each; needs a role, not project-scoped |
 | `bibliography` | read-only, catalog | Authors, keywords, references: a shared literature catalog, visible to any authenticated user |
 | `geodata` | read-only, catalog | Murphy landform regions, with bbox-filtered GeoJSON and vector tiles for the map |
 | `raster_data` | read and create | Raster scenes and datasets, with a manifest action; writing requires add permission on the target project |

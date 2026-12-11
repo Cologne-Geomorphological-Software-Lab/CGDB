@@ -7,6 +7,7 @@
 | `analysis` | All measurement types and their admin |
 | `bibliography` | Literature references |
 | `laboratory` | Devices, methods, manufacturers |
+| `logistics` | Storage locations of samples and cores |
 | `orchestration` | Dagster pipelines, maintenance jobs |
 
 The admin entry point for all measurements is `field_data/admin.py` (`SampleAdmin`). Measurement-specific admin classes live in `analysis/admin.py` and use `SampleContextMixin` to stay under the sample URL hierarchy. Do not add measurement models directly to the sidebar.

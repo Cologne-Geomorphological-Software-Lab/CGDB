@@ -154,6 +154,7 @@ class CreatePermissionGroupsTest(TestCase):
             "analysis",
             "bibliography",
             "laboratory",
+            "logistics",
             "orchestration",
             "geodata",
             "raster_data",

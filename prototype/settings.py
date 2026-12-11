@@ -6,6 +6,7 @@ This configuration supports the following app structure:
 - analysis: All analytical methods (includes paleobotany, geochronology, sedimentology)
 - bibliography: Literature management
 - laboratory: Equipment and procedures
+- logistics: Storage locations of samples and cores
 - orchestration: Dagster-based data orchestration and maintenance jobs
 - geodata: Global classification layers (e.g. Murphy Landform Regions)
 - raster_data: Georeferenced raster scene and dataset catalog
@@ -114,6 +115,7 @@ INSTALLED_APPS = [
     "analysis",
     "bibliography",
     "laboratory",
+    "logistics",
     "orchestration",
     "geodata",
     "raster_data",

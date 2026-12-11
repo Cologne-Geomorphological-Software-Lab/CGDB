@@ -26,6 +26,12 @@ The models of each app, generated from their docstrings. Field definitions are i
 .. automodule:: laboratory.models
 ```
 
+## Logistics (`logistics`)
+
+```{eval-rst}
+.. automodule:: logistics.models
+```
+
 ## Bibliography (`bibliography`)
 
 ```{eval-rst}

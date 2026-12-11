@@ -362,6 +362,16 @@ UNFOLD = {
                             "admin:laboratory_manufacturer_changelist",
                         ),
                     },
+                    {
+                        "title": _("Storage locations"),
+                        "icon": "shelves",
+                        "link": reverse_lazy(
+                            "admin:logistics_storagelocation_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "logistics.view_storagelocation"
+                        ),
+                    },
                 ],
             },
             {
