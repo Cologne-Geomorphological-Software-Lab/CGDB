@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group, Permission, User
@@ -22,6 +23,7 @@ from .mixins import (
     VisibleChoicesMixin,
 )
 from .models import (
+    Organisation,
     Project,
     ProjectUserObjectPermission,
     Researcher,
@@ -165,35 +167,124 @@ class ResearchGroupAdmin(PermissionBasedModelAdmin, ModelAdmin):
     readonly_fields = AUDIT_READONLY_FIELDS
 
 
+class ResearcherAdminForm(forms.ModelForm):
+    """Researcher form that takes empty names from the linked user.
+
+    The family name is required on the model. The form relaxes that so a
+    researcher with a login can be saved with the names of that login; one
+    without a login still needs a family name.
+    """
+
+    class Meta:
+        """All editable Researcher fields."""
+
+        model = Researcher
+        fields = "__all__"  # noqa: DJ007 — every editable field belongs on this form
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        """Make the family name optional in the form only."""
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        if "family_name" in self.fields:
+            family_name = self.fields["family_name"]
+            family_name.required = False
+            family_name.help_text = "Taken from the linked user if left empty."
+
+    def clean(self) -> dict[str, object]:
+        """Fill empty name fields from the user, then require a family name."""
+        cleaned = super().clean() or {}
+        user = cleaned.get("user")
+        if isinstance(user, User):
+            if not cleaned.get("family_name"):
+                cleaned["family_name"] = user.last_name.strip()
+            if not cleaned.get("given_name"):
+                cleaned["given_name"] = user.first_name.strip()
+        if not cleaned.get("family_name"):
+            self.add_error("family_name", "Enter a family name.")
+        return cleaned
+
+
 class ResearcherAdmin(PermissionBasedModelAdmin, ModelAdmin):
     """Admin for Researcher with object-level Guardian permissions."""
 
+    form = ResearcherAdminForm
     change_form_show_cancel_button = True
     list_fullwidth = True
-    list_display = ["user", "academic_rank", "display_researcher"]
-    search_fields = [
-        "user__username",
-        "user__first_name",
-        "user__last_name",
+    list_display = [
+        "display_researcher",
+        "organisation",
+        "academic_rank",
+        "user",
     ]
-    list_filter = ["academic_rank"]
+    list_select_related = ["organisation", "user"]
+    search_fields = [
+        "family_name",
+        "given_name",
+        "email",
+        "orcid",
+        "user__username",
+    ]
+    list_filter = ["academic_rank", "position"]
+    # Not "user": its autocomplete view needs view permission on User,
+    # which the roles do not grant.
+    autocomplete_fields = ["organisation"]
+    fields = [
+        ("given_name", "family_name"),
+        ("email", "orcid"),
+        "organisation",
+        ("academic_rank", "position"),
+        "user",
+        *AUDIT_READONLY_FIELDS,
+    ]
     readonly_fields = AUDIT_READONLY_FIELDS
 
-    @display(header=True, description="Researcher")
+    @display(header=True, description="Researcher", ordering="family_name")
     def display_researcher(self, obj: Researcher) -> list:
         """Return a display triple of [full name, position, initials] for the Researcher."""
-        if obj.user:
-            initials = "".join(
-                n[0].upper()
-                for n in [obj.user.first_name, obj.user.last_name]
-                if n
+        initials = "".join(
+            n[0].upper() for n in [obj.given_name, obj.family_name] if n
+        )
+        return [
+            str(obj),
+            obj.get_position_display() or "",  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor; no mypy-plugin support in basedpyright
+            initials or "?",
+        ]
+
+    def save_model(
+        self,
+        request: AuthenticatedHttpRequest,
+        obj: Researcher,
+        form: ModelForm,
+        change: bool,
+    ) -> None:
+        """Save, and warn when a new researcher's name already exists."""
+        super().save_model(request, obj, form, change)
+        if change:
+            return
+        same_name = (
+            Researcher.objects.filter(
+                family_name__iexact=obj.family_name,
+                given_name__iexact=obj.given_name,
             )
-            return [
-                obj.user.get_full_name(),
-                obj.get_position_display() or "",  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor; no mypy-plugin support in basedpyright
-                initials or "?",
-            ]
-        return [str(obj), "", "?"]
+            .exclude(pk=obj.pk)
+            .count()
+        )
+        if same_name:
+            messages.warning(
+                request,
+                f"{same_name} other researcher(s) already have the name "
+                f'"{obj}". Check whether this is the same person.',
+            )
+
+
+class OrganisationAdmin(PermissionBasedModelAdmin, ModelAdmin):
+    """Admin for Organisation: universities, labs and companies."""
+
+    change_form_show_cancel_button = True
+    list_fullwidth = True
+    list_display = ["name", "kind", "country"]
+    list_filter = ["kind"]
+    search_fields = ["name", "country"]
+    readonly_fields = AUDIT_READONLY_FIELDS
 
 
 class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
@@ -458,5 +549,6 @@ class AuthTokenAdmin(TokenAdmin, ModelAdmin):
 # ---------------------------------------------------------------------------
 
 admin.site.register(ResearchGroup, ResearchGroupAdmin)
+admin.site.register(Organisation, OrganisationAdmin)
 admin.site.register(Researcher, ResearcherAdmin)
 admin.site.register(Project, ProjectAdmin)

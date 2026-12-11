@@ -86,6 +86,7 @@ _ALL_DOMAIN = [
     "laboratory.manufacturer",
     # Prototype (researchers/groups — projects via Guardian only)
     "prototype.researcher",
+    "prototype.organisation",
     "prototype.researchgroup",
 ]
 

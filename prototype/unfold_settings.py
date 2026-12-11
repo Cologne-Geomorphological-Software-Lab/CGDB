@@ -425,7 +425,17 @@ UNFOLD = {
                             "admin:prototype_researcher_changelist",
                         ),
                         "permission": lambda request: request.user.has_perm(
-                            "auth.view_user",
+                            "prototype.view_researcher",
+                        ),
+                    },
+                    {
+                        "title": _("Organisations"),
+                        "icon": "apartment",
+                        "link": reverse_lazy(
+                            "admin:prototype_organisation_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "prototype.view_organisation",
                         ),
                     },
                     {

@@ -12,3 +12,11 @@ The role groups are created after every `migrate`. To rebuild them, for example 
 Project members are managed on the project's admin page. Only project members with the role "Principal Investigator" and superusers can edit it; other members see it read-only. Saving the project grants each member view, add and change permission on the project's data and removes them from former members; delete permission is granted separately. Code that adds members outside the admin calls `prototype.access.sync_member_permissions(project)` for the same effect.
 
 Literature locations (`data_source="literature"`) belong to no project and are visible to every authenticated user.
+
+## People and user accounts
+
+A researcher is a person who appears in the data: as project lead, as the person who processed a sample or ran a measurement, or as head of a research group. A user account is something else: the login of someone who works in CGDB. A researcher needs a user account only if that person logs in. External partners, former staff and co-authors from other institutes are entered as researchers without one.
+
+Each researcher has their own name. When a user account is linked and the name fields are left empty, the form takes the names from the account once; later changes to the account do not carry over. Researchers from other institutions get an organisation; an empty organisation means the own institution.
+
+After the upgrade to the version with these fields, researchers that had no user account carry the family name "(unnamed)". `python manage.py list_unnamed_researchers` lists them.
