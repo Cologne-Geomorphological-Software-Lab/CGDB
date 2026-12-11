@@ -67,11 +67,14 @@ class StorageLocationAdmin(ModelAdmin):
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[StorageLocation]:
         """Fetch parents along, for the path column."""
-        return (
+        # ModelAdmin is unparameterised here, so mypy sees Any without the
+        # annotation.
+        queryset: QuerySet[StorageLocation] = (
             super()
             .get_queryset(request)
             .select_related("parent__parent__parent")
         )
+        return queryset
 
     @display(description="Path")
     def path(self, obj: StorageLocation) -> str:
