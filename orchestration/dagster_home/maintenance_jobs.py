@@ -378,6 +378,43 @@ def duckdb_export_job() -> None:
 _INTEGRITY_CHECK_CHUNK_SIZE = 10_000
 
 
+def _check_sample_consistency(run) -> dict:  # noqa: ANN001 — MaintenanceRun, imported lazily like in run_integrity_checks
+    """Record samples whose location, layer, parent and project disagree.
+
+    Sample.clean() refuses such samples on save (#357), but rows written
+    before the rules or by bulk updates can still break them. Writes one
+    IntegrityIssue per violation, in chunks like the other checks, and
+    returns the part of the JSON report for this check.
+    """
+    from field_data.consistency import find_violations
+    from orchestration.models import IntegrityIssue
+
+    violations: list = []
+    issues: list = []
+    for violation in find_violations():
+        violations.append(
+            {
+                "rule": violation.rule,
+                "id": violation.sample_id,
+                "identifier": violation.identifier,
+            }
+        )
+        issues.append(
+            IntegrityIssue(
+                run=run,
+                check_type="sample_consistency",
+                object_id=violation.sample_id,
+                description=f"{violation.rule}: {violation.description}",
+            )
+        )
+        if len(issues) >= _INTEGRITY_CHECK_CHUNK_SIZE:
+            IntegrityIssue.objects.bulk_create(issues)
+            issues = []
+    if issues:
+        IntegrityIssue.objects.bulk_create(issues)
+    return {"count": len(violations), "violations": violations}
+
+
 @op(config_schema=_BASE_CONFIG_SCHEMA)
 def run_integrity_checks(context) -> str:  # noqa: ANN001 — Dagster 1.12.8 errors if this param is type-annotated
     """Run data integrity checks and write a JSON report to output_dir.
@@ -465,7 +502,14 @@ def run_integrity_checks(context) -> str:  # noqa: ANN001 — Dagster 1.12.8 err
     }
     context.log.info("Locations missing geometry: %d", len(missing_geom))
 
-    # Check 3: Guardian permission count for MaintenanceRun objects
+    # Check 3: samples whose location, layer, parent and project disagree
+    results["sample_consistency"] = _check_sample_consistency(run)
+    context.log.info(
+        "Sample consistency violations: %d",
+        results["sample_consistency"]["count"],
+    )
+
+    # Check 4: Guardian permission count for MaintenanceRun objects
     ct = ContentType.objects.get_for_model(MaintenanceRun)
     guardian_count = (
         UserObjectPermission.objects.filter(content_type=ct)

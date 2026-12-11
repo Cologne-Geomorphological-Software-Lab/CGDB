@@ -115,6 +115,18 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- A sample's location, layer, parent sample and project must agree. A layer
+  must belong to the sample's location, a subsample must have its parent's
+  location, project and layer (or no layer), and a sample cannot be its own
+  ancestor. Empty fields are filled from the parent, then from the layer.
+  A layer with samples cannot move to another location, and a sample with
+  subsamples cannot change location or layer alone: the new action "Move
+  with subsamples" moves the whole tree. On a sample's page the layer and
+  parent choices show only matching entries. The integrity check reports
+  samples that break the rules. Samples saved before can break them and
+  fail on their next save: list them with
+  `manage.py list_inconsistent_samples` after upgrading and correct them
+  in the admin (#357).
 - Project members can add, edit and import measurements for samples that have
   a project but no location. The admin now takes the project from the sample,
   as the REST API does, also in lists, on the dashboard and in the project
