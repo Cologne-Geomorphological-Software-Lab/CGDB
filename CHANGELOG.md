@@ -84,6 +84,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   correct the records and run it again. The sidebar shows "Researchers" to
   everyone who may view them, no longer only to those who may view user
   accounts (#355).
+- A project no longer needs a research group, and a research group no
+  longer needs a head, so service projects and projects led from outside
+  need no placeholder group. The field "Principal investigator" on a
+  project is now labelled "Project lead" and says that it grants no access;
+  saving a project warns about leads who have a user account but are not
+  members. The "+" next to it opens a short form with name, position and
+  organisation, and academic rank defaults to "unknown" (#356).
 
 - The REST API answers in JSON only. Its browsable HTML pages and their
   login at `/api-auth/` are gone, because their forms listed the records of

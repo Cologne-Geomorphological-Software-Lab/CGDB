@@ -77,14 +77,14 @@ class BaseModel(models.Model):
 
 
 class ResearchGroup(BaseModel):
-    """Represents a research group within the institution.
+    """A research group of the own institution.
+
+    Groups of other institutions are not recorded; a person's external
+    affiliation is ``Researcher.organisation``.
 
     Attributes:
         label (CharField): The name or label of the research group.
-        head_of_group (ForeignKey): A reference to the head of the research group, a researcher.
-
-    Methods:
-        __str__(): Returns a human-readable representation of the research group.
+        head_of_group (ForeignKey): Head of the group, if known.
     """
 
     label = models.CharField(max_length=100)
@@ -92,6 +92,7 @@ class ResearchGroup(BaseModel):
         "Researcher",
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name="group_head",
     )
     # Not currently read by any application code -- Project.members has a
@@ -191,6 +192,7 @@ class Researcher(BaseModel):
     academic_rank = models.CharField(
         max_length=5,
         choices=ACADEMIC_RANK_CHOICES,
+        default="U",
     )
     POSITION_CHOICES = [
         ("P", "Professor"),
@@ -233,8 +235,11 @@ class Project(BaseModel):
         title (CharField): The full name of the research project.
         subtitle (CharField): Subtitle of the project (optional).
         label (CharField): A short label or identifier for the project.
-        principal_investigator (ManyToManyField): researchers leading the project.
-        research_group (ManyToManyField): Research groups associated with the project.
+        principal_investigator (ManyToManyField): Researchers leading the
+            project. Metadata only: access comes from ``members`` and the
+            role "Principal Investigator", never from this field.
+        research_group (ManyToManyField): Research groups of the own
+            institution the project belongs to (optional).
         parent (ForeignKey): Parent project (optional).
         start_date (DateField): The project's starting date (optional).
         deadline (DateField): The project's deadline (optional).
@@ -249,13 +254,28 @@ class Project(BaseModel):
     title = models.CharField(max_length=200)
     subtitle = models.CharField(max_length=200, blank=True)
     label = models.CharField(max_length=50)
-    principal_investigator = models.ManyToManyField(Researcher)
+    principal_investigator = models.ManyToManyField(
+        Researcher,
+        verbose_name="project lead",
+        help_text=(
+            "Who leads the project. Used in metadata and exports; it grants "
+            "no access. Access comes from membership and role."
+        ),
+    )
     associated_investigator = models.ManyToManyField(
         Researcher,
         related_name="associated_investigator",
         blank=True,
     )
-    research_group = models.ManyToManyField(ResearchGroup)
+    research_group = models.ManyToManyField(
+        ResearchGroup,
+        blank=True,
+        help_text=(
+            "Research groups of the own institution. Leave empty for service "
+            "projects and projects led from outside; external affiliation is "
+            "recorded on each researcher's organisation."
+        ),
+    )
     parent = models.ForeignKey(
         "Project",
         on_delete=models.RESTRICT,
