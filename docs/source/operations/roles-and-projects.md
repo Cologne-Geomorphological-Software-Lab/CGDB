@@ -20,3 +20,17 @@ A researcher is a person who appears in the data: as project lead, as the person
 Each researcher has their own name. When a user account is linked and the name fields are left empty, the form takes the names from the account once; later changes to the account do not carry over. Researchers from other institutions get an organisation; an empty organisation means the own institution.
 
 After the upgrade to the version with these fields, researchers that had no user account carry the family name "(unnamed)". `python manage.py list_unnamed_researchers` lists them.
+
+## Project lead, PI role and membership
+
+Three things on a project sound alike and do different jobs:
+
+- The **project lead** (`principal_investigator`) records who leads the project, for metadata and exports. It grants no access. Leads can be people without a user account.
+- **Membership** (`members`) decides whose data a user may see and edit.
+- The **role "Principal Investigator"** allows a member to edit the project itself, including its member list.
+
+A lead who should work in CGDB therefore needs a user account, membership in the project and a role. When a lead has a user account but is not a member, saving the project shows a warning.
+
+A missing person can be added from the "+" next to the project lead field. That short form asks only for name, position and organisation; academic rank, ORCID and the rest can be filled in later on the researcher's page.
+
+Research groups are groups of the own institution. A project needs none: service projects and projects led from outside leave the field empty.

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.options import IS_POPUP_VAR
 from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group, Permission, User
@@ -31,6 +32,8 @@ from .models import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from django.db.models import ForeignKey, Model, QuerySet
     from django.forms import BaseFormSet, Field, ModelForm
 
@@ -235,7 +238,23 @@ class ResearcherAdmin(PermissionBasedModelAdmin, ModelAdmin):
         "user",
         *AUDIT_READONLY_FIELDS,
     ]
+    # The "+" next to a researcher field (e.g. the project lead) opens this
+    # admin as a popup. There a person is added in passing, so only what
+    # identifies them is asked; the rest can be filled in later.
+    popup_fields = [
+        ("given_name", "family_name"),
+        "position",
+        "organisation",
+    ]
     readonly_fields = AUDIT_READONLY_FIELDS
+
+    def get_fields(
+        self, request: AuthenticatedHttpRequest, obj: Model | None = None
+    ) -> Sequence[str | Sequence[str]]:
+        """Return the short field list when the form opens as an add popup."""
+        if obj is None and IS_POPUP_VAR in request.GET:
+            return self.popup_fields
+        return super().get_fields(request, obj)
 
     @display(header=True, description="Researcher", ordering="family_name")
     def display_researcher(self, obj: Researcher) -> list:
@@ -343,6 +362,25 @@ class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
         """Save related objects then sync Guardian permissions for project members."""
         super().save_related(request, form, formsets, change)
         self._sync_member_permissions(form.instance)
+        self._warn_about_leads_without_access(request, form.instance)
+
+    def _warn_about_leads_without_access(
+        self, request: AuthenticatedHttpRequest, project: Project
+    ) -> None:
+        """Warn for each project lead who could log in but is no member.
+
+        The lead field is metadata, so such a person cannot see the project.
+        Leads without a user cannot log in anyway and get no warning.
+        """
+        leads = project.principal_investigator.filter(
+            user__isnull=False
+        ).exclude(user__in=project.members.all())
+        for lead in leads:
+            messages.warning(
+                request,
+                f"{lead} is entered as project lead but is not a member and "
+                "has no access to this project.",
+            )
 
     def _sync_member_permissions(self, project: Project) -> None:
         """Sync Guardian object-permissions to match the current members M2M.
