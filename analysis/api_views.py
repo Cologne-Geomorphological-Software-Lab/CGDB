@@ -17,16 +17,20 @@ from rest_framework.viewsets import ReadOnlyModelViewSet
 if TYPE_CHECKING:
     from django.db.models import QuerySet
 
-from prototype.access import scope_to_accessible_projects
+from prototype.access import (
+    scope_to_accessible_projects,
+    scope_to_accessible_samples,
+)
 from prototype.api_permissions import (
     CountingScopedPermission,
-    IsProjectMember,
     MeasurementScopedPermission,
+    RawMeasurementPermission,
     RawMeasurementScopedPermission,
     RoleModelPermission,
     SampleScopedPermission,
 )
 
+from .access import visible_raw_measurements
 from .models import (
     Algorithm,
     CosmogenicNuclideDating,
@@ -79,7 +83,7 @@ class RawMeasurementViewSet(ReadOnlyModelViewSet):
     """Read-only list of raw measurement uploads, scoped to accessible projects."""
 
     serializer_class = RawMeasurementSerializer
-    permission_classes = [RoleModelPermission, IsProjectMember]
+    permission_classes = [RoleModelPermission, RawMeasurementPermission]
     filterset_fields = ["project", "device", "researcher"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
@@ -89,9 +93,7 @@ class RawMeasurementViewSet(ReadOnlyModelViewSet):
         qs = RawMeasurement.objects.select_related(
             "project", "device", "accessories", "researcher"
         )
-        return scope_to_accessible_projects(
-            self.request.user, qs, "project_id"
-        )
+        return visible_raw_measurements(self.request.user, qs)
 
 
 class RawProcessingViewSet(ReadOnlyModelViewSet):
@@ -125,9 +127,7 @@ class CountingViewSet(ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[Counting]:
         """Return counting events for projects the user can access."""
         qs = Counting.objects.select_related("sample__project")
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class PollenViewSet(ReadOnlyModelViewSet):
@@ -155,8 +155,8 @@ class PollenCountViewSet(ReadOnlyModelViewSet):
         qs = PollenCount.objects.select_related(
             "counting__sample__project", "pollen"
         )
-        return scope_to_accessible_projects(
-            self.request.user, qs, "counting__sample__project_id"
+        return scope_to_accessible_samples(
+            self.request.user, qs, "counting__sample"
         )
 
 
@@ -173,9 +173,7 @@ class LuminescenceDatingViewSet(ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[LuminescenceDating]:
         """Return luminescence dating results for projects the user can access."""
         qs = LuminescenceDating.objects.select_related("sample__project")
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class RadiocarbonDatingViewSet(ReadOnlyModelViewSet):
@@ -191,9 +189,7 @@ class RadiocarbonDatingViewSet(ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[RadiocarbonDating]:
         """Return radiocarbon dating results for projects the user can access."""
         qs = RadiocarbonDating.objects.select_related("sample__project")
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class CosmogenicNuclideDatingViewSet(ReadOnlyModelViewSet):
@@ -209,9 +205,7 @@ class CosmogenicNuclideDatingViewSet(ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[CosmogenicNuclideDating]:
         """Return cosmogenic nuclide dating results for projects the user can access."""
         qs = CosmogenicNuclideDating.objects.select_related("sample__project")
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class ParameterViewSet(ReadOnlyModelViewSet):
@@ -250,9 +244,7 @@ class GenericMeasurementViewSet(ReadOnlyModelViewSet):
         qs = GenericMeasurement.objects.select_related(
             "sample__project", "method", "parameter"
         )
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class GrainSizeViewSet(ReadOnlyModelViewSet):
@@ -267,9 +259,7 @@ class GrainSizeViewSet(ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[GrainSize]:
         """Return grain size measurements for projects the user can access."""
         qs = GrainSize.objects.select_related("sample__project")
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class MicroXRFMeasurementViewSet(ReadOnlyModelViewSet):
@@ -286,9 +276,7 @@ class MicroXRFMeasurementViewSet(ReadOnlyModelViewSet):
         qs = MicroXRFMeasurement.objects.select_related(
             "sample__project", "method"
         )
-        return scope_to_accessible_projects(
-            self.request.user, qs, "sample__project_id"
-        )
+        return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 
 class MicroXRFElementMapViewSet(ReadOnlyModelViewSet):
@@ -305,6 +293,6 @@ class MicroXRFElementMapViewSet(ReadOnlyModelViewSet):
         qs = MicroXRFElementMap.objects.select_related(
             "measurement__sample__project"
         )
-        return scope_to_accessible_projects(
-            self.request.user, qs, "measurement__sample__project_id"
+        return scope_to_accessible_samples(
+            self.request.user, qs, "measurement__sample"
         )

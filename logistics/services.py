@@ -20,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .choices import FINAL_STATUSES
-from .models import CustodyEvent, OrderItem, StorageLocation
+from .models import CustodyEvent, Order, OrderItem, StorageLocation
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -144,3 +144,26 @@ def _apply_latest(event: CustodyEvent, subject: Model) -> None:
     type(subject).objects.filter(pk=subject.pk).update(**state)  # type: ignore[attr-defined]
     for field, value in state.items():
         setattr(subject, field, value)
+
+
+def add_subsample_to_orders(user: object, subsample: Sample) -> list[Order]:
+    """Put *subsample* into the open orders of its parent that *user* works on.
+
+    An assignee who takes a subsample from an order's sample keeps working
+    on it within the same orders (#363). Returns the orders it was added
+    to.
+    """
+    user_pk = getattr(user, "pk", None)
+    if subsample.parent is None or user_pk is None:
+        return []
+    orders = list(
+        Order.objects.filter(
+            status=Order.OPEN,
+            assignees__user_id=user_pk,
+            items__sample=subsample.parent,
+        ).distinct()
+    )
+    with transaction.atomic():
+        for order in orders:
+            OrderItem.objects.create(order=order, sample=subsample)
+    return orders

@@ -65,7 +65,20 @@ Every order has a reference such as "2026-031", a responsible researcher, the re
 
 The samples of an order are listed on its page with the external lab's or client's number. To fill an order from a filtered sample list, select the samples and use the action "Add to order…". A sample can be in only one open outgoing order at a time.
 
-Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator. Assignees who are not project members get access to the samples themselves in a later version.
+Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator.
+
+### Working on the samples of an order
+
+The assignees of an open order work on its samples even if they are not members of the samples' projects. An assignee needs a user account linked to their researcher entry and a role, usually "Researcher"; the role still decides what they may do. On each sample of the order they can:
+
+- see the sample with its project and location by name, its material, depths, storage location and preparation state. Coordinates, the location's page, the project's page and the other samples of the project stay hidden;
+- set the preparation state, on the sample's page or with the action on the sample list, and record custody events with the custody actions;
+- add subsamples with the link "Add subsample" on the sample's page. A subsample takes project, location, layer and core section from its parent and joins the parent's open orders;
+- add measurements of the sample and change the ones they made. Raw measurements take their project from the selected samples, which must all belong to one project; assignees see only raw measurements whose samples are all samples of their open orders.
+
+They cannot delete samples or measurements, and table imports stay with project members. The access ends when every order holding the sample is completed or cancelled; a draft order gives no access yet.
+
+The role "Researcher" without any project grants no access to project data. Literature locations are readable for every role, as before, and only superusers change them.
 
 ## Sample states
 

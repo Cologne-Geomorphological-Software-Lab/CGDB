@@ -24,10 +24,15 @@ if TYPE_CHECKING:
 from analysis.selectors import LOCATION_MEASUREMENT_COUNTS
 from prototype.access import (
     accessible_projects,
+    order_sample_ids,
     require_project_perm,
     scope_to_accessible_projects,
 )
-from prototype.api_permissions import IsProjectMember, RoleModelPermission
+from prototype.api_permissions import (
+    IsProjectMember,
+    RoleModelPermission,
+    SamplePermission,
+)
 
 from .models import (
     Campaign,
@@ -434,10 +439,14 @@ class CoreSectionViewSet(ReadOnlyModelViewSet):
 
 
 class SampleViewSet(ReadOnlyModelViewSet):
-    """Read-only list of samples scoped to accessible projects."""
+    """Read-only list of samples scoped to accessible projects.
+
+    The assignees of an open order see its samples too (#363). Coordinates
+    are on the location, whose endpoints stay scoped to projects.
+    """
 
     serializer_class = SampleSerializer
-    permission_classes = [RoleModelPermission, IsProjectMember]
+    permission_classes = [RoleModelPermission, SamplePermission]
     filterset_fields = ["project", "location", "layer", "core_section", "type"]
     search_fields = ["identifier", "igsn"]
     ordering_fields = ["identifier", "date", "created_at"]
@@ -455,6 +464,7 @@ class SampleViewSet(ReadOnlyModelViewSet):
         return qs.filter(
             Q(project_id__in=project_ids)
             | Q(location__data_source="literature")
+            | Q(pk__in=order_sample_ids(user))
         )
 
 
