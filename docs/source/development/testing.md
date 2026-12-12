@@ -136,6 +136,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `laboratory` | `laboratory/tests/test_api.py` | Read-only API for all 7 models (`IsAuthenticated` only, no project scoping) |
 | `logistics` | `logistics/tests/test_storage_locations.py` | `StorageLocation`: code format, nesting rules, path, admin permissions, read-only API |
 | `logistics` | `logistics/tests/test_custody.py` | `CustodyEvent` and `record_custody_event()`: state from the latest event, fields per kind, final states, containers, events for subsamples and split sections, admin actions, history tab, storage filter, read-only event list, contents of a location |
+| `logistics` | `logistics/tests/test_orders.py` | `Order` and `OrderItem`: fields per direction, one open outgoing order per sample, order items on custody events, who sees and manages an order, order admin with items, "Add to order…" action |
 | `analysis` | `analysis/tests/test_luminescence.py` | `LuminescenceDating` str, validators, fields, FK protection |
 | `analysis` | `analysis/tests/test_grainsize_fromfile.py` | `GrainSize.from_file()` parser (happy path, errors, integration) |
 | `analysis` | `analysis/tests/test_grainsize.py` | `GrainSize._reclassify()` (unit tests, no DB) |

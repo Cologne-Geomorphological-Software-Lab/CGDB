@@ -402,6 +402,16 @@ UNFOLD = {
                             "logistics.view_custodyevent"
                         ),
                     },
+                    {
+                        "title": _("Orders"),
+                        "icon": "assignment",
+                        "link": reverse_lazy(
+                            "admin:logistics_order_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "logistics.view_order"
+                        ),
+                    },
                 ],
             },
             {

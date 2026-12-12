@@ -9,9 +9,15 @@ CustodyEvent (#360) records what happened to a sample, a core section or a
 container: stored, moved, shipped, consumed. The events are append-only;
 logistics.services.record_custody_event() writes them and keeps the
 current state of the object in step.
+
+Order and OrderItem (#362) record who hands samples to whom: to a student
+assistant inside the institution, to an external lab, or from an external
+client as a service. Shipping and receiving stay custody events.
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -21,6 +27,11 @@ from django.utils import timezone
 from prototype.models import BaseModel
 
 from . import choices
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from django.db.models import QuerySet
 
 # Letters and digits that are hard to confuse on a handwritten or printed
 # label: no 0/O, no 1/I/L.
@@ -221,6 +232,8 @@ class CustodyEvent(BaseModel):
             entered the event.
         note (TextField): Free remarks. Required after consumed, disposed
             or split, as the reason for a correction.
+        order_item (ForeignKey): The order item the event belongs to, e.g.
+            a sample shipped for an outgoing order. Samples only.
     """
 
     STORED = "stored"
@@ -310,6 +323,14 @@ class CustodyEvent(BaseModel):
         help_text="Who physically did it.",
     )
     note = models.TextField(blank=True)
+    order_item = models.ForeignKey(
+        "OrderItem",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+        help_text="The order this event belongs to, if any.",
+    )
 
     class Meta:
         """Exactly one subject; newest first."""
@@ -370,6 +391,13 @@ class CustodyEvent(BaseModel):
             errors.setdefault("to_storage", []).append(
                 f"{self.to_storage} is inactive."
             )
+        if (
+            self.order_item is not None
+            and self.order_item.sample_id != self.sample_id  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+        ):
+            errors.setdefault("order_item", []).append(
+                f"Order item {self.order_item} is not about this sample."
+            )
         if errors:
             raise ValidationError(errors)
 
@@ -417,6 +445,282 @@ class CustodyEvent(BaseModel):
                 errors.setdefault(field, []).append(
                     f'"{label}" does not use this field.'
                 )
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Validate on every save path, then save."""
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class Order(BaseModel):
+    """Samples handed over inside the institution, sent out, or received.
+
+    The status is the same for every direction; only an open order grants
+    access to its samples (#363). Shipping, receiving and returning are
+    custody events, not order states. CGDB keeps no prices: the billing
+    reference points to the finance system.
+
+    Attributes:
+        reference (CharField): Unique reference, e.g. "2026-031".
+        direction (CharField): Internal handover, outgoing to an external
+            lab, or incoming as a service for an external client.
+        responsible (ForeignKey): The researcher who runs the order.
+        assignees (ManyToManyField): Researchers who do the work. Those with
+            a login get access through it (#363); others are documented.
+        requested_by (ForeignKey): The external client of an incoming
+            service order.
+        organisation (ForeignKey): The external lab of an outgoing order,
+            or the client's organisation of an incoming one. Empty for
+            internal handovers.
+        project (OneToOneField): The service project of an incoming order,
+            required for that direction. Its principal investigators manage
+            the order (#364).
+        requested_analysis (CharField): What is to be done.
+        status (CharField): Draft, open, completed or cancelled.
+        due_date (DateField): When the work should be done.
+        billing_reference (CharField): Quote or invoice number from the
+            finance system.
+        note (TextField): Free remarks.
+    """
+
+    INTERNAL_HANDOVER = "internal_handover"
+    OUTGOING_EXTERNAL = "outgoing_external"
+    INCOMING_SERVICE = "incoming_service"
+    DIRECTION_CHOICES = [
+        (INTERNAL_HANDOVER, "Internal handover"),
+        (OUTGOING_EXTERNAL, "Outgoing to an external lab"),
+        (INCOMING_SERVICE, "Incoming service"),
+    ]
+    DRAFT = "draft"
+    OPEN = "open"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (DRAFT, "Draft"),
+        (OPEN, "Open"),
+        (COMPLETED, "Completed"),
+        (CANCELLED, "Cancelled"),
+    ]
+
+    reference = models.CharField(
+        max_length=40, unique=True, help_text='E.g. "2026-031".'
+    )
+    direction = models.CharField(max_length=20, choices=DIRECTION_CHOICES)
+    responsible = models.ForeignKey(
+        "prototype.Researcher",
+        on_delete=models.RESTRICT,
+        related_name="responsible_orders",
+        help_text="Who runs the order.",
+    )
+    assignees = models.ManyToManyField(
+        "prototype.Researcher",
+        blank=True,
+        related_name="assigned_orders",
+        help_text=(
+            "Who does the work. People without a login are recorded but get"
+            " no access."
+        ),
+    )
+    requested_by = models.ForeignKey(
+        "prototype.Researcher",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="requested_orders",
+        help_text="The external client. Incoming service orders only.",
+    )
+    organisation = models.ForeignKey(
+        "prototype.Organisation",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="orders",
+        help_text=(
+            "The external lab, or the client's organisation. Empty for"
+            " internal handovers."
+        ),
+    )
+    project = models.OneToOneField(
+        "prototype.Project",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="service_order",
+        help_text=(
+            "The service project. Required for incoming service orders,"
+            " empty otherwise."
+        ),
+    )
+    requested_analysis = models.CharField(max_length=200, blank=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=DRAFT
+    )
+    due_date = models.DateField(null=True, blank=True)
+    billing_reference = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Quote or invoice number from the finance system.",
+    )
+    note = models.TextField(blank=True)
+
+    class Meta:
+        """Newest reference first."""
+
+        ordering = ["-reference"]
+
+    def __str__(self) -> str:
+        """Return the reference."""
+        return self.reference
+
+    def clean(self) -> None:
+        """Check the fields each direction uses, and open outgoing orders."""
+        errors: dict[str, list[str]] = {}
+        self._check_direction_fields(errors)
+        if self.pk is not None and self.is_open_outgoing:
+            busy = samples_in_other_open_outgoing_orders(
+                self.items.values_list("sample_id", flat=True),  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+                exclude_order=self,
+            )
+            if busy:
+                errors.setdefault("status", []).append(
+                    "Already in another open outgoing order: "
+                    + ", ".join(busy)
+                    + "."
+                )
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_direction_fields(self, errors: dict[str, list[str]]) -> None:
+        """Each direction uses its own fields."""
+        service = self.direction == self.INCOMING_SERVICE
+        if service and self.project is None:
+            errors.setdefault("project", []).append(
+                "An incoming service order needs its service project."
+            )
+        for field in ("requested_by", "project"):
+            if not service and getattr(self, field) is not None:
+                errors.setdefault(field, []).append(
+                    "Only incoming service orders have this field."
+                )
+        has_organisation = self.organisation is not None
+        if self.direction == self.INTERNAL_HANDOVER and has_organisation:
+            errors.setdefault("organisation", []).append(
+                "An internal handover has no external organisation."
+            )
+        if self.direction == self.OUTGOING_EXTERNAL and not has_organisation:
+            errors.setdefault("organisation", []).append(
+                "Name the external lab the samples go to."
+            )
+
+    @property
+    def is_open_outgoing(self) -> bool:
+        """Whether this order holds its samples for an external lab now."""
+        return (
+            self.direction == self.OUTGOING_EXTERNAL
+            and self.status == self.OPEN
+        )
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Validate on every save path, then save."""
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+def samples_in_other_open_outgoing_orders(
+    sample_ids: Iterable[int] | QuerySet[Any, Any], exclude_order: Order | None
+) -> list[str]:
+    """Describe samples of *sample_ids* in an open outgoing order.
+
+    Returns "sample (order)" strings, one per hit, for error messages.
+    """
+    items = OrderItem.objects.filter(
+        sample_id__in=sample_ids,
+        order__direction=Order.OUTGOING_EXTERNAL,
+        order__status=Order.OPEN,
+    ).select_related("sample", "order")
+    if exclude_order is not None and exclude_order.pk is not None:
+        items = items.exclude(order=exclude_order)
+    return [f"{item.sample} ({item.order})" for item in items]
+
+
+class OrderItem(BaseModel):
+    """One sample of an order.
+
+    Attributes:
+        order (ForeignKey): The order.
+        sample (ForeignKey): The sample. Once per order.
+        external_id (CharField): The external lab's number for the sample,
+            or the client's own identifier.
+        item_status (CharField): Open, done, failed or not measurable.
+        note (TextField): Free remarks.
+    """
+
+    OPEN = "open"
+    DONE = "done"
+    FAILED = "failed"
+    NOT_MEASURABLE = "not_measurable"
+    ITEM_STATUS_CHOICES = [
+        (OPEN, "Open"),
+        (DONE, "Done"),
+        (FAILED, "Failed"),
+        (NOT_MEASURABLE, "Not measurable"),
+    ]
+
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, related_name="items"
+    )
+    sample = models.ForeignKey(
+        "field_data.Sample",
+        on_delete=models.RESTRICT,
+        related_name="order_items",
+    )
+    external_id = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="The external lab's number, or the client's identifier.",
+    )
+    item_status = models.CharField(
+        max_length=20, choices=ITEM_STATUS_CHOICES, default=OPEN
+    )
+    note = models.TextField(blank=True)
+
+    class Meta:
+        """A sample appears once per order."""
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "sample"],
+                name="unique_sample_per_order",
+            ),
+        ]
+        ordering = ["order", "sample__identifier"]
+
+    def __str__(self) -> str:
+        """Return order and sample, e.g. "2026-031: S-12"."""
+        return f"{self.order}: {self.sample}"
+
+    def clean(self) -> None:
+        """A sample is in at most one open outgoing order."""
+        if (
+            self.order_id is None  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            or self.sample_id is None  # pyright: ignore[reportAttributeAccessIssue]  # see above
+            or not self.order.is_open_outgoing
+        ):
+            return
+        busy = samples_in_other_open_outgoing_orders(
+            [self.sample_id],  # pyright: ignore[reportAttributeAccessIssue]  # see above
+            exclude_order=self.order,
+        )
+        if busy:
+            raise ValidationError(
+                {
+                    "sample": (
+                        "Already in another open outgoing order: "
+                        + ", ".join(busy)
+                        + "."
+                    )
+                }
+            )
 
     def save(self, *args: object, **kwargs: object) -> None:
         """Validate on every save path, then save."""

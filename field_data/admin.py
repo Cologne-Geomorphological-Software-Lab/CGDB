@@ -40,6 +40,7 @@ from logistics.custody_admin import (
     CustodyHistoryInline,
     StorageLocationFilter,
 )
+from logistics.order_admin import AddToOrderMixin
 from prototype.access import scope_to_accessible_projects
 from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
@@ -1418,6 +1419,7 @@ class AnalysisFilter(DropdownFilter):
 
 
 class SampleAdmin(
+    AddToOrderMixin,
     CustodyActionsMixin,
     BulkTagActionMixin,
     TagFilterMixin,
@@ -1467,6 +1469,7 @@ class SampleAdmin(
         "add_tags_to_selected",
         "remove_tags_from_selected",
         "set_preparation_state",
+        "add_to_order",
         "move_with_subsamples",
         "move_to_storage",
         "mark_consumed",

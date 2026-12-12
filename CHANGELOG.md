@@ -118,6 +118,18 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   shows preparation state, custody status and an "Analyses" column with
   one label per analysis type, orange where raw data are missing, each
   with a filter (#361).
+- Orders record how samples change hands: an internal handover to a student
+  assistant, samples sent to an external lab, or samples received from an
+  external client as a service. An order has a reference, a direction, a
+  responsible person, assignees, a status (draft, open, completed,
+  cancelled), a due date and an optional billing reference; its items list
+  the samples with the external lab's or client's number. Orders are under
+  Laboratory › Orders; the sample list has the action "Add to order…". A
+  sample is in at most one open outgoing order. Internal and outgoing
+  orders are managed by whoever may change the projects of all their
+  samples, incoming service orders by the service project's principal
+  investigators. Custody events can name the order item they belong to.
+  Run `manage.py create_permission_groups` after upgrading (#362).
 
 ### Changed
 

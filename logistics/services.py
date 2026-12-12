@@ -20,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .choices import FINAL_STATUSES
-from .models import CustodyEvent, StorageLocation
+from .models import CustodyEvent, OrderItem, StorageLocation
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -42,6 +42,7 @@ def record_custody_event(  # noqa: PLR0913  # one keyword per event field
     at: datetime | None = None,
     by: Researcher | None = None,
     note: str = "",
+    order_item: OrderItem | None = None,
 ) -> CustodyEvent:
     """Write a custody event and bring the subject's state up to date.
 
@@ -63,6 +64,7 @@ def record_custody_event(  # noqa: PLR0913  # one keyword per event field
         at=at or timezone.now(),
         by=by,
         note=note,
+        order_item=order_item,
     )
     with transaction.atomic():
         event.full_clean()

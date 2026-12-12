@@ -169,6 +169,22 @@ def has_project_perm(user: object, action: str, project: Project) -> bool:
     return bool(has_perm and has_perm(f"prototype.{action}_project", project))
 
 
+def is_principal_investigator_of(user: object, project: Project) -> bool:
+    """Return True if *user* has the PI role and is a member of *project*.
+
+    The role grants change_project as a model permission; membership
+    grants it on the project. Both are needed, as for editing the project.
+    """
+    if is_superuser(user):
+        return True
+    has_perm = getattr(user, "has_perm", None)
+    return bool(
+        has_perm
+        and has_perm("prototype.change_project")
+        and has_perm("prototype.change_project", project)
+    )
+
+
 _DENIED_MESSAGES = {
     "view": "You do not have permission to view data in this project.",
     "add": "You do not have permission to add data to this project.",
