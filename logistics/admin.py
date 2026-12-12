@@ -26,6 +26,7 @@ from prototype.access import accessible_projects, is_superuser
 from prototype.middleware import get_current_user
 from prototype.mixins import AUDIT_READONLY_FIELDS
 
+from . import order_admin  # noqa: F401  # registers OrderAdmin
 from .custody_admin import CustodyActionsMixin, CustodyHistoryInline
 from .models import CustodyEvent, StorageLocation
 

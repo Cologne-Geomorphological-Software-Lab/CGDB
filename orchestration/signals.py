@@ -33,6 +33,9 @@ _DEFAULT_DUCKDB_CONFIGS = [
     # Target of current_storage, and the custody history (#360).
     ("logistics", "StorageLocation", "dim"),
     ("logistics", "CustodyEvent", "dim"),
+    # Orders and their samples (#362).
+    ("logistics", "Order", "dim"),
+    ("logistics", "OrderItem", "dim"),
     ("field_data", "Campaign", "dim"),
     ("field_data", "StudyArea", "dim"),
     ("prototype", "Project", "dim"),

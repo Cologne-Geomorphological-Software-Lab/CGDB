@@ -57,6 +57,16 @@ Events are recorded with the actions "Move to…", "Mark consumed" and "Mark dis
 
 The page of a storage location lists the samples and core sections stored directly there. Those of projects the user cannot see are only counted.
 
+## Orders
+
+Orders (admin: Laboratory › Orders) record how samples change hands. An internal handover gives samples to someone in the institution, such as a student assistant, for preparation or measurement. An outgoing order sends samples to an external lab, which must be named as the organisation. An incoming service order covers samples an external client sends to be measured; it belongs to a service project.
+
+Every order has a reference such as "2026-031", a responsible researcher, the researchers who do the work, a status and optionally a due date and a billing reference from the finance system. CGDB stores no prices. The status is draft, open, completed or cancelled for every direction. Shipping and receiving are recorded as custody events, which can name the order they belong to.
+
+The samples of an order are listed on its page with the external lab's or client's number. To fill an order from a filtered sample list, select the samples and use the action "Add to order…". A sample can be in only one open outgoing order at a time.
+
+Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator. Assignees who are not project members get access to the samples themselves in a later version.
+
 ## Sample states
 
 A sample has three separate states, each shown as a column with a filter in the sample list:

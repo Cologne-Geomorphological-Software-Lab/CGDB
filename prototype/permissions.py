@@ -89,6 +89,10 @@ _ALL_DOMAIN = [
     # may change the sample, core section or container (#360); the admin
     # refuses change and delete whatever the permission says.
     "logistics.custodyevent",
+    # Orders hold samples of several projects; logistics.access decides per
+    # order who sees and manages it (#362).
+    "logistics.order",
+    "logistics.orderitem",
     # Prototype (researchers/groups — projects via Guardian only)
     "prototype.researcher",
     "prototype.organisation",
