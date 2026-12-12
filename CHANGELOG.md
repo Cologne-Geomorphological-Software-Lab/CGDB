@@ -199,6 +199,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The demo image starts again. Its build context left out the logistics
+  app, so the web container stopped with `ModuleNotFoundError` since the
+  storage location register (#376). A test now checks that every app of
+  the repository is in the image.
 - `manage.py deploy` run as root without `UV_PYTHON` stops when its
   interpreter lies where the service user cannot reach it, for example
   root's own uv-managed Python under `/root/.local` after
