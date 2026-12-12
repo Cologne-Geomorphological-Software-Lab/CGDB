@@ -15,7 +15,10 @@ from django.contrib.gis import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
+from django.template.loader import render_to_string
 from django.urls import path
+from django.utils import timezone
+from django.utils.html import format_html_join
 from import_export.admin import ExportMixin, ImportExportMixin
 from unfold.admin import (
     GenericTabularInline,
@@ -25,6 +28,7 @@ from unfold.admin import (
 )
 from unfold.contrib.filters.admin import (
     ChoicesDropdownFilter,
+    DropdownFilter,
     RangeDateFilter,
     RelatedDropdownFilter,
 )
@@ -47,6 +51,13 @@ from prototype.mixins import (
     _project_scoped_queryset,
 )
 
+from .analyses import (
+    ANALYSIS_TYPES,
+    analyses_of,
+    annotate_analyses,
+    with_raw_data_missing,
+    without_analyses,
+)
 from .consistency import move_sample_with_subsamples, split_core_section
 from .models import (
     _SRID_WGS84,
@@ -83,6 +94,7 @@ if TYPE_CHECKING:
     from django.db.models import ForeignKey, ManyToManyField, QuerySet
     from django.forms import ModelChoiceField, ModelMultipleChoiceField
     from django.http import HttpResponse
+    from django.utils.safestring import SafeString
 
     from prototype.mixins import AuthenticatedHttpRequest
 
@@ -1357,6 +1369,54 @@ class MoveSamplesForm(django_forms.Form):
         return cleaned
 
 
+class PreparationStateForm(django_forms.Form):
+    """Target of the "Set preparation state" action."""
+
+    preparation_state = django_forms.ChoiceField(
+        choices=Sample.PREPARATION_CHOICES, label="Preparation state"
+    )
+
+
+class AnalysisFilter(DropdownFilter):
+    """Filter samples by the analyses they have (#361).
+
+    Needs the annotations of field_data.analyses.annotate_analyses(),
+    which SampleAdmin adds on its changelist.
+    """
+
+    title = "analyses"
+    parameter_name = "analysis"
+    NONE = "none"
+    RAW_MISSING = "raw_missing"
+
+    def lookups(
+        self,
+        request: AuthenticatedHttpRequest,  # noqa: ARG002  # Django signature
+        model_admin: Any,  # noqa: ARG002, ANN401  # Django signature
+    ) -> list[tuple[str, str]]:
+        """Offer each analysis type, none at all, and raw data missing."""
+        return [
+            *((a.key, f"Has {a.name.lower()}") for a in ANALYSIS_TYPES),
+            (self.NONE, "No analysis"),
+            (self.RAW_MISSING, "Raw data missing"),
+        ]
+
+    def queryset(
+        self,
+        request: AuthenticatedHttpRequest,  # noqa: ARG002  # Django signature
+        queryset: QuerySet[Any],
+    ) -> QuerySet[Any]:
+        """Keep the samples that match the chosen entry."""
+        value = self.value()
+        if value == self.NONE:
+            return queryset.filter(without_analyses())
+        if value == self.RAW_MISSING:
+            return queryset.filter(with_raw_data_missing())
+        if value in {a.key for a in ANALYSIS_TYPES}:
+            return queryset.filter(**{f"has_{value}": True})
+        return queryset
+
+
 class SampleAdmin(
     CustodyActionsMixin,
     BulkTagActionMixin,
@@ -1397,13 +1457,16 @@ class SampleAdmin(
         "location",
         "depth_mid",
         "colored_status",
+        "colored_preparation_state",
         "current_storage",
         "custody_status",
+        "analyses",
     ]
     inlines = [SampleCustodyInline]
     actions = [
         "add_tags_to_selected",
         "remove_tags_from_selected",
+        "set_preparation_state",
         "move_with_subsamples",
         "move_to_storage",
         "mark_consumed",
@@ -1414,8 +1477,10 @@ class SampleAdmin(
         ("location__campaign", VisibleRelatedDropdownFilter),
         ("location", VisibleRelatedDropdownFilter),
         ("status", ChoicesDropdownFilter),
+        ("preparation_state", ChoicesDropdownFilter),
         ("custody_status", ChoicesDropdownFilter),
         StorageLocationFilter,
+        AnalysisFilter,
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -1434,6 +1499,111 @@ class SampleAdmin(
         """Return the status value for colour-coded display."""
         return obj.status
 
+    @display(
+        label={
+            "Unprocessed": "default",
+            "In preparation": "warning",
+            "Prepared": "success",
+        },
+        description="Preparation",
+    )
+    def colored_preparation_state(self, obj: Sample) -> str:
+        """Return the preparation state for colour-coded display."""
+        return obj.get_preparation_state_display()  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+
+    @display(description="Analyses")
+    def analyses(self, obj: Sample) -> SafeString | str:
+        """One label per analysis type; orange where raw data are missing."""
+        present = analyses_of(obj)
+        if not present:
+            return "-"
+        return format_html_join(
+            " ",
+            "{}",
+            (
+                (
+                    render_to_string(
+                        "unfold/helpers/label.html",
+                        {
+                            "text": analysis.label,
+                            "size": "md",
+                            "type": "warning" if raw_missing else "",
+                            "label_title": (
+                                f"{analysis.name}, raw data missing"
+                                if raw_missing
+                                else analysis.name
+                            ),
+                        },
+                    ),
+                )
+                for analysis, raw_missing in present
+            ),
+        )
+
+    @admin.action(description="Set preparation state…", permissions=["change"])
+    def set_preparation_state(
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Sample],
+    ) -> HttpResponse | None:
+        """Set the preparation state of the selected samples (#361)."""
+        from django.template.response import TemplateResponse
+
+        changeable = self._changeable(request, queryset)
+        skipped = queryset.count() - changeable.count()
+        if not changeable.exists():
+            self.message_user(
+                request,
+                "You have no permission to change the selected samples.",
+                messages.WARNING,
+            )
+            return None
+        if "_apply_preparation" in request.POST:
+            form = PreparationStateForm(request.POST)
+            if form.is_valid():
+                state = form.cleaned_data["preparation_state"]
+                updated = changeable.update(
+                    preparation_state=state,
+                    updated_by=request.user,
+                    modified_at=timezone.now(),
+                )
+                label = dict(Sample.PREPARATION_CHOICES)[state].lower()
+                self.message_user(
+                    request,
+                    f"{updated} sample(s) set to {label}.",
+                    messages.SUCCESS,
+                )
+                if skipped:
+                    self.message_user(
+                        request,
+                        f"{skipped} selected sample(s) skipped: no"
+                        " permission to change them.",
+                        messages.WARNING,
+                    )
+                return None
+        else:
+            form = PreparationStateForm()
+        return TemplateResponse(
+            request,
+            "admin/action_form.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Set preparation state",
+                "intro": (
+                    "Set the preparation state of"
+                    f" {changeable.count()} selected sample(s)."
+                ),
+                "objects": changeable,
+                "apply_name": "_apply_preparation",
+                "submit_label": "Set",
+                "action_name": "set_preparation_state",
+                "form": form,
+                "action_checkbox_name": ACTION_CHECKBOX_NAME,
+                "opts": self.model._meta,
+                "media": self.media + form.media,
+            },
+        )
+
     fieldsets = (
         (
             "Sample",
@@ -1442,7 +1612,7 @@ class SampleAdmin(
                 "fields": (
                     "id",
                     ("identifier", "igsn"),
-                    "status",
+                    ("status", "preparation_state"),
                     ("project", "location"),
                     ("processor", "date"),
                     "parent",
@@ -1483,11 +1653,20 @@ class SampleAdmin(
         select_related each column triggers its own query per row (~2N extra
         queries for N samples on the changelist).
         """
-        return (
+        queryset = (
             super()
             .get_queryset(request)
             .select_related("project", "location", STORAGE_PATH)
         )
+        # The analyses column and filter need one subquery per analysis
+        # type; only the changelist pays for them.
+        match = request.resolver_match
+        if (
+            match is not None
+            and match.url_name == "field_data_sample_changelist"
+        ):
+            queryset = annotate_analyses(queryset)
+        return queryset
 
     def formfield_for_foreignkey(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self,

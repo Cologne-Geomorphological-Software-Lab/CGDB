@@ -1518,6 +1518,10 @@ class Sample(BaseModel):
             subsample starts where its parent is.
         custody_status (CharField): Custody status after the latest
             custody event, e.g. in storage or consumed.
+        status (CharField): Review status of the sample's data.
+        preparation_state (CharField): What was done to the material:
+            unprocessed, in preparation or prepared. Set by hand; custody
+            events do not change it (#361).
         depth_top (DecimalField): Depth at the top of the sample (in cm). For literature data with only midpoint, use same value as depth_bottom.
         depth_bottom (DecimalField): Depth at the bottom of the sample (in cm). For literature data with only midpoint, use same value as depth_top.
         depth_mid (property): Midpoint depth of the sample, automatically calculated from top and bottom values.
@@ -1554,7 +1558,28 @@ class Sample(BaseModel):
         max_length=20,
         choices=STATUS_CHOICES,
         default="draft",
-        help_text="Review status of the sample.",
+        help_text=(
+            "Review status of the sample's data. Says nothing about what was"
+            " done to the material; see preparation state."
+        ),
+    )
+
+    UNPROCESSED = "unprocessed"
+    IN_PREPARATION = "in_preparation"
+    PREPARED = "prepared"
+    PREPARATION_CHOICES = [
+        (UNPROCESSED, "Unprocessed"),
+        (IN_PREPARATION, "In preparation"),
+        (PREPARED, "Prepared"),
+    ]
+    preparation_state = models.CharField(
+        max_length=20,
+        choices=PREPARATION_CHOICES,
+        default=UNPROCESSED,
+        help_text=(
+            "What was done to the material, set by hand. Separate from the"
+            " review status of the data and from where the sample is kept."
+        ),
     )
 
     identifier = models.CharField(max_length=40)

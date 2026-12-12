@@ -276,11 +276,17 @@ class CustodyActionsMixin:
             form = CustodyEventForm(needs_storage=needs_storage)
         return TemplateResponse(
             request,
-            "admin/logistics/custody_action.html",
+            "admin/action_form.html",
             {
                 **self.admin_site.each_context(request),  # type: ignore[attr-defined]
                 "title": title,
-                "subjects": subjects,
+                "intro": (
+                    f"Record a custody event for each of {len(subjects)}"
+                    " selected object(s)."
+                ),
+                "objects": subjects,
+                "apply_name": "_apply_custody",
+                "submit_label": "Record",
                 "action_name": action_name,
                 "form": form,
                 "action_checkbox_name": ACTION_CHECKBOX_NAME,

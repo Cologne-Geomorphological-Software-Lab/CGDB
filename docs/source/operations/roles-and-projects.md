@@ -56,3 +56,13 @@ Where a sample or core section is now, and its custody status, follow from the e
 Events are recorded with the actions "Move to…", "Mark consumed" and "Mark disposed" on the sample and core section lists, and with "Move to…" on the storage location list for containers. Whoever may change a sample or core section may record events for it; for containers, the "Laboratory" group does. Moving a box moves its contents: they keep the box as their location. A new subsample starts where its parent is, and "Split into halves" puts both halves where the whole section was.
 
 The page of a storage location lists the samples and core sections stored directly there. Those of projects the user cannot see are only counted.
+
+## Sample states
+
+A sample has three separate states, each shown as a column with a filter in the sample list:
+
+- The review status (draft, reviewed, accepted, rejected, archived) says whether its data have been checked.
+- The preparation state (unprocessed, in preparation, prepared) says what has been done to the material. It is set by hand, on the sample's page or for several samples with the action "Set preparation state…". Moving or shipping a sample does not change it: a prepared sample that comes back from another lab is still prepared.
+- The custody status says where the sample is (see Custody history).
+
+The "Analyses" column lists the analysis types a sample has, such as GS for grain size or OSL for luminescence. A label is orange when at least one of its measurements has no raw data attached; the filter "Raw data missing" lists those samples.
