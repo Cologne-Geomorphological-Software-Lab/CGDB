@@ -26,6 +26,7 @@ from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import RelatedDropdownFilter
 from unfold.decorators import display
 
+from logistics.lab_results import OrderMatchImportMixin
 from prototype.access import (
     accessible_samples,
     addable_projects,
@@ -822,6 +823,7 @@ class LuminescenceDatingAdmin(
 
 class RadiocarbonDatingAdmin(
     SampleContextMixin,
+    OrderMatchImportMixin,
     ImportExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,

@@ -8,6 +8,7 @@ from import_export import fields, resources
 from import_export.widgets import ForeignKeyWidget, JSONWidget
 
 from field_data.models import Sample
+from logistics.lab_results import OrderMatchResourceMixin
 from prototype.mixins import ProjectScopedResourceMixin
 
 from .models import (
@@ -156,9 +157,14 @@ class LuminescenceDatingResource(
 
 
 class RadiocarbonDatingResource(
-    ProjectScopedResourceMixin, resources.ModelResource
+    OrderMatchResourceMixin,
+    ProjectScopedResourceMixin,
+    resources.ModelResource,
 ):
-    """Import/export resource for RadiocarbonDating."""
+    """Import/export resource for RadiocarbonDating.
+
+    With an order, rows are matched to samples by their lab number (#365).
+    """
 
     project_path = "sample__project"
 

@@ -99,7 +99,33 @@ class ExportForm(forms.Form):
         self.fields["format"].choices = choices  # type: ignore[attr-defined]
 
 
-class ServiceOrderActionsMixin(_Base):
+class OrderActionPages(_Base):
+    """The intermediate form page that order actions share."""
+
+    def _form_page(
+        self,
+        request: AuthenticatedHttpRequest,
+        order: Order,
+        form: forms.Form,
+        texts: dict[str, str],
+    ) -> TemplateResponse:
+        """Render the intermediate form of an action on *order*."""
+        return TemplateResponse(
+            request,
+            "admin/action_form.html",
+            {
+                **self.admin_site.each_context(request),
+                **texts,
+                "objects": [order],
+                "form": form,
+                "action_checkbox_name": ACTION_CHECKBOX_NAME,
+                "opts": self.model._meta,
+                "media": self.media + form.media,
+            },
+        )
+
+
+class ServiceOrderActionsMixin(OrderActionPages):
     """The actions of OrderAdmin for incoming service orders."""
 
     def _service_orders(
@@ -134,28 +160,6 @@ class ServiceOrderActionsMixin(_Base):
         orders = self._service_orders(request, queryset)
         return orders[0] if orders else None
 
-    def _form_page(
-        self,
-        request: AuthenticatedHttpRequest,
-        order: Order,
-        form: forms.Form,
-        texts: dict[str, str],
-    ) -> TemplateResponse:
-        """Render the intermediate form of an action on *order*."""
-        return TemplateResponse(
-            request,
-            "admin/action_form.html",
-            {
-                **self.admin_site.each_context(request),
-                **texts,
-                "objects": [order],
-                "form": form,
-                "action_checkbox_name": ACTION_CHECKBOX_NAME,
-                "opts": self.model._meta,
-                "media": self.media + form.media,
-            },
-        )
-
     @admin.action(description="Receive samples…", permissions=["change"])
     def receive_samples(
         self, request: AuthenticatedHttpRequest, queryset: QuerySet[Order]
@@ -174,7 +178,7 @@ class ServiceOrderActionsMixin(_Base):
                         order,
                         form.cleaned_data["identifier_list"],
                         form.cleaned_data["to_storage"],
-                        by=_researcher(request),
+                        by=researcher_of(request),
                     ),
                 )
                 return None
@@ -231,7 +235,7 @@ class ServiceOrderActionsMixin(_Base):
     ) -> None:
         """Record that the samples of the selected orders went back."""
         for order in self._service_orders(request, queryset):
-            count = services.return_samples(order, by=_researcher(request))
+            count = services.return_samples(order, by=researcher_of(request))
             self.message_user(
                 request,
                 f"{count} sample(s) of order {order} returned to the client.",
@@ -275,6 +279,6 @@ class ServiceOrderActionsMixin(_Base):
         )
 
 
-def _researcher(request: AuthenticatedHttpRequest) -> Researcher | None:
+def researcher_of(request: AuthenticatedHttpRequest) -> Researcher | None:
     """Return the researcher of the logged-in user, if there is one."""
     return getattr(request.user, "researcher", None)

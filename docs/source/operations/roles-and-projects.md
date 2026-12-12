@@ -94,6 +94,18 @@ Three actions on the order list handle the rest:
 
 The order list filters by client and by lab, so repeat orders of a client are easy to find.
 
+### Outgoing orders
+
+An outgoing order sends samples to an external lab for a measurement CGDB cannot do in house, for example a radiocarbon date. Three actions on the order list follow the samples there and back:
+
+- "Ship samples" records a "shipped" custody event naming the lab for each sample of an open order. The samples then show as being at an external organisation. Samples already there, returned, consumed, disposed or split are skipped and listed.
+- "Set lab numbers…" stores the numbers the lab gave the samples. Paste one sample per line, its identifier and the lab's number separated by a tab, a semicolon or a comma; two columns copied from a spreadsheet work as they are. Identifiers that are not in the order, or that two samples of the order share, are listed and left alone.
+- "Record returned material…" lists the samples of the order that are at the lab, all selected. Untick those still missing, choose the storage location and record. Each selected sample gets a "received" event and is in storage again.
+
+When the results arrive, import them on the radiocarbon list with "Import" and choose the order under "Match lab numbers of order". Each row's `lab_id` is then looked up among the lab numbers of the order and the row goes to that sample; a `sample` column is ignored. A number that is not in the order stops the import with an error on its row. Rows without a `lab` take the order's lab if it is one of the labs on offer, otherwise "Other", and new dates start as "pending". The confirmed import marks each matched item done. Without an order, the import works as before.
+
+The column "Open items" on the order list counts the samples not yet done, failed or not measurable. An order can be completed only when that count is zero. On the order's page, set the items first and save, then set the order to completed and save again; failed or unmeasurable samples are set as such, not left open. Cancelling an order is always possible.
+
 ## Project kinds
 
 A project is of the kind research, service or shared. Service projects are created with incoming service orders, as above, and cannot be made public. A shared project holds locations that several projects use, such as weather stations; it replaces the earlier convention of a project named "Shared Resources", which the upgrade marks as shared.

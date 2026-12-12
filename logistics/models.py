@@ -598,6 +598,7 @@ class Order(BaseModel):
             self.organisation = self.requested_by.organisation
         errors: dict[str, list[str]] = {}
         self._check_direction_fields(errors)
+        self._check_completion(errors)
         if self.pk is not None and self.is_open_outgoing:
             busy = samples_in_other_open_outgoing_orders(
                 self.items.values_list("sample_id", flat=True),  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
@@ -652,6 +653,25 @@ class Order(BaseModel):
             errors.setdefault("requested_by", []).append(
                 "The client is a researcher with the position External and"
                 " an organisation."
+            )
+
+    def _check_completion(self, errors: dict[str, list[str]]) -> None:
+        """An order is completed only when no item is open any more (#365).
+
+        Mark failed and unmeasurable samples as such before completing.
+        """
+        if self.status != self.COMPLETED or self.pk is None:
+            return
+        still_open = list(
+            OrderItem.objects.filter(order=self, item_status=OrderItem.OPEN)
+            .order_by("sample__identifier")
+            .values_list("sample__identifier", flat=True)
+        )
+        if still_open:
+            errors.setdefault("status", []).append(
+                "These items are still open: "
+                + ", ".join(still_open)
+                + ". Set each to done, failed or not measurable first."
             )
 
     @property
