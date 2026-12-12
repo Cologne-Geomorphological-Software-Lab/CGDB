@@ -291,9 +291,16 @@ class CoreSectionSerializer(serializers.ModelSerializer):
 
 
 class SampleSerializer(serializers.ModelSerializer):
-    """Serializer for Sample records, including computed depth_mid."""
+    """Serializer for Sample records, including computed depth_mid.
+
+    The location appears by id and name. Its coordinates are only on the
+    location endpoints, which the assignees of an order cannot read (#363).
+    """
 
     depth_mid = serializers.ReadOnlyField()
+    location_name = serializers.CharField(
+        source="location.identifier", read_only=True
+    )
 
     class Meta:
         """Serializer metadata."""
@@ -305,6 +312,7 @@ class SampleSerializer(serializers.ModelSerializer):
             "igsn",
             "project",
             "location",
+            "location_name",
             "layer",
             "core_section",
             "type",

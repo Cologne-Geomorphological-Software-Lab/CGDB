@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
@@ -25,7 +26,13 @@ from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import RelatedDropdownFilter
 from unfold.decorators import display
 
-from field_data.models import Sample
+from prototype.access import (
+    accessible_samples,
+    addable_projects,
+    all_order_samples,
+    has_project_perm,
+    is_superuser,
+)
 from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
     CreatedUpdatedModelAdminMixin,
@@ -33,6 +40,7 @@ from prototype.mixins import (
     ProjectInlinePermissionMixin,
 )
 
+from .access import order_raw_measurements
 from .models import (
     GRAIN_SIZE_INPUT_FIELDS,
     GRAIN_SIZE_STATS_FIELDS,
@@ -61,11 +69,13 @@ from .resources import (
 )
 
 if TYPE_CHECKING:
-    from django.db.models import ManyToManyField, QuerySet
-    from django.forms import ModelMultipleChoiceField
+    from django.db.models import ForeignKey, ManyToManyField, Model, QuerySet
+    from django.forms import ModelChoiceField, ModelMultipleChoiceField
     from django.http import HttpResponse
 
+    from field_data.models import Sample
     from prototype.mixins import AuthenticatedHttpRequest
+    from prototype.models import Project
 
 mpl.use("Agg")
 
@@ -343,7 +353,14 @@ class RawMeasurementAdminForm(forms.ModelForm):
     Sample.clean() enforces the same rule between a sample and its location;
     this relation is a ManyToManyField, which Model.clean() cannot see, so
     the check lives on the form and on the serializer (#244).
+
+    Left empty, the project is taken from the samples, which must then
+    share one. Without add_project on that project, every sample must come
+    from an open order of the user (#363). RawMeasurementAdmin.get_form()
+    sets *user*.
     """
+
+    user: object = None
 
     class Meta:
         """Form metadata."""
@@ -356,17 +373,46 @@ class RawMeasurementAdminForm(forms.ModelForm):
         cleaned = super().clean()
         if cleaned is None:
             return None
-        project = cleaned.get("project")
         samples = cleaned.get("sample")
-        if project is not None and samples is not None:
-            foreign = samples_outside_project(samples, project)
-            if foreign:
-                self.add_error(
-                    "sample",
-                    f"These samples do not belong to project {project}: "
-                    f"{', '.join(foreign)}.",
-                )
+        if samples is None:
+            return cleaned
+        project = cleaned.get("project") or self._project_of(samples)
+        if project is None:
+            return cleaned
+        cleaned["project"] = project
+        foreign = samples_outside_project(samples, project)
+        if foreign:
+            self.add_error(
+                "sample",
+                f"These samples do not belong to project {project}: "
+                f"{', '.join(foreign)}.",
+            )
+        elif not self._may_use(project, samples):
+            self.add_error(
+                "sample",
+                "Choose samples of your projects or of your open orders.",
+            )
         return cleaned
+
+    def _project_of(self, samples: QuerySet[Sample]) -> Project | None:
+        """Return the one project of *samples*, or add an error."""
+        projects = {sample.project for sample in samples}
+        if len(projects) == 1 and None not in projects:
+            return projects.pop()
+        self.add_error(
+            "sample",
+            "The samples must all belong to one project, or choose the"
+            " project.",
+        )
+        return None
+
+    def _may_use(self, project: Project, samples: QuerySet[Sample]) -> bool:
+        """Return True if the user may record data for *samples* here."""
+        if self.user is None or is_superuser(self.user):
+            return True
+        return has_project_perm(self.user, "add", project) or (
+            all_order_samples(self.user, [sample.pk for sample in samples])
+        )
 
 
 class RawMeasurementAdmin(
@@ -385,6 +431,9 @@ class RawMeasurementAdmin(
     # path never reached a project, and the object checks fell back to the
     # role permission alone, letting a view-only member change and delete.
     project_path = "project"
+    # A raw measurement can hold several samples. Through an order, the user
+    # sees only those whose samples all are order samples (#363).
+    order_path = "sample"
     list_display = [
         "device",
         "accessories",
@@ -434,6 +483,62 @@ class RawMeasurementAdmin(
             .select_related("device", "accessories", "researcher")
         )
 
+    def order_scope(self, request: AuthenticatedHttpRequest) -> Q | None:
+        """Return the raw measurements whose samples are all order samples."""
+        return Q(pk__in=order_raw_measurements(request.user).values("pk"))
+
+    def order_sample_ids_of(self, obj: Model) -> list[int]:
+        """Return the primary keys of the measurement's samples."""
+        return list(
+            cast("RawMeasurement", obj).sample.values_list("pk", flat=True)
+        )
+
+    def _adds_through_orders_only(
+        self, request: AuthenticatedHttpRequest
+    ) -> bool:
+        """Return True if the user can add raw data only through orders."""
+        return (
+            not request.user.is_superuser
+            and not addable_projects(request.user).exists()
+        )
+
+    def get_exclude(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest, obj: Model | None = None
+    ) -> list[str]:
+        """Hide the project from users who add only through orders.
+
+        The form takes it from the samples instead.
+        """
+        exclude = list(super().get_exclude(request, obj) or [])
+        if self._adds_through_orders_only(request):
+            exclude.append("project")
+        return exclude
+
+    def get_form(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        obj: Model | None = None,
+        change: bool = False,  # noqa: FBT002  # Django's signature
+        **kwargs: object,
+    ) -> type[forms.ModelForm]:  # type: ignore[type-arg]
+        """Give the form the user, for its project check."""
+        form = super().get_form(request, obj, change, **kwargs)
+        return cast(
+            "type[forms.ModelForm]",  # type: ignore[type-arg]
+            type(form.__name__, (form,), {"user": request.user}),
+        )
+
+    def formfield_for_foreignkey(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        db_field: ForeignKey[Any, Any],
+        request: AuthenticatedHttpRequest,
+        **kwargs: object,
+    ) -> ModelChoiceField[Any] | None:
+        """Let the project be left empty: the form then takes the samples'."""
+        if db_field.name == "project":
+            kwargs["required"] = False
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
     def formfield_for_manytomany(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self,
         db_field: ManyToManyField[Any, Any],
@@ -460,9 +565,9 @@ class RawMeasurementAdmin(
                 except (RawMeasurement.DoesNotExist, ValueError):
                     project_id = None
                 if project_id:
-                    kwargs["queryset"] = Sample.objects.filter(
-                        project_id=project_id
-                    )
+                    kwargs["queryset"] = accessible_samples(
+                        request.user
+                    ).filter(project_id=project_id)
         return super().formfield_for_manytomany(db_field, request, **kwargs)
 
 
@@ -535,6 +640,7 @@ class CountingAdmin(
     change_form_show_cancel_button = True
     warn_unsaved_form = True
     project_path = "sample__project"
+    order_path = "sample"
     inlines = [PollenCountInline]
     list_display = ["type"]
     list_fullwidth = True
@@ -567,6 +673,7 @@ class LuminescenceDatingAdmin(
 
     resource_classes = [LuminescenceDatingResource]
     project_path = "sample__project"
+    order_path = "sample"
     save_on_top = True
     change_form_show_cancel_button = True
     compressed_fields = True
@@ -724,6 +831,7 @@ class RadiocarbonDatingAdmin(
     resource_classes = [RadiocarbonDatingResource]
     change_form_show_cancel_button = True
     project_path = "sample__project"
+    order_path = "sample"
     raw_id_fields = ["sample"]
     list_fullwidth = True
     list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
@@ -742,6 +850,7 @@ class CosmogenicNuclideDatingAdmin(
     warn_unsaved_form = True
     compressed_fields = True
     project_path = "sample__project"
+    order_path = "sample"
     list_fullwidth = True
     list_display = [
         "lab_id",
@@ -988,6 +1097,7 @@ class GrainSizeAdmin(
     warn_unsaved_form = True
     compressed_fields = True
     project_path = "sample__project"
+    order_path = "sample"
     form = GrainSizeImportForm
 
     list_fullwidth = True
@@ -1238,6 +1348,7 @@ class GenericMeasurementAdmin(
     warn_unsaved_form = True
     compressed_fields = True
     project_path = "sample__project"
+    order_path = "sample"
     resource_classes = [GenericMeasurementResource]
 
     list_display = ["parameter__token", "method", "value_with_error"]
@@ -1346,6 +1457,7 @@ class MicroXRFAdmin(
 
     change_form_show_cancel_button = True
     project_path = "sample__project"
+    order_path = "sample"
     list_fullwidth = True
     list_display = ["measurement_date", "method"]
     raw_id_fields = ["sample"]

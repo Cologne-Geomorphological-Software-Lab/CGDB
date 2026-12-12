@@ -11,7 +11,8 @@ the service project:
 - An order is visible to whoever may view a project of its samples or its
   service project, and to its responsible person, assignees and creator.
 
-Access for assignees to the samples themselves follows with #363.
+Access for assignees to the samples themselves is in prototype.access
+(order_samples, has_order_access, #363).
 """
 
 from __future__ import annotations

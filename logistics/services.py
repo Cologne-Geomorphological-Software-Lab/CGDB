@@ -25,7 +25,7 @@ from prototype.models import Project
 
 from . import choices
 from .choices import FINAL_STATUSES
-from .models import CustodyEvent, OrderItem, StorageLocation
+from .models import CustodyEvent, Order, OrderItem, StorageLocation
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -35,8 +35,6 @@ if TYPE_CHECKING:
 
     from field_data.models import CoreSection, Sample
     from prototype.models import Organisation, Researcher
-
-    from .models import Order
 
 
 def record_custody_event(  # noqa: PLR0913  # one keyword per event field
@@ -279,3 +277,26 @@ def return_samples(order: Order, by: Researcher | None = None) -> int:
             )
             count += 1
     return count
+
+
+def add_subsample_to_orders(user: object, subsample: Sample) -> list[Order]:
+    """Put *subsample* into the open orders of its parent that *user* works on.
+
+    An assignee who takes a subsample from an order's sample keeps working
+    on it within the same orders (#363). Returns the orders it was added
+    to.
+    """
+    user_pk = getattr(user, "pk", None)
+    if subsample.parent is None or user_pk is None:
+        return []
+    orders = list(
+        Order.objects.filter(
+            status=Order.OPEN,
+            assignees__user_id=user_pk,
+            items__sample=subsample.parent,
+        ).distinct()
+    )
+    with transaction.atomic():
+        for order in orders:
+            OrderItem.objects.create(order=order, sample=subsample)
+    return orders

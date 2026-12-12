@@ -81,6 +81,7 @@ from .models import (
     Transect,
     _validate_coord_bounds,
 )
+from .order_access_admin import SampleOrderAccessMixin
 from .resources import (
     CountryResource,
     ExposureTypeResource,
@@ -1419,6 +1420,7 @@ class AnalysisFilter(DropdownFilter):
 
 
 class SampleAdmin(
+    SampleOrderAccessMixin,
     AddToOrderMixin,
     CustodyActionsMixin,
     BulkTagActionMixin,
@@ -1549,10 +1551,13 @@ class SampleAdmin(
         request: AuthenticatedHttpRequest,
         queryset: QuerySet[Sample],
     ) -> HttpResponse | None:
-        """Set the preparation state of the selected samples (#361)."""
+        """Set the preparation state of the selected samples (#361).
+
+        Assignees of an open order may set it on the order's samples (#363).
+        """
         from django.template.response import TemplateResponse
 
-        changeable = self._changeable(request, queryset)
+        changeable = self._changeable(request, queryset, through_orders=True)
         skipped = queryset.count() - changeable.count()
         if not changeable.exists():
             self.message_user(
