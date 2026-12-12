@@ -283,7 +283,11 @@ class CoreSectionSerializer(serializers.ModelSerializer):
             "half",
             "split_from",
             "note",
+            "current_storage",
+            "custody_status",
         ]
+        # Set by custody events only (#360).
+        read_only_fields = ["current_storage", "custody_status"]
 
 
 class SampleSerializer(serializers.ModelSerializer):
@@ -310,9 +314,13 @@ class SampleSerializer(serializers.ModelSerializer):
             "depth_mid",
             "material",
             "description",
+            "current_storage",
+            "custody_status",
             "created_at",
             "modified_at",
         ]
+        # Set by custody events only (#360).
+        read_only_fields = ["current_storage", "custody_status"]
 
 
 class LocationGeoSerializer(GeoFeatureModelSerializer):

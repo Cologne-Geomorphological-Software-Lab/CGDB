@@ -392,6 +392,16 @@ UNFOLD = {
                             "logistics.view_storagelocation"
                         ),
                     },
+                    {
+                        "title": _("Custody events"),
+                        "icon": "history",
+                        "link": reverse_lazy(
+                            "admin:logistics_custodyevent_changelist",
+                        ),
+                        "permission": lambda request: request.user.has_perm(
+                            "logistics.view_custodyevent"
+                        ),
+                    },
                 ],
             },
             {

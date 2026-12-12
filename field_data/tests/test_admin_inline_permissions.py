@@ -16,6 +16,7 @@ from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
 from field_data.models import Layer, Location, Sample
+from logistics.custody_admin import CustodyHistoryInline
 from prototype.mixins import (
     HybridProjectPermissionMixin,
     NestedProjectPermissionMixin,
@@ -122,6 +123,10 @@ class InlineWiringTest(TestCase):
             if not isinstance(model_admin, _PROJECT_MIXINS):
                 continue
             for inline in model_admin.inlines:
+                # The custody history is append-only and refuses add and
+                # delete for everyone (#360).
+                if issubclass(inline, CustodyHistoryInline):
+                    continue
                 checked.append(inline.__name__)
                 for name in ("has_add_permission", "has_delete_permission"):
                     self.assertIs(

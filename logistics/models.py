@@ -5,8 +5,10 @@ freezers) and movable containers (boxes, core trays, bags), nested through
 `parent`. It belongs to the institution, not to a project: every user with
 a role sees the structure, the "Laboratory" group edits it (#358).
 
-Custody events (#360) will record what is stored where and move containers
-between places.
+CustodyEvent (#360) records what happened to a sample, a core section or a
+container: stored, moved, shipped, consumed. The events are append-only;
+logistics.services.record_custody_event() writes them and keeps the
+current state of the object in step.
 """
 
 from __future__ import annotations
@@ -14,8 +16,11 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
+from django.utils import timezone
 
 from prototype.models import BaseModel
+
+from . import choices
 
 # Letters and digits that are hard to confuse on a handwritten or printed
 # label: no 0/O, no 1/I/L.
@@ -134,6 +139,26 @@ class StorageLocation(BaseModel):
         chain.reverse()
         return chain
 
+    def subtree_ids(self) -> set[int]:
+        """Return the ids of this location and everything inside it.
+
+        One query per level of nesting. Ids already seen are not followed
+        again, so a cycle cannot loop forever.
+        """
+        ids: set[int] = {self.pk}
+        frontier = {self.pk}
+        while frontier:
+            frontier = (
+                set(
+                    StorageLocation.objects.filter(
+                        parent_id__in=frontier
+                    ).values_list("id", flat=True)
+                )
+                - ids
+            )
+            ids |= frontier
+        return ids
+
     def clean_fields(self, exclude: object = None) -> None:
         """Upper-case and trim the code before it is validated."""
         if self.code:
@@ -165,6 +190,233 @@ class StorageLocation(BaseModel):
                     )
                 }
             )
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Validate on every save path, then save."""
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class CustodyEvent(BaseModel):
+    """Something that happened to a sample, a core section or a container.
+
+    Append-only: a correction is a new event, not an edit. The current
+    state of the object (Sample.current_storage and custody_status, or a
+    container's parent) follows the event with the latest `at`, ties
+    broken by id, so a backdated event does not overwrite a newer state.
+    Write events through logistics.services.record_custody_event().
+
+    Attributes:
+        sample (ForeignKey): The sample, if the event is about one.
+        core_section (ForeignKey): The core section, if about one.
+        container (ForeignKey): The container (box, core tray, bag), if
+            about one. Exactly one of the three is set.
+        kind (CharField): What happened; see KIND_RULES for what each kind
+            needs and the custody status it leads to.
+        to_storage (ForeignKey): Where the object went.
+        organisation (ForeignKey): The organisation it was shipped to,
+            received from or returned to.
+        at (DateTimeField): When it happened, not when it was entered.
+        by (ForeignKey): Who physically did it. created_by records who
+            entered the event.
+        note (TextField): Free remarks. Required after consumed, disposed
+            or split, as the reason for a correction.
+    """
+
+    STORED = "stored"
+    MOVED = "moved"
+    DERIVED = "derived"
+    SPLIT = "split"
+    SHIPPED = "shipped"
+    RECEIVED = "received"
+    RETURNED_TO_OWNER = "returned_to_owner"
+    CONSUMED = "consumed"
+    DISPOSED = "disposed"
+    KIND_CHOICES = [
+        (STORED, "Stored"),
+        (MOVED, "Moved"),
+        (DERIVED, "Derived"),
+        (SPLIT, "Split"),
+        (SHIPPED, "Shipped"),
+        (RECEIVED, "Received"),
+        (RETURNED_TO_OWNER, "Returned to owner"),
+        (CONSUMED, "Consumed"),
+        (DISPOSED, "Disposed"),
+    ]
+    # kind: (needs to_storage, needs organisation, custody status after).
+    KIND_RULES = {
+        STORED: (True, False, choices.IN_STORAGE),
+        MOVED: (True, False, choices.IN_STORAGE),
+        DERIVED: (True, False, choices.IN_STORAGE),
+        SPLIT: (False, False, choices.SPLIT),
+        SHIPPED: (False, True, choices.AT_EXTERNAL),
+        RECEIVED: (True, True, choices.IN_STORAGE),
+        RETURNED_TO_OWNER: (False, True, choices.RETURNED_TO_OWNER),
+        CONSUMED: (False, False, choices.CONSUMED),
+        DISPOSED: (False, False, choices.DISPOSED),
+    }
+    # Kinds that make no sense for a container.
+    NOT_FOR_CONTAINERS = frozenset({DERIVED, SPLIT, CONSUMED})
+
+    sample = models.ForeignKey(
+        "field_data.Sample",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+    )
+    core_section = models.ForeignKey(
+        "field_data.CoreSection",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+    )
+    container = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+        help_text="A box, core tray or bag that moves as a whole.",
+    )
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    to_storage = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_arrivals",
+        help_text="Where it went.",
+    )
+    organisation = models.ForeignKey(
+        "prototype.Organisation",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+        help_text="Shipped to, received from or returned to.",
+    )
+    at = models.DateTimeField(
+        default=timezone.now,
+        help_text="When it happened, not when it was entered.",
+    )
+    by = models.ForeignKey(
+        "prototype.Researcher",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="custody_events",
+        help_text="Who physically did it.",
+    )
+    note = models.TextField(blank=True)
+
+    class Meta:
+        """Exactly one subject; newest first."""
+
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        sample__isnull=False,
+                        core_section__isnull=True,
+                        container__isnull=True,
+                    )
+                    | models.Q(
+                        sample__isnull=True,
+                        core_section__isnull=False,
+                        container__isnull=True,
+                    )
+                    | models.Q(
+                        sample__isnull=True,
+                        core_section__isnull=True,
+                        container__isnull=False,
+                    )
+                ),
+                name="custody_event_exactly_one_subject",
+            ),
+        ]
+        ordering = ["-at", "-id"]
+        verbose_name = "custody event"
+
+    def __str__(self) -> str:
+        """Return kind, subject and date, e.g. "Moved: S-12 (2026-12-11)"."""
+        return (
+            f"{self.get_kind_display()}: {self.subject}"  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+            f" ({self.at:%Y-%m-%d})"
+        )
+
+    @property
+    def subject(self) -> models.Model | None:
+        """The sample, core section or container the event is about."""
+        return self.sample or self.core_section or self.container
+
+    @property
+    def status_after(self) -> str:
+        """The custody status this event leads to."""
+        return self.KIND_RULES[self.kind][2]
+
+    def clean(self) -> None:
+        """Check subject, the fields the kind needs, and final states."""
+        errors: dict[str, list[str]] = {}
+        self._check_subject(errors)
+        if self.kind in self.KIND_RULES:
+            self._check_kind_fields(errors)
+        if (
+            self.to_storage is not None
+            and self.pk is None
+            and not self.to_storage.active
+        ):
+            errors.setdefault("to_storage", []).append(
+                f"{self.to_storage} is inactive."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    def _check_subject(self, errors: dict[str, list[str]]) -> None:
+        """Exactly one subject; containers and splits fit their subject."""
+        subjects = [
+            obj
+            for obj in (self.sample, self.core_section, self.container)
+            if obj is not None
+        ]
+        if len(subjects) != 1:
+            errors.setdefault("__all__", []).append(
+                "A custody event is about exactly one sample, core section"
+                " or container."
+            )
+            return
+        if self.container is not None:
+            if not self.container.is_container:
+                errors.setdefault("container", []).append(
+                    f"{self.container} is a fixed place, not a box, core"
+                    " tray or bag."
+                )
+            if self.kind in self.NOT_FOR_CONTAINERS:
+                errors.setdefault("kind", []).append(
+                    "Containers are not derived, split or consumed."
+                )
+        if self.kind == self.SPLIT and self.core_section is None:
+            errors.setdefault("kind", []).append(
+                "Only core sections are split."
+            )
+
+    def _check_kind_fields(self, errors: dict[str, list[str]]) -> None:
+        """to_storage and organisation are set exactly when the kind needs."""
+        needs_storage, needs_organisation, _ = self.KIND_RULES[self.kind]
+        label = self.get_kind_display().lower()  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+        for field, needed, value in (
+            ("to_storage", needs_storage, self.to_storage),
+            ("organisation", needs_organisation, self.organisation),
+        ):
+            if needed and value is None:
+                errors.setdefault(field, []).append(
+                    f'"{label}" needs this field.'
+                )
+            elif not needed and value is not None:
+                errors.setdefault(field, []).append(
+                    f'"{label}" does not use this field.'
+                )
 
     def save(self, *args: object, **kwargs: object) -> None:
         """Validate on every save path, then save."""

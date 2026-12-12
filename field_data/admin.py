@@ -12,7 +12,7 @@ from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis import admin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.urls import path
@@ -30,6 +30,12 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.decorators import display
 
+from logistics.custody_admin import (
+    STORAGE_PATH,
+    CustodyActionsMixin,
+    CustodyHistoryInline,
+    StorageLocationFilter,
+)
 from prototype.access import scope_to_accessible_projects
 from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
@@ -102,6 +108,18 @@ class FieldPhotoTabularInline(
         "caption",
         "taken_at",
     ]
+
+
+class SampleCustodyInline(CustodyHistoryInline):
+    """Custody history of a sample (#360)."""
+
+    fk_name = "sample"
+
+
+class CoreSectionCustodyInline(CustodyHistoryInline):
+    """Custody history of a core section (#360)."""
+
+    fk_name = "core_section"
 
 
 class SampleTabularInline(ProjectInlinePermissionMixin, TabularInline):
@@ -1157,6 +1175,7 @@ class LayerAdmin(
 
 
 class CoreSectionAdmin(
+    CustodyActionsMixin,
     ExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,
@@ -1166,23 +1185,38 @@ class CoreSectionAdmin(
     change_form_show_cancel_button = True
     list_fullwidth = True
     project_path = "location__project"
+    custody_subject = "core_section"
     list_display = [
         "location",
         "identifier",
         "half",
         "depth_top",
         "depth_bottom",
+        "current_storage",
+        "custody_status",
     ]
     list_filter = [
         ("location", VisibleRelatedDropdownFilter),
         ("half", ChoicesDropdownFilter),
+        ("custody_status", ChoicesDropdownFilter),
+        StorageLocationFilter,
     ]
     list_filter_sheet = False
     list_filter_submit = True
     search_fields = ["identifier", "location__identifier"]
     raw_id_fields = ["location", "split_from"]
-    readonly_fields = AUDIT_READONLY_FIELDS
-    actions = ["split_into_halves"]
+    readonly_fields = [
+        "current_storage",
+        "custody_status",
+        *AUDIT_READONLY_FIELDS,
+    ]
+    inlines = [CoreSectionCustodyInline]
+    actions = [
+        "split_into_halves",
+        "move_to_storage",
+        "mark_consumed",
+        "mark_disposed",
+    ]
     fieldsets = (
         (
             None,
@@ -1191,6 +1225,7 @@ class CoreSectionAdmin(
                     ("location", "identifier"),
                     ("depth_top", "depth_bottom"),
                     ("half", "split_from"),
+                    ("current_storage", "custody_status"),
                     "note",
                     ("created_by", "created_at"),
                     ("updated_by", "modified_at"),
@@ -1202,8 +1237,12 @@ class CoreSectionAdmin(
     def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
     ) -> QuerySet[CoreSection]:
-        """Fetch the borehole along, for the list and __str__."""
-        return super().get_queryset(request).select_related("location")
+        """Fetch borehole and storage path along, for the list."""
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("location", STORAGE_PATH)
+        )
 
     def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self,
@@ -1244,7 +1283,15 @@ class CoreSectionAdmin(
             ):
                 skipped += 1
                 continue
-            split_core_section(section)
+            try:
+                split_core_section(section)
+            except ValidationError as exc:
+                self.message_user(
+                    request,
+                    f"{section} was not split: {' '.join(exc.messages)}",
+                    messages.ERROR,
+                )
+                continue
             split += 1
         skipped += queryset.exclude(half=CoreSection.WHOLE).count()
         if split:
@@ -1311,6 +1358,7 @@ class MoveSamplesForm(django_forms.Form):
 
 
 class SampleAdmin(
+    CustodyActionsMixin,
     BulkTagActionMixin,
     TagFilterMixin,
     ExportMixin,
@@ -1325,8 +1373,15 @@ class SampleAdmin(
     compressed_fields = True
     warn_unsaved_form = True
     show_full_result_count = False
-    readonly_fields = ["id", "depth_mid", *AUDIT_READONLY_FIELDS]
+    readonly_fields = [
+        "id",
+        "depth_mid",
+        "current_storage",
+        "custody_status",
+        *AUDIT_READONLY_FIELDS,
+    ]
     search_fields = ["identifier", "location__identifier"]
+    custody_subject = "sample"
     autocomplete_fields = [
         "project",
         "location",
@@ -1342,18 +1397,25 @@ class SampleAdmin(
         "location",
         "depth_mid",
         "colored_status",
+        "current_storage",
+        "custody_status",
     ]
-    inlines = []
+    inlines = [SampleCustodyInline]
     actions = [
         "add_tags_to_selected",
         "remove_tags_from_selected",
         "move_with_subsamples",
+        "move_to_storage",
+        "mark_consumed",
+        "mark_disposed",
     ]
     list_filter = [
         ("project", VisibleRelatedDropdownFilter),
         ("location__campaign", VisibleRelatedDropdownFilter),
         ("location", VisibleRelatedDropdownFilter),
         ("status", ChoicesDropdownFilter),
+        ("custody_status", ChoicesDropdownFilter),
+        StorageLocationFilter,
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -1384,6 +1446,7 @@ class SampleAdmin(
                     ("project", "location"),
                     ("processor", "date"),
                     "parent",
+                    ("current_storage", "custody_status"),
                     ("created_by", "created_at"),
                     ("updated_by", "modified_at"),
                 ),
@@ -1421,7 +1484,9 @@ class SampleAdmin(
         queries for N samples on the changelist).
         """
         return (
-            super().get_queryset(request).select_related("project", "location")
+            super()
+            .get_queryset(request)
+            .select_related("project", "location", STORAGE_PATH)
         )
 
     def formfield_for_foreignkey(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
@@ -1554,8 +1619,6 @@ class SampleAdmin(
         section. A selected sample whose ancestor is selected too moves
         with that ancestor's tree, not on its own.
         """
-        from django.core.exceptions import ValidationError
-
         location = target["location"]
         layer = target["layer"]
 

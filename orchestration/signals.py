@@ -30,6 +30,9 @@ _DEFAULT_DUCKDB_CONFIGS = [
     # Targets of Sample.core_section and Location.drilling_method (#359).
     ("field_data", "CoreSection", "dim"),
     ("field_data", "DrillingMethod", "dim"),
+    # Target of current_storage, and the custody history (#360).
+    ("logistics", "StorageLocation", "dim"),
+    ("logistics", "CustodyEvent", "dim"),
     ("field_data", "Campaign", "dim"),
     ("field_data", "StudyArea", "dim"),
     ("prototype", "Project", "dim"),

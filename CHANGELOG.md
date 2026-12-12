@@ -95,6 +95,21 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   `/api/v1/drilling-methods/`. The DuckDB export includes both. Run
   `manage.py create_permission_groups` after upgrading so that the groups
   receive the new permissions (#359).
+- Custody history: samples, core sections and containers carry a list of
+  events (stored, moved, shipped, received, returned to owner, consumed,
+  disposed, and for core sections split). Each event records when it
+  happened, who did it and, for shipments, the organisation. Samples and
+  core sections show where they are now and their custody status, as list
+  columns, filters and in the API; the storage filter includes everything
+  inside the chosen location. The changelist actions "Move to…", "Mark
+  consumed" and "Mark disposed" record events for the selected objects,
+  and moving a box moves its contents with it. Events cannot be changed or
+  deleted; after consumed, disposed or split a further event needs a
+  reason in the note. A new subsample starts where its parent is, and
+  "Split into halves" puts both halves where the section was. A storage
+  location's page lists what is stored there. Run
+  `manage.py create_permission_groups` after upgrading so that the role
+  groups receive the new permissions (#360).
 
 ### Changed
 
