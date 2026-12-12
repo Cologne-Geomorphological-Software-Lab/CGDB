@@ -318,6 +318,7 @@ class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
         "title",
         "label",
         "colored_status",
+        "kind",
         "start_date",
         "public",
     ]
@@ -331,6 +332,7 @@ class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
     ]
     list_filter = [
         ("status", ChoicesDropdownFilter),
+        ("kind", ChoicesDropdownFilter),
         ("start_date", RangeDateFilter),
     ]
     list_filter_sheet = False
@@ -413,6 +415,7 @@ class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
                     ("title", "label"),
                     "subtitle",
                     ("status", "public"),
+                    "kind",
                     ("start_date", "deadline"),
                     "parent",
                     ("created_by", "created_at"),

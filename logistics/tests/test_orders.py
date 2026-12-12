@@ -20,7 +20,7 @@ from field_data.models import Sample
 from logistics.access import can_manage_order, visible_orders
 from logistics.models import CustodyEvent, Order, OrderItem
 from logistics.services import record_custody_event
-from prototype.models import Organisation, Project, Researcher
+from prototype.models import Organisation, Project, Researcher, ResearchGroup
 from prototype.tests.roles import give_role
 
 
@@ -87,10 +87,11 @@ class DirectionRulesTest(_Setup):
             self.order("O-1", organisation=None)
         self.assertIn("organisation", ctx.exception.message_dict)
 
-    def test_service_order_needs_its_project(self) -> None:
+    def test_service_order_needs_lab_and_client(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
             self.order("S-1", direction=Order.INCOMING_SERVICE)
-        self.assertIn("project", ctx.exception.message_dict)
+        self.assertIn("lab", ctx.exception.message_dict)
+        self.assertIn("requested_by", ctx.exception.message_dict)
 
     def test_client_only_on_service_orders(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
@@ -192,7 +193,15 @@ class AccessTest(_Setup):
 
     def test_service_order_is_managed_by_its_pis(self) -> None:
         order = self.order(
-            "S-1", direction=Order.INCOMING_SERVICE, project=self.project
+            "S-1",
+            direction=Order.INCOMING_SERVICE,
+            project=self.project,
+            lab=ResearchGroup.objects.create(
+                label="Geochronology", head_of_group=self.boss
+            ),
+            requested_by=Researcher.objects.create(
+                family_name="Client", position="EX", organisation=self.lab
+            ),
         )
         pi = _member("ord_pi", self.project, "Principal Investigator")
         self.assertTrue(can_manage_order(pi, order))

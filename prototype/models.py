@@ -246,6 +246,8 @@ class Project(BaseModel):
         description (TextField): A description of the research project (optional).
         status (CharField): Project status - FIXED: Was BooleanField(default=None)
         public (BooleanField): Indicates whether the project is public.
+        kind (CharField): Research, service (for an external client, #364)
+            or shared (locations used by several projects).
 
     Methods:
         __str__(): Returns a human-readable representation of the research project.
@@ -311,6 +313,25 @@ class Project(BaseModel):
         help_text="Is the project currently public?",
     )
 
+    RESEARCH = "research"
+    SERVICE = "service"
+    SHARED = "shared"
+    KIND_CHOICES = [
+        (RESEARCH, "Research"),
+        (SERVICE, "Service"),
+        (SHARED, "Shared resources"),
+    ]
+    kind = models.CharField(
+        max_length=10,
+        choices=KIND_CHOICES,
+        default=RESEARCH,
+        help_text=(
+            "Service: measurements for an external client, one project per"
+            " incoming service order. Shared: locations used by several"
+            " projects, such as weather stations."
+        ),
+    )
+
     members = models.ManyToManyField(
         User,
         blank=True,
@@ -327,16 +348,21 @@ class Project(BaseModel):
         return str(self.label)
 
     def clean(self) -> None:
-        """Validate that deadline is not before start_date."""
+        """Check the dates, and that a service project is not public."""
         super().clean()
+        errors: dict[str, str] = {}
         if (
             self.start_date
             and self.deadline
             and self.start_date > self.deadline
         ):
-            raise ValidationError(
-                {"deadline": "Deadline must be on or after the start date."}
+            errors["deadline"] = "Deadline must be on or after the start date."
+        if self.kind == self.SERVICE and self.public:
+            errors["public"] = (
+                "A service project holds a client's data and is never public."
             )
+        if errors:
+            raise ValidationError(errors)
 
 
 class ProjectUserObjectPermission(UserObjectPermissionBase):

@@ -201,6 +201,7 @@ class ProjectEditRoleTest(TestCase):
                 "title": "P",
                 "label": "P",
                 "status": "ACTIVE",
+                "kind": "research",
                 "principal_investigator": [
                     r.pk for r in self.project.principal_investigator.all()
                 ],

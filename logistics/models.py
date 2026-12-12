@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from prototype.models import BaseModel
@@ -472,9 +472,11 @@ class Order(BaseModel):
         organisation (ForeignKey): The external lab of an outgoing order,
             or the client's organisation of an incoming one. Empty for
             internal handovers.
-        project (OneToOneField): The service project of an incoming order,
-            required for that direction. Its principal investigators manage
-            the order (#364).
+        lab (ForeignKey): The research group whose lab does the work of an
+            incoming order. Its head leads the service project (#364).
+        project (OneToOneField): The service project of an incoming order.
+            Created on the first save when left empty (#364). Its
+            principal investigators manage the order.
         requested_analysis (CharField): What is to be done.
         status (CharField): Draft, open, completed or cancelled.
         due_date (DateField): When the work should be done.
@@ -540,6 +542,17 @@ class Order(BaseModel):
             " internal handovers."
         ),
     )
+    lab = models.ForeignKey(
+        "prototype.ResearchGroup",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="orders",
+        help_text=(
+            "The lab that does the work. Required for incoming service"
+            " orders; its head leads the service project."
+        ),
+    )
     project = models.OneToOneField(
         "prototype.Project",
         on_delete=models.RESTRICT,
@@ -547,8 +560,8 @@ class Order(BaseModel):
         blank=True,
         related_name="service_order",
         help_text=(
-            "The service project. Required for incoming service orders,"
-            " empty otherwise."
+            "The service project of an incoming service order. Leave empty"
+            " to create a new one; empty for other directions."
         ),
     )
     requested_analysis = models.CharField(max_length=200, blank=True)
@@ -573,7 +586,16 @@ class Order(BaseModel):
         return self.reference
 
     def clean(self) -> None:
-        """Check the fields each direction uses, and open outgoing orders."""
+        """Check the fields each direction uses, and open outgoing orders.
+
+        An incoming order without an organisation takes its client's.
+        """
+        if (
+            self.direction == self.INCOMING_SERVICE
+            and self.organisation is None
+            and self.requested_by is not None
+        ):
+            self.organisation = self.requested_by.organisation
         errors: dict[str, list[str]] = {}
         self._check_direction_fields(errors)
         if self.pk is not None and self.is_open_outgoing:
@@ -593,10 +615,8 @@ class Order(BaseModel):
     def _check_direction_fields(self, errors: dict[str, list[str]]) -> None:
         """Each direction uses its own fields."""
         service = self.direction == self.INCOMING_SERVICE
-        if service and self.project is None:
-            errors.setdefault("project", []).append(
-                "An incoming service order needs its service project."
-            )
+        if service:
+            self._check_service_fields(errors)
         for field in ("requested_by", "project"):
             if not service and getattr(self, field) is not None:
                 errors.setdefault(field, []).append(
@@ -612,6 +632,28 @@ class Order(BaseModel):
                 "Name the external lab the samples go to."
             )
 
+    def _check_service_fields(self, errors: dict[str, list[str]]) -> None:
+        """An incoming order names its lab, with a head, and an external client."""
+        if self.lab is None:
+            errors.setdefault("lab", []).append(
+                "Name the lab that does the work."
+            )
+        elif self.lab.head_of_group is None:
+            errors.setdefault("lab", []).append(
+                f"Set the head of {self.lab} first: they lead the service"
+                " project."
+            )
+        client = self.requested_by
+        if client is None:
+            errors.setdefault("requested_by", []).append(
+                "Name the external client."
+            )
+        elif client.position != "EX" or client.organisation is None:
+            errors.setdefault("requested_by", []).append(
+                "The client is a researcher with the position External and"
+                " an organisation."
+            )
+
     @property
     def is_open_outgoing(self) -> bool:
         """Whether this order holds its samples for an external lab now."""
@@ -621,9 +663,22 @@ class Order(BaseModel):
         )
 
     def save(self, *args: object, **kwargs: object) -> None:
-        """Validate on every save path, then save."""
+        """Validate on every save path, then save.
+
+        An incoming service order without a project gets a new service
+        project (#364).
+        """
         self.full_clean()
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if (
+                self.direction == self.INCOMING_SERVICE
+                and self.project is None
+            ):
+                # Imported here: logistics.services imports this module.
+                from .services import create_service_project
+
+                self.project = create_service_project(self)
+            super().save(*args, **kwargs)
 
 
 def samples_in_other_open_outgoing_orders(

@@ -18,7 +18,7 @@ dependencies = [
     "django-crispy-forms>=2.7",
     "django-filter>=26.2",
     "django-guardian>=3.5.2",
-    "django-import-export>=4.4.6",
+    "django-import-export[xlsx]>=4.4.6",
     "django-vite>=3.2.0",
     "djangorestframework>=3.18.3",
     "djangorestframework-gis>=1.2.1",
@@ -171,7 +171,7 @@ disallow_untyped_decorators = false
 exclude = ["venv/", "\\.venv/", "migrations/", "manage\\.py", "docs/"]
 
 [[tool.mypy.overrides]]
-module = ["rest_framework.*", "rest_framework_gis.*", "dagster.*", "tablib.*", "unfold.*", "guardian.*", "import_export.*", "django_vite.*"]
+module = ["rest_framework.*", "rest_framework_gis.*", "dagster.*", "tablib.*", "unfold.*", "guardian.*", "import_export.*", "django_vite.*", "openpyxl.*"]
 ignore_missing_imports = true
 
 # Transitive imports from field_data with pre-existing errors — suppress so hooks stay green
