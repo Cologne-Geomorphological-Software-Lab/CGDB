@@ -314,6 +314,7 @@ class SampleSerializer(serializers.ModelSerializer):
             "depth_mid",
             "material",
             "description",
+            "preparation_state",
             "current_storage",
             "custody_status",
             "created_at",

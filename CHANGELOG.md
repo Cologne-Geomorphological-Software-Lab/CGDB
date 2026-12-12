@@ -110,6 +110,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   location's page lists what is stored there. Run
   `manage.py create_permission_groups` after upgrading so that the role
   groups receive the new permissions (#360).
+- Samples have a preparation state: unprocessed, in preparation or
+  prepared. It is set by hand, also for many samples at once with the
+  action "Set preparation state…", and is separate from the review status
+  and from where the sample is kept. The migration sets samples that
+  already have a measurement or raw data to prepared. The sample list
+  shows preparation state, custody status and an "Analyses" column with
+  one label per analysis type, orange where raw data are missing, each
+  with a filter (#361).
 
 ### Changed
 

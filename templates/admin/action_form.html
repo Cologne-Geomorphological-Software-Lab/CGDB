@@ -1,4 +1,9 @@
 {% extends "admin/base_site.html" %}
+{% comment %}
+Intermediate form of a changelist action. Context: intro, objects (the
+selected records), action_name, apply_name (the POST key that marks the
+submitted form), form, submit_label, action_checkbox_name, opts, media.
+{% endcomment %}
 {% load i18n l10n admin_urls static %}
 
 {% block extrahead %}
@@ -12,23 +17,23 @@
 {% block content %}
 <div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
     <p class="font-semibold p-4 text-font-important-light dark:text-font-important-dark">
-        {% blocktranslate count count=subjects|length %}Record a custody event for {{ count }} selected object.{% plural %}Record a custody event for each of {{ count }} selected objects.{% endblocktranslate %}
+        {{ intro }}
     </p>
 
     <ul class="px-4 pb-4 text-sm">
-        {% for obj in subjects %}
-            <li>{{ obj }}{% if obj.current_storage %} ({{ obj.current_storage }}){% endif %}</li>
+        {% for obj in objects %}
+            <li>{{ obj }}</li>
         {% endfor %}
     </ul>
 
     <form method="post" class="border-t border-base-200 p-4 dark:border-base-800">
         {% csrf_token %}
 
-        {% for obj in subjects %}
+        {% for obj in objects %}
             <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk|unlocalize }}">
         {% endfor %}
         <input type="hidden" name="action" value="{{ action_name }}">
-        <input type="hidden" name="_apply_custody" value="yes">
+        <input type="hidden" name="{{ apply_name }}" value="yes">
 
         {% if form.non_field_errors %}
             <ul class="errorlist mb-4">
@@ -59,7 +64,7 @@
         {% endfor %}
 
         <div class="flex items-center gap-3 pt-2">
-            <button type="submit" class="button">{% translate "Record" %}</button>
+            <button type="submit" class="button">{{ submit_label }}</button>
             <a href="#" class="button cancel-link">{% translate "Cancel" %}</a>
         </div>
     </form>

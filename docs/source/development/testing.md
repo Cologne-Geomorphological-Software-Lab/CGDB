@@ -129,6 +129,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `field_data` | `field_data/tests/test_checks.py` | The startup check that PROJ can transform a UTM point to WGS 84 |
 | `field_data` | `field_data/tests/test_sample_consistency.py` | Rules for location, layer, parent sample and project of samples, moving with subsamples, the listing and the integrity check |
 | `field_data` | `field_data/tests/test_core_sections.py` | Drilling methods, core sections and their halves, sample rules for core sections, access in admin and API |
+| `field_data` | `field_data/tests/test_preparation_state.py` | `Sample.preparation_state`: default, independence from custody events, data migration, bulk action, analyses column and filters |
 | `bibliography` | `bibliography/tests/test_models.py` | `Author`, `ReferenceKeyword`, `Reference` str, ordering, relations |
 | `bibliography` | `bibliography/tests/test_api.py` | Read-only API for all 3 models; `Reference` visible without project membership (shared catalog) |
 | `laboratory` | `laboratory/tests/test_models.py` | `Manufacturer`, `Device`, `Accessory`, `Method`, `Calibration`, `Firmware`, `AccessoryParameter` |
