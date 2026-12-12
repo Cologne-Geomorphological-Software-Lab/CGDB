@@ -130,6 +130,16 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   samples, incoming service orders by the service project's principal
   investigators. Custody events can name the order item they belong to.
   Run `manage.py create_permission_groups` after upgrading (#362).
+- The assignees of an open order work on its samples without being members
+  of the samples' projects, for example a student assistant who prepares
+  them. They see each sample with its project and location by name, but no
+  coordinates and no other samples of the project. They set the
+  preparation state, record custody events, add subsamples, which join the
+  order, and add measurements and raw measurements; they change only the
+  measurements they made and delete nothing. Their role must allow each of
+  these. The access ends when every order holding the sample is completed
+  or cancelled. The REST API applies the same rules, and sample records
+  there name the location (#363).
 
 ### Changed
 

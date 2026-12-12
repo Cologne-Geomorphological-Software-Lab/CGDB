@@ -11,8 +11,12 @@ from guardian.shortcuts import get_objects_for_user
 from prototype.access import (
     accessible_projects,
     addable_projects,
+    all_order_samples,
+    follow_path,
+    has_order_access,
     has_project_perm,
     is_literature,
+    order_sample_ids,
     require_project_perm,
     resolve_project,
 )
@@ -454,9 +458,43 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
     """Mixin for admin classes where the project relationship is nested.
 
     For example, layer.location.project. Set project_path to the ORM lookup path.
+
+    Set order_path to the lookup from the record to its sample (for example
+    "sample" on a measurement) to let the assignees of an open order work
+    on the sample's records too (#363): they see them, add new ones, and
+    change those they created. Deleting stays with the project.
     """
 
     project_path: str | None = None
+    order_path: str | None = None
+
+    def order_scope(self, request: AuthenticatedHttpRequest) -> Q | None:
+        """Return the filter for records reachable through orders, if any."""
+        if not self.order_path:
+            return None
+        return Q(**{f"{self.order_path}__in": order_sample_ids(request.user)})
+
+    def order_sample_ids_of(self, obj: Model) -> list[int]:
+        """Return the primary keys of the samples *obj* belongs to."""
+        sample = follow_path(obj, self.order_path) if self.order_path else None
+        pk = getattr(sample, "pk", None)
+        return [pk] if pk is not None else []
+
+    def order_allows(
+        self, request: AuthenticatedHttpRequest, action: str, obj: Model
+    ) -> bool:
+        """Return True if an open order lets the user *action* on *obj*.
+
+        Only the samples count here; the role's model permission is checked
+        by the caller. Changing needs the user to have created the record.
+        """
+        if not self.order_path or action not in {"view", "add", "change"}:
+            return False
+        if action == "change" and (
+            getattr(obj, "created_by_id", None) != request.user.pk
+        ):
+            return False
+        return all_order_samples(request.user, self.order_sample_ids_of(obj))
 
     def get_project_filter_path(self) -> str:
         """Return the ORM filter keyword for filtering by accessible project IDs."""
@@ -481,10 +519,11 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
             request.user,
         ).values_list("id", flat=True)
         qs = super().get_queryset(request)
-        filter_kwargs = {
-            self.get_project_filter_path(): accessible_project_ids,
-        }
-        return qs.filter(**filter_kwargs)
+        visible = Q(**{self.get_project_filter_path(): accessible_project_ids})
+        through_orders = self.order_scope(request)
+        if through_orders is not None:
+            visible |= through_orders
+        return qs.filter(visible)
 
     def formfield_for_foreignkey(
         self,
@@ -505,22 +544,34 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
             and db_field.related_model is not None
             and not request.user.is_superuser
         ):
-            kwargs["queryset"] = _project_scoped_queryset(
+            scoped = _project_scoped_queryset(
                 request,
                 self.model,
                 path_parts[0],
                 db_field.related_model,
                 "__".join(path_parts[1:]) or "pk",
             )
+            if self.order_path == path_parts[0]:
+                scoped = db_field.related_model._default_manager.filter(
+                    Q(pk__in=scoped.values("pk"))
+                    | Q(pk__in=order_sample_ids(request.user))
+                )
+            kwargs["queryset"] = scoped
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def has_add_permission(self, request: AuthenticatedHttpRequest) -> bool:
-        """Allow add only when the user has add_project permission on at least one project."""
+        """Allow add with add_project on a project, or with an open order.
+
+        The order counts only where order_path is set.
+        """
         if request.user.is_superuser:
             return True
-        return (
-            super().has_add_permission(request)
-            and addable_projects(request.user).exists()
+        if not super().has_add_permission(request):
+            return False
+        if addable_projects(request.user).exists():
+            return True
+        return bool(self.order_path) and (
+            order_sample_ids(request.user).exists()
         )
 
     def has_change_permission(
@@ -540,9 +591,10 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
             return True
         project = self.get_project_from_obj(obj)
         if project:
-            return super().has_change_permission(
-                request, obj
-            ) and has_project_perm(request.user, "change", project)
+            return super().has_change_permission(request, obj) and (
+                has_project_perm(request.user, "change", project)
+                or self.order_allows(request, "change", obj)
+            )
         return super().has_change_permission(request, obj)
 
     def has_view_permission(
@@ -557,9 +609,10 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
             return True
         project = self.get_project_from_obj(obj)
         if project:
-            return super().has_view_permission(
-                request, obj
-            ) and has_project_perm(request.user, "view", project)
+            return super().has_view_permission(request, obj) and (
+                has_project_perm(request.user, "view", project)
+                or self.order_allows(request, "view", obj)
+            )
         return super().has_view_permission(request, obj)
 
     def has_delete_permission(
@@ -601,6 +654,7 @@ class NestedProjectPermissionMixin(VisibleChoicesMixin):
                 new_project is not None
                 and new_project != old_project
                 and not has_project_perm(request.user, "add", new_project)
+                and not self.order_allows(request, "add", obj)
             ):
                 msg = "You do not have permission to move this record into that project."
                 raise PermissionDenied(msg)
@@ -611,7 +665,24 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
     """Mixin for models with both a direct project FK and an indirect one through location.
 
     For example, Sample which can have project or location.project.
+
+    With order_access, the admin's records are samples that the assignees
+    of an open order may view and change as well (#363). What they may
+    change on the form is up to the admin class; deleting stays with the
+    project.
     """
+
+    order_access: bool = False
+
+    def is_order_sample(
+        self, request: AuthenticatedHttpRequest, obj: Model, action: str
+    ) -> bool:
+        """Return True if an open order lets the user *action* on sample *obj*."""
+        return self.order_access and has_order_access(
+            request.user,
+            cast("Any", obj),
+            action,
+        )
 
     def get_queryset(self, request: AuthenticatedHttpRequest) -> QuerySet:
         """Return objects accessible via either a direct or location-level project FK."""
@@ -622,10 +693,12 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
             request.user,
         ).values_list("id", flat=True)
         qs = super().get_queryset(request)
-        return qs.filter(
-            Q(project_id__in=accessible_project_ids)
-            | Q(location__project_id__in=accessible_project_ids),
+        visible = Q(project_id__in=accessible_project_ids) | Q(
+            location__project_id__in=accessible_project_ids
         )
+        if self.order_access:
+            visible |= Q(pk__in=order_sample_ids(request.user))
+        return qs.filter(visible)
 
     def formfield_for_foreignkey(
         self,
@@ -646,13 +719,17 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def has_add_permission(self, request: AuthenticatedHttpRequest) -> bool:
-        """Allow add only when the user has add_project permission on at least one project."""
+        """Allow add with add_project on a project, or with an open order.
+
+        Through an order, the user adds subsamples of its samples.
+        """
         if request.user.is_superuser:
             return True
-        return (
-            super().has_add_permission(request)
-            and addable_projects(request.user).exists()
-        )
+        if not super().has_add_permission(request):
+            return False
+        if addable_projects(request.user).exists():
+            return True
+        return self.order_access and order_sample_ids(request.user).exists()
 
     project_paths: tuple[str, ...] = ("project", "location__project")
 
@@ -671,9 +748,10 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
             return True
         project = self._get_project(obj)
         if project:
-            return super().has_change_permission(
-                request, obj
-            ) and has_project_perm(request.user, "change", project)
+            return super().has_change_permission(request, obj) and (
+                has_project_perm(request.user, "change", project)
+                or self.is_order_sample(request, obj, "change")
+            )
         return super().has_change_permission(request, obj)
 
     def has_view_permission(
@@ -688,9 +766,10 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
             return True
         project = self._get_project(obj)
         if project:
-            return super().has_view_permission(
-                request, obj
-            ) and has_project_perm(request.user, "view", project)
+            return super().has_view_permission(request, obj) and (
+                has_project_perm(request.user, "view", project)
+                or self.is_order_sample(request, obj, "view")
+            )
         return super().has_view_permission(request, obj)
 
     def has_delete_permission(
@@ -760,12 +839,25 @@ class ProjectInlinePermissionMixin(_InlineBase):
 
         *obj* is the parent, or None on the parent's add form, where the
         project is not known yet and the parent's own checks decide.
+        Without the project permission, an open order on the parent's
+        sample allows it if the user created the parent.
         """
         if obj is None or request.user.is_superuser:
             return True
         project = resolve_project(obj, self.project_paths)
-        return project is not None and has_project_perm(
+        if project is not None and has_project_perm(
             request.user, action, project
+        ):
+            return True
+        # The rows of a measurement belong to it: whoever may change the
+        # measurement through an open order may edit its rows (#363).
+        return getattr(
+            obj, "created_by_id", None
+        ) == request.user.pk and has_order_access(
+            request.user,
+            cast("Any", getattr(obj, "sample", None)),
+            "change",
+            model=type(obj),
         )
 
     def has_add_permission(

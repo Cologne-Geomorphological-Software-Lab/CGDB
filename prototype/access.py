@@ -11,11 +11,12 @@ the same rules instead of each re-implementing them.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from guardian.shortcuts import assign_perm, get_objects_for_user, remove_perm
 
 from prototype.models import Project, ProjectUserObjectPermission
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from django.db.models import Model, QuerySet
+
+    from field_data.models import Sample
 
 
 # Models whose records can be literature data (data_source="literature"):
@@ -123,14 +126,20 @@ def resolve_project(obj: object, paths: Iterable[str]) -> Project | None:
     or unset link on the way yields None for that path, never an error.
     """
     for path in paths:
-        current: object = obj
-        for attr in path.split("__"):
-            current = getattr(current, attr, None)
-            if current is None:
-                break
+        current = follow_path(obj, path)
         if current is not None:
             return current  # type: ignore[return-value]
     return None
+
+
+def follow_path(obj: object, path: str) -> object | None:
+    """Follow the dunder *path* from *obj*; None if a link on the way is unset."""
+    current: object = obj
+    for attr in path.split("__"):
+        current = getattr(current, attr, None)
+        if current is None:
+            return None
+    return current
 
 
 def is_literature(obj: object) -> bool:
@@ -215,3 +224,101 @@ def require_project_perm(
         or not has_project_perm(user, action, project)
     ):
         raise PermissionDenied(msg or _DENIED_MESSAGES[action])
+
+
+# Access through orders (#363). The assignees of an open order work on its
+# samples without being members of the samples' projects: they see each
+# sample, record custody events, set its preparation state, add
+# subsamples and measurements, and change the measurements they made. They
+# never delete. The model permission from the role is still required.
+ORDER_ACTIONS = frozenset({"view", "add", "change"})
+
+
+def order_samples(user: object) -> QuerySet[Sample]:
+    """Return the samples of the open orders *user* is an assignee of.
+
+    The user must be linked to a researcher. Once every order that holds a
+    sample is completed or cancelled, the sample drops out.
+    """
+    # Imported here: both apps import this module.
+    from field_data.models import Sample
+    from logistics.models import Order
+
+    user_pk = getattr(user, "pk", None)
+    if user_pk is None:
+        return Sample.objects.none()
+    return Sample.objects.filter(
+        order_items__order__status=Order.OPEN,
+        order_items__order__assignees__user_id=user_pk,
+    ).distinct()
+
+
+def order_sample_ids(user: object) -> QuerySet[Sample, int]:
+    """Return the primary keys of order_samples(user), for use in filters."""
+    return order_samples(user).values_list("pk", flat=True)
+
+
+def accessible_samples(user: object) -> QuerySet[Sample]:
+    """Return the samples *user* may view: by project or through an order."""
+    from field_data.models import Sample
+
+    if is_superuser(user):
+        return Sample.objects.all()
+    project_ids = accessible_projects(user).values_list("id", flat=True)
+    return Sample.objects.filter(
+        Q(project_id__in=project_ids)
+        | Q(location__project_id__in=project_ids)
+        | Q(pk__in=order_sample_ids(user))
+    )
+
+
+def has_order_access(
+    user: object,
+    sample: Sample | None,
+    action: str,
+    *,
+    model: type[Model] | None = None,
+) -> bool:
+    """Return True if *user* may *action* on *sample* through an open order.
+
+    *model* is the kind of record the action concerns: the sample itself by
+    default, or for example a measurement of it. Deleting is never allowed
+    through an order.
+    """
+    sample_pk = getattr(sample, "pk", None)
+    if sample_pk is None or action not in ORDER_ACTIONS:
+        return False
+    if not has_model_perm(
+        user, action, model or cast("type[Model]", type(sample))
+    ):
+        return False
+    return order_samples(user).filter(pk=sample_pk).exists()
+
+
+def all_order_samples(user: object, sample_ids: Iterable[int]) -> bool:
+    """Return True if every sample in *sample_ids* is one of order_samples(user).
+
+    False for an empty selection.
+    """
+    wanted = set(sample_ids)
+    if not wanted:
+        return False
+    found = order_samples(user).filter(pk__in=wanted).count()
+    return found == len(wanted)
+
+
+def scope_to_accessible_samples[T: Model](
+    user: object, qs: QuerySet[T], lookup: str = "sample"
+) -> QuerySet[T]:
+    """Restrict *qs* to rows whose sample (reached via *lookup*) the user may view.
+
+    That is a sample of a project the user may view, or of one of the
+    user's open orders.
+    """
+    if is_superuser(user):
+        return qs
+    project_ids = accessible_projects(user).values_list("id", flat=True)
+    return qs.filter(
+        Q(**{f"{lookup}__project_id__in": project_ids})
+        | Q(**{f"{lookup}__in": order_sample_ids(user)})
+    )

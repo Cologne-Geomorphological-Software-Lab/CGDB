@@ -5,11 +5,19 @@ The rules themselves live in prototype.access, shared with the admin.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 
-from prototype.access import has_project_perm, is_literature, resolve_project
+from prototype.access import (
+    all_order_samples,
+    follow_path,
+    has_model_perm,
+    has_order_access,
+    has_project_perm,
+    is_literature,
+    resolve_project,
+)
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -39,9 +47,14 @@ class IsProjectMember(BasePermission):
     Traverses .project or .location.project to find the owning project.
     Literature records (see prototype.access.LITERATURE_ELIGIBLE_MODELS) are
     accessible to all authenticated users.
+
+    Set order_path to the path from the object to its sample to let the
+    assignees of an open order read it as well (#363); "" names the object
+    itself.
     """
 
     project_paths: tuple[str, ...] = ("project", "location__project")
+    order_path: str | None = None
 
     def has_permission(self, request: Request, _view: object) -> bool:
         """Return True if the request carries an authenticated user."""
@@ -58,7 +71,18 @@ class IsProjectMember(BasePermission):
         if project is None:
             return is_literature(obj)
 
-        return has_project_perm(request.user, "view", project)
+        return has_project_perm(
+            request.user, "view", project
+        ) or self._order_allows(request.user, obj)
+
+    def _order_allows(self, user: object, obj: object) -> bool:
+        """Return True if an open order lets *user* read *obj*."""
+        if self.order_path is None:
+            return False
+        sample = follow_path(obj, self.order_path) if self.order_path else obj
+        return has_order_access(
+            user, cast("Any", sample), "view", model=type(cast("Any", obj))
+        )
 
     def _resolve_project(self, obj: object) -> Project | None:
         """Return the project that owns *obj*, or None."""
@@ -86,12 +110,14 @@ class SampleScopedPermission(ProjectPathPermission):
     """Project-path permission for models with a direct .sample FK."""
 
     project_path = "sample"
+    order_path = "sample"
 
 
 class CountingScopedPermission(ProjectPathPermission):
     """Project-path permission for models reached via .counting.sample."""
 
     project_path = "counting__sample"
+    order_path = "counting__sample"
 
 
 class RawMeasurementScopedPermission(ProjectPathPermission):
@@ -104,3 +130,25 @@ class MeasurementScopedPermission(ProjectPathPermission):
     """Project-path permission for models reached via .measurement.sample."""
 
     project_path = "measurement__sample"
+    order_path = "measurement__sample"
+
+
+class SamplePermission(IsProjectMember):
+    """IsProjectMember for samples, which assignees of open orders may read."""
+
+    order_path = ""
+
+
+class RawMeasurementPermission(IsProjectMember):
+    """IsProjectMember for raw measurements.
+
+    Through orders, a raw measurement is readable only if all its samples
+    are samples of the user's open orders (#363).
+    """
+
+    def _order_allows(self, user: object, obj: object) -> bool:
+        """Return True if every sample of *obj* is an order sample of *user*."""
+        if not has_model_perm(user, "view", type(cast("Any", obj))):
+            return False
+        sample_ids = cast("Any", obj).sample.values_list("pk", flat=True)
+        return all_order_samples(user, sample_ids)
