@@ -794,7 +794,7 @@ class Location(BaseModel):
         help_text=(
             "Required for all locations. For general-purpose locations "
             "(e.g. weather stations) shared across projects, assign to a "
-            "dedicated 'Shared Resources' project."
+            'project of kind "shared".'
         ),
     )
 
@@ -1002,7 +1002,7 @@ class Location(BaseModel):
                 msg = (
                     "A project is required. For general-purpose locations "
                     "shared across projects (e.g. weather stations), assign "
-                    "to a dedicated 'Shared Resources' project."
+                    'to a project of kind "shared".'
                 )
                 raise ValidationError(msg)
             if self.reference:

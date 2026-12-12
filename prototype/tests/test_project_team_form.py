@@ -23,6 +23,7 @@ def _project_data(**overrides: object) -> dict[str, object]:
         "label": "LOESS-NR",
         "subtitle": "",
         "status": "ACTIVE",
+        "kind": "research",
         "description": "",
         "principal_investigator": [],
         "associated_investigator": [],

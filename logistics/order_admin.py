@@ -31,10 +31,11 @@ from prototype.access import (
     is_superuser,
 )
 from prototype.mixins import AUDIT_READONLY_FIELDS
-from prototype.models import Project
+from prototype.models import Project, Researcher
 
 from .access import can_manage_order, may_add_sample, visible_orders
 from .models import Order, OrderItem, samples_in_other_open_outgoing_orders
+from .service_admin import ServiceOrderActionsMixin
 
 if TYPE_CHECKING:
     from django.db.models import ForeignKey, QuerySet
@@ -149,7 +150,7 @@ def _may_edit(request: HttpRequest, order: Order | None) -> bool:
     return can_manage_order(request.user, order)
 
 
-class OrderAdmin(ModelAdmin):
+class OrderAdmin(ServiceOrderActionsMixin, ModelAdmin):
     """Orders the user may see; editable by those who may manage them."""
 
     change_form_show_cancel_button = True
@@ -168,6 +169,8 @@ class OrderAdmin(ModelAdmin):
         ("status", ChoicesDropdownFilter),
         ("responsible", RelatedDropdownFilter),
         ("assignees", RelatedDropdownFilter),
+        ("requested_by", RelatedDropdownFilter),
+        ("lab", RelatedDropdownFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True
@@ -175,12 +178,12 @@ class OrderAdmin(ModelAdmin):
     autocomplete_fields = [
         "responsible",
         "assignees",
-        "requested_by",
         "organisation",
         "project",
     ]
     readonly_fields = AUDIT_READONLY_FIELDS
     inlines = [OrderItemInline]
+    actions = ["receive_samples", "return_to_client", "export_for_client"]
     fieldsets = (
         (
             None,
@@ -191,7 +194,7 @@ class OrderAdmin(ModelAdmin):
                     ("responsible", "assignees"),
                     "requested_analysis",
                     ("organisation", "requested_by"),
-                    "project",
+                    ("lab", "project"),
                     "billing_reference",
                     "note",
                     ("created_by", "created_at"),
@@ -222,14 +225,24 @@ class OrderAdmin(ModelAdmin):
         request: HttpRequest,
         **kwargs: object,
     ) -> ModelChoiceField[Any] | None:
-        """Offer as service project only projects the user leads."""
-        if db_field.name == "project" and not is_superuser(request.user):
-            led = [
-                project.pk
-                for project in Project.objects.all()
-                if is_principal_investigator_of(request.user, project)
-            ]
-            kwargs["queryset"] = Project.objects.filter(pk__in=led)
+        """Offer service projects the user leads, and external clients only.
+
+        An empty project creates a new service project on save (#364).
+        """
+        if db_field.name == "project":
+            service = Project.objects.filter(kind=Project.SERVICE)
+            if not is_superuser(request.user):
+                led = [
+                    project.pk
+                    for project in service
+                    if is_principal_investigator_of(request.user, project)
+                ]
+                service = service.filter(pk__in=led)
+            kwargs["queryset"] = service
+        elif db_field.name == "requested_by":
+            kwargs["queryset"] = Researcher.objects.filter(
+                position="EX"
+            ).select_related("organisation")
         field: ModelChoiceField[Any] | None = super().formfield_for_foreignkey(
             db_field, request, **kwargs
         )

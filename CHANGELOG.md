@@ -130,9 +130,20 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   samples, incoming service orders by the service project's principal
   investigators. Custody events can name the order item they belong to.
   Run `manage.py create_permission_groups` after upgrading (#362).
+- Projects have a kind: research, service or shared. An incoming service
+  order names the lab doing the work, a research group whose head leads the
+  work, and an external client; saving it creates a service project of its
+  own, which is never public. The order list can receive samples from a
+  list of client identifiers, return them to the client and export their
+  samples and measurements as CSV files or an Excel workbook. Set the head
+  of each lab's research group before the first service order. The
+  upgrade marks a project named "Shared Resources" as shared (#364).
 
 ### Changed
 
+- django-import-export is installed with its xlsx extra, which adds
+  openpyxl. Besides the order export, the import and export pages of
+  the admin now offer Excel files too (#364).
 - "Liner" can only be set on boreholes. Locations of other exposure types
   or without one that have it set fail on their next save: list them with
   `manage.py list_misplaced_liners` before upgrading and give them the

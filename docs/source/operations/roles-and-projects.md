@@ -67,6 +67,24 @@ The samples of an order are listed on its page with the external lab's or client
 
 Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator. Assignees who are not project members get access to the samples themselves in a later version.
 
+### Service orders
+
+Labs measure samples for clients at other institutions. Such an incoming service order names the lab that does the work, a research group with a head, and the client. The client is a researcher with the position "External" and an organisation, and needs no user account; the order takes the client's organisation unless another one is given. Set the head on each lab's research group before its first service order.
+
+When the order is saved without a project, CGDB creates a service project for it: one per order, never public, led by the head of the lab, with the head and the responsible person as members if they have a login. Student assistants work on its samples as assignees of the order. Because each order has its own project, a client can send "S1" again in a later order without a clash, and the identifiers stay as the client wrote them.
+
+Three actions on the order list handle the rest:
+
+- "Receive samples…" creates the samples from the client's identifiers, pasted one per line or uploaded as a text or CSV file whose first column is read. Each sample joins the order with the identifier as external number and gets a "received" custody event naming the client's organisation and the storage location you choose. Identifiers already in the project are skipped and listed.
+- "Return samples to client" records "returned to owner" for every sample of the order that was not returned, consumed, disposed or split before.
+- "Export for client…" downloads the samples and all their measurements, one table each, as a ZIP of CSV files or as an Excel workbook.
+
+The order list filters by client and by lab, so repeat orders of a client are easy to find.
+
+## Project kinds
+
+A project is of the kind research, service or shared. Service projects are created with incoming service orders, as above, and cannot be made public. A shared project holds locations that several projects use, such as weather stations; it replaces the earlier convention of a project named "Shared Resources", which the upgrade marks as shared.
+
 ## Sample states
 
 A sample has three separate states, each shown as a column with a filter in the sample list:

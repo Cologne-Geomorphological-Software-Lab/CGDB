@@ -13,22 +13,30 @@ locations may record one for a container.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, cast
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from prototype.access import sync_member_permissions
+from prototype.models import Project
+
+from . import choices
 from .choices import FINAL_STATUSES
 from .models import CustodyEvent, OrderItem, StorageLocation
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from datetime import datetime
 
     from django.db.models import Model
 
     from field_data.models import CoreSection, Sample
     from prototype.models import Organisation, Researcher
+
+    from .models import Order
 
 
 def record_custody_event(  # noqa: PLR0913  # one keyword per event field
@@ -144,3 +152,130 @@ def _apply_latest(event: CustodyEvent, subject: Model) -> None:
     type(subject).objects.filter(pk=subject.pk).update(**state)  # type: ignore[attr-defined]
     for field, value in state.items():
         setattr(subject, field, value)
+
+
+def create_service_project(order: Order) -> Project:
+    """Create the service project of the incoming service order *order*.
+
+    One project per order keeps the client's identifiers as they are: a
+    client who sends "S1" again in a later order would collide with the
+    first one in a shared project (#364). The head of the order's lab
+    leads the project; the head and the responsible person become members
+    if they have a login. The project is never public and belongs to no
+    research group.
+    """
+    client = order.requested_by
+    title = f"Service {order.reference}"
+    if client is not None:
+        title += f", {client}"
+        if client.organisation is not None:
+            title += f" ({client.organisation})"
+    head = order.lab.head_of_group if order.lab is not None else None
+    with transaction.atomic():
+        project = Project.objects.create(
+            title=title[:200],
+            label=order.reference,
+            kind=Project.SERVICE,
+            public=False,
+        )
+        if head is not None:
+            project.principal_investigator.add(head)
+        users = [
+            person.user
+            for person in (head, order.responsible)
+            if person is not None and person.user is not None
+        ]
+        project.members.add(*users)
+        sync_member_permissions(project)
+    return project
+
+
+# Sample.identifier holds at most this many characters.
+_MAX_IDENTIFIER = 40
+
+
+@dataclasses.dataclass
+class Received:
+    """What receive_samples() did with a list of identifiers."""
+
+    created: list[Sample] = dataclasses.field(default_factory=list)
+    existing: list[str] = dataclasses.field(default_factory=list)
+    too_long: list[str] = dataclasses.field(default_factory=list)
+
+
+def receive_samples(
+    order: Order,
+    identifiers: Iterable[str],
+    to_storage: StorageLocation,
+    by: Researcher | None = None,
+) -> Received:
+    """Create the samples a client sent for the service order *order*.
+
+    Each identifier becomes a sample of the order's service project,
+    unchanged, an item of the order with the identifier as external
+    number, and a "received" custody event naming the client's
+    organisation (#364). Blank lines and repeats are ignored; identifiers
+    the project already has, or that are too long, are reported instead.
+    """
+    from field_data.models import Sample
+
+    if order.project is None:
+        msg = "The order has no service project."
+        raise ValidationError(msg)
+    wanted = list(dict.fromkeys(i.strip() for i in identifiers if i.strip()))
+    result = Received(
+        too_long=[i for i in wanted if len(i) > _MAX_IDENTIFIER],
+        existing=sorted(
+            Sample.objects.filter(
+                project=order.project, identifier__in=wanted
+            ).values_list("identifier", flat=True)
+        ),
+    )
+    skipped = {*result.too_long, *result.existing}
+    with transaction.atomic():
+        for identifier in wanted:
+            if identifier in skipped:
+                continue
+            sample = Sample.objects.create(
+                identifier=identifier, project=order.project
+            )
+            item = OrderItem.objects.create(
+                order=order, sample=sample, external_id=identifier
+            )
+            record_custody_event(
+                kind=CustodyEvent.RECEIVED,
+                sample=sample,
+                to_storage=to_storage,
+                organisation=order.organisation,
+                by=by,
+                order_item=item,
+            )
+            result.created.append(sample)
+    return result
+
+
+# Samples that cannot go back to the client any more.
+_NOT_RETURNABLE = frozenset({*FINAL_STATUSES, choices.RETURNED_TO_OWNER})
+
+
+def return_samples(order: Order, by: Researcher | None = None) -> int:
+    """Record that the samples of *order* went back to the client.
+
+    Writes "returned to owner" with the order's organisation for every
+    sample not yet returned, consumed, disposed or split. Returns how many.
+    """
+    items = order.items.select_related("sample").exclude(  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+        sample__custody_status__in=_NOT_RETURNABLE
+    )
+    count = 0
+    with transaction.atomic():
+        for item in items:
+            record_custody_event(
+                kind=CustodyEvent.RETURNED_TO_OWNER,
+                sample=item.sample,
+                organisation=order.organisation,
+                by=by,
+                order_item=item,
+            )
+            count += 1
+    return count
