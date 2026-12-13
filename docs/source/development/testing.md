@@ -130,6 +130,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `field_data` | `field_data/tests/test_utils.py` | Utility functions (no DB) |
 | `field_data` | `field_data/tests/test_checks.py` | The startup check that PROJ can transform a UTM point to WGS 84 |
 | `field_data` | `field_data/tests/test_sample_consistency.py` | Rules for location, layer, parent sample and project of samples, moving with subsamples, the listing and the integrity check |
+| `field_data` | `field_data/tests/test_sample_values.py` | A sample's own values: depth order, weight, their listing as V1 and V2, the units in the labels, the radiocarbon form's unsaved-changes warning |
 | `field_data` | `field_data/tests/test_sample_project_location.py` | Project and location on the sample form: what the searches offer, the location search by project, the lookup of a location's project, the messages for refused choices |
 | `field_data` | `field_data/tests/test_core_sections.py` | Drilling methods, core sections and their halves, sample rules for core sections, access in admin and API |
 | `field_data` | `field_data/tests/test_preparation_state.py` | `Sample.preparation_state`: default, independence from custody events, data migration, bulk action, analyses column and filters |

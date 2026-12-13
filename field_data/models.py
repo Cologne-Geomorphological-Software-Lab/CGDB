@@ -1540,8 +1540,9 @@ class Sample(BaseModel):
         preparation_state (CharField): What was done to the material:
             unprocessed, in preparation or prepared. Set by hand; custody
             events do not change it (#361).
+        weight (DecimalField): Weight of the sample in grams, not negative.
         depth_top (DecimalField): Depth at the top of the sample (in cm). For literature data with only midpoint, use same value as depth_bottom.
-        depth_bottom (DecimalField): Depth at the bottom of the sample (in cm). For literature data with only midpoint, use same value as depth_top.
+        depth_bottom (DecimalField): Depth at the bottom of the sample (in cm), not above depth_top. For literature data with only midpoint, use same value as depth_top.
         depth_mid (property): Midpoint depth of the sample, automatically calculated from top and bottom values.
         type (ForeignKey): Reference to the type of sample.
         tags (ManyToManyField): Tags associated with the sample.
@@ -1666,25 +1667,29 @@ class Sample(BaseModel):
     current_storage = _current_storage_field("samples")
     custody_status = _custody_status_field()
     weight = models.DecimalField(
+        verbose_name="weight [g]",
         max_digits=6,
         decimal_places=2,
         blank=True,
         null=True,
+        validators=[MinValueValidator(0)],
     )
     depth_top = models.DecimalField(
+        verbose_name="depth top [cm]",
         max_digits=6,
         decimal_places=2,
         blank=True,
         null=True,
-        help_text="Top depth in cm. For literature data with only midpoint depth, enter the same value in both top and bottom fields.",
+        help_text="Depth below the surface. For literature data with only a midpoint depth, enter the same value in both depth fields.",
     )
 
     depth_bottom = models.DecimalField(
+        verbose_name="depth bottom [cm]",
         max_digits=6,
         decimal_places=2,
         blank=True,
         null=True,
-        help_text="Bottom depth in cm. For literature data with only midpoint depth, enter the same value in both top and bottom fields.",
+        help_text="Depth below the surface, at least the top depth. For literature data with only a midpoint depth, enter the same value in both depth fields.",
     )
 
     @property
@@ -1732,6 +1737,7 @@ class Sample(BaseModel):
         - K5: the parent is neither the sample itself nor a descendant.
         - K6: the sample's depths lie within the core section's.
         - K8: the project is the location's project.
+        - V1: the top depth is not below the bottom depth (#340).
 
         K3, K4 and K6 compare only values that are set on both sides;
         save() fills empty fields from the parent before it validates.
@@ -1745,6 +1751,7 @@ class Sample(BaseModel):
             raise ValidationError(msg)
 
         errors: dict[str, list[str]] = {}
+        self._check_depth_order(errors)
         self._check_layer(errors)
         if self.core_section is not None:
             self._check_core_section(self.core_section, errors)
@@ -1754,6 +1761,23 @@ class Sample(BaseModel):
         self._check_subsamples_follow(errors)
         if errors:
             raise ValidationError(errors)
+
+    def _check_depth_order(self, errors: dict[str, list[str]]) -> None:
+        """V1: the top depth is not below the bottom depth.
+
+        Equal depths are allowed: literature data with only a midpoint
+        depth enters it as both.
+        """
+        if (
+            self.depth_top is not None
+            and self.depth_bottom is not None
+            and self.depth_top > self.depth_bottom
+        ):
+            errors.setdefault("depth_bottom", []).append(
+                f"The bottom depth ({self.depth_bottom} cm) is above the top"
+                f" depth ({self.depth_top} cm). Depths count downwards from"
+                " the surface."
+            )
 
     def _check_layer(self, errors: dict[str, list[str]]) -> None:
         """K1: the layer belongs to the sample's location."""

@@ -1,7 +1,8 @@
 """Management command: list_inconsistent_samples.
 
 Lists samples whose location, layer, parent sample or project disagree
-(rules K1, K3, K4 and K5 of issue #357). Since #357, Sample.clean()
+(rules K1 to K6 of issue #357), and samples with a top depth below their
+bottom depth or a negative weight (V1 and V2, #340). Sample.clean()
 refuses such a sample on its next save, so fix these rows before users
 edit them. Run it after upgrading and again whenever the integrity check
 job reports sample consistency issues.
@@ -18,11 +19,11 @@ from field_data.consistency import find_violations
 
 
 class Command(BaseCommand):
-    """List samples that break the location consistency rules."""
+    """List samples that break the consistency or value rules."""
 
     help = (
         "List samples whose location, layer, parent sample or project"
-        " disagree."
+        " disagree, and samples with inverted depths or a negative weight."
     )
 
     def handle(self, *_args: object, **_options: object) -> None:

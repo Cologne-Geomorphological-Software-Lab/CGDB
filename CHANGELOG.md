@@ -235,6 +235,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- A sample refuses a top depth below its bottom depth and a negative
+  weight; equal depths stay allowed for literature data with only a
+  midpoint. The labels name the units: "depth top [cm]", "depth bottom
+  [cm]" and "weight [g]". Samples saved before with such values fail on
+  their next save: `manage.py list_inconsistent_samples` and the integrity
+  check now list them as V1 and V2. The radiocarbon form warns about
+  unsaved changes like the other measurement forms (#340).
 - Active and hovered entries are readable in dark mode. Unfold shows them
   in the primary colour, whose middle shade had only 2.5:1 contrast on the
   dark background. In dark mode, `static/css/styles.css` now uses two

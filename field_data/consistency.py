@@ -11,8 +11,10 @@ holds what clean() cannot do on its own:
 - split_core_section() cuts a whole core section into two halves and
   records the custody events for it.
 
-Rule numbers follow issue #357. K7 (depth within the layer) waits for a
-fixed layer depth unit (#237).
+Rule numbers K1 to K8 follow issue #357; K7 (depth within the layer) waits
+for a fixed layer depth unit (#237). V1 and V2 check a sample's own values
+(#340): the top depth is not below the bottom depth, and the weight is not
+negative.
 """
 
 from __future__ import annotations
@@ -43,13 +45,14 @@ class Violation(NamedTuple):
 
 
 def find_violations() -> Iterator[Violation]:
-    """Yield every stored sample that breaks K1 to K6."""
+    """Yield every stored sample that breaks K1 to K6, V1 or V2."""
     yield from _layer_violations()
     yield from _core_section_violations()
     yield from _parent_violations()
     yield from _parent_core_section_violations()
     yield from _cycle_violations()
     yield from _depth_violations()
+    yield from _value_violations()
 
 
 def _layer_violations() -> Iterator[Violation]:
@@ -136,6 +139,36 @@ def _depth_violations() -> Iterator[Violation]:
             identifier,
             f"Sample '{identifier}' (id={pk}) lies outside the depths of"
             " its core section.",
+        )
+
+
+def _value_violations() -> Iterator[Violation]:
+    """V1: the top depth is below the bottom depth; V2: negative weight."""
+    inverted = (
+        Sample.objects.filter(depth_top__gt=F("depth_bottom"))
+        .values_list("pk", "identifier", "depth_top", "depth_bottom")
+        .order_by("pk")
+    )
+    for pk, identifier, top, bottom in inverted.iterator():
+        yield Violation(
+            "V1",
+            pk,
+            identifier,
+            f"Sample '{identifier}' (id={pk}) has its top depth ({top} cm)"
+            f" below its bottom depth ({bottom} cm).",
+        )
+    negative = (
+        Sample.objects.filter(weight__lt=0)
+        .values_list("pk", "identifier", "weight")
+        .order_by("pk")
+    )
+    for pk, identifier, weight in negative.iterator():
+        yield Violation(
+            "V2",
+            pk,
+            identifier,
+            f"Sample '{identifier}' (id={pk}) has a negative weight"
+            f" ({weight} g).",
         )
 
 
