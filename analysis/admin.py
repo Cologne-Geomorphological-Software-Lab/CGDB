@@ -832,6 +832,7 @@ class RadiocarbonDatingAdmin(
 
     resource_classes = [RadiocarbonDatingResource]
     change_form_show_cancel_button = True
+    warn_unsaved_form = True
     project_path = "sample__project"
     order_path = "sample"
     raw_id_fields = ["sample"]
