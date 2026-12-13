@@ -15,6 +15,7 @@ from unfold.admin import ModelAdmin
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
+    HideAuditFieldsOnAddMixin,
 )
 
 from .models import Landform
@@ -22,7 +23,10 @@ from .resources import LandformResource
 
 
 class GeoDataModelAdmin(
-    CreatedUpdatedModelAdminMixin, ModelAdmin, admin.GISModelAdmin
+    HideAuditFieldsOnAddMixin,
+    CreatedUpdatedModelAdminMixin,
+    ModelAdmin,
+    admin.GISModelAdmin,
 ):
     """Base admin for geodata models: Unfold styling + GIS map widget + audit fields."""
 

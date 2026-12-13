@@ -8,6 +8,7 @@ class FieldDataConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "field_data"
+    verbose_name = "Field data"
 
     def ready(self) -> None:
         """Register system checks on startup."""

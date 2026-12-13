@@ -67,6 +67,7 @@ class Country(models.Model):
         help_text="Country name",
     )
     iso_code = models.CharField(
+        verbose_name="ISO code",
         max_length=3,
         unique=True,
         blank=True,
@@ -83,6 +84,8 @@ class Country(models.Model):
     class Meta:
         """Model metadata."""
 
+        verbose_name = "country"
+        verbose_name_plural = "countries"
         ordering = ["name"]
 
     def __str__(self) -> str:
@@ -325,6 +328,7 @@ class StudyArea(BaseModel):
         ),
     ]
     climate_koeppen = models.CharField(
+        verbose_name="Köppen climate",
         max_length=3,
         choices=CHOICES_KOEPPEN,
         blank=True,
@@ -342,6 +346,7 @@ class StudyArea(BaseModel):
         ("POS", "Polar-subpolar zone"),
     ]
     ecozone_schultz = models.CharField(
+        verbose_name="ecozone (Schultz)",
         max_length=3,
         choices=CHOICES_SCHULTZ,
         blank=True,
@@ -351,8 +356,9 @@ class StudyArea(BaseModel):
     class Meta:
         """Meta options for StudyArea."""
 
+        verbose_name = "study area"
+        verbose_name_plural = "study areas"
         unique_together = ("project", "label")
-        verbose_name_plural = "Study areas"
 
     def __str__(self) -> str:
         """Return the study area label."""
@@ -556,9 +562,11 @@ class ExposureType(BaseModel):
     )
     abbreviation = models.CharField(max_length=5)
     name_ger = models.CharField(
+        verbose_name="German name",
         max_length=100,
     )
     name_en = models.CharField(
+        verbose_name="English name",
         max_length=100,
     )
 
@@ -584,8 +592,8 @@ class DrillingMethod(BaseModel):
     """
 
     abbreviation = models.CharField(max_length=10)
-    name_ger = models.CharField(max_length=100)
-    name_en = models.CharField(max_length=100)
+    name_ger = models.CharField(verbose_name="German name", max_length=100)
+    name_en = models.CharField(verbose_name="English name", max_length=100)
     liner_possible = models.BooleanField(
         default=False,
         help_text="Can this method drill with a closed liner?",
@@ -812,16 +820,19 @@ class Location(BaseModel):
         null=True,
     )
     easting = models.FloatField(
+        verbose_name="easting / longitude",
         blank=True,
         null=True,
         help_text="X coordinate — longitude in decimal degrees (EPSG:4326) or easting in metres (UTM).",
     )
     northing = models.FloatField(
+        verbose_name="northing / latitude",
         blank=True,
         null=True,
         help_text="Y coordinate — latitude in decimal degrees (EPSG:4326) or northing in metres (UTM).",
     )
     srid = models.IntegerField(
+        verbose_name="SRID",
         default=4326,
         help_text="EPSG code — e.g. 4326 (WGS-84 decimal degrees), 32632 (UTM zone 32N), 32633 (UTM zone 33N).",
     )
@@ -836,6 +847,7 @@ class Location(BaseModel):
         help_text="in meters above sea level",
     )
     gps_accuracy = models.FloatField(
+        verbose_name="GPS accuracy",
         blank=True,
         null=True,
         help_text="Horizontal accuracy of the GPS measurement in meters.",
@@ -985,11 +997,12 @@ class Location(BaseModel):
     class Meta:
         """Meta options for Location."""
 
+        verbose_name = "location"
+        verbose_name_plural = "locations"
         unique_together = (
             "campaign",
             "identifier",
         )
-        verbose_name_plural = "Locations"
 
     def __str__(self) -> str:
         """Return the location identifier."""
@@ -1159,7 +1172,12 @@ class Layer(BaseModel):
         Location,
         on_delete=models.CASCADE,
     )
-    identifier = models.IntegerField()
+    identifier = models.IntegerField(
+        help_text=(
+            "A whole number, unique within the location, e.g. 1, 2, 3."
+            " Unlike other identifiers it holds no letters."
+        ),
+    )
     token = models.CharField(
         max_length=7,
         blank=True,
@@ -1999,11 +2017,11 @@ class FieldPhoto(BaseModel):
     class Meta:
         """Meta options for FieldPhoto."""
 
+        verbose_name = "field photo"
+        verbose_name_plural = "field photos"
         indexes = [
             models.Index(fields=["content_type", "object_id"]),
         ]
-        verbose_name = "Field photo"
-        verbose_name_plural = "Field photos"
 
     def __str__(self) -> str:
         """Return the caption if set, otherwise the file name."""

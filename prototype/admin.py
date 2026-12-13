@@ -21,6 +21,7 @@ from .access import has_model_perm, sync_member_permissions
 from .mixins import (
     AUDIT_READONLY_FIELDS,
     GuardianPermissionMixin,
+    HideAuditFieldsOnAddMixin,
     VisibleChoicesMixin,
 )
 from .models import (
@@ -159,7 +160,9 @@ class ProjectUserObjectPermissionInline(TabularInline):
         )
 
 
-class ResearchGroupAdmin(PermissionBasedModelAdmin, ModelAdmin):
+class ResearchGroupAdmin(
+    HideAuditFieldsOnAddMixin, PermissionBasedModelAdmin, ModelAdmin
+):
     """Admin for ResearchGroup with object-level Guardian permissions."""
 
     change_form_show_cancel_button = True
@@ -206,7 +209,9 @@ class ResearcherAdminForm(forms.ModelForm):
         return cleaned
 
 
-class ResearcherAdmin(PermissionBasedModelAdmin, ModelAdmin):
+class ResearcherAdmin(
+    HideAuditFieldsOnAddMixin, PermissionBasedModelAdmin, ModelAdmin
+):
     """Admin for Researcher with object-level Guardian permissions."""
 
     form = ResearcherAdminForm
@@ -295,7 +300,9 @@ class ResearcherAdmin(PermissionBasedModelAdmin, ModelAdmin):
             )
 
 
-class OrganisationAdmin(PermissionBasedModelAdmin, ModelAdmin):
+class OrganisationAdmin(
+    HideAuditFieldsOnAddMixin, PermissionBasedModelAdmin, ModelAdmin
+):
     """Admin for Organisation: universities, labs and companies."""
 
     change_form_show_cancel_button = True
@@ -306,7 +313,12 @@ class OrganisationAdmin(PermissionBasedModelAdmin, ModelAdmin):
     readonly_fields = AUDIT_READONLY_FIELDS
 
 
-class ProjectAdmin(VisibleChoicesMixin, PermissionBasedModelAdmin, ModelAdmin):
+class ProjectAdmin(
+    HideAuditFieldsOnAddMixin,
+    VisibleChoicesMixin,
+    PermissionBasedModelAdmin,
+    ModelAdmin,
+):
     """Admin for Project with Guardian permissions and member permission syncing."""
 
     save_on_top = True

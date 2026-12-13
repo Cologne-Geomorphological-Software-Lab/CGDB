@@ -21,6 +21,7 @@ from unfold.decorators import display
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
+    HideAuditFieldsOnAddMixin,
 )
 from prototype.protected_media import serve
 
@@ -200,7 +201,9 @@ class IntegrityIssueInline(TabularInline):
 
 
 @admin.register(MaintenanceRun)
-class MaintenanceRunAdmin(CreatedUpdatedModelAdminMixin, ModelAdmin):
+class MaintenanceRunAdmin(
+    HideAuditFieldsOnAddMixin, CreatedUpdatedModelAdminMixin, ModelAdmin
+):
     """Admin for the MaintenanceRun model — superuser access only."""
 
     list_fullwidth = True
@@ -428,7 +431,9 @@ class MaintenanceRunAdmin(CreatedUpdatedModelAdminMixin, ModelAdmin):
 
 
 @admin.register(DuckDBTableConfig)
-class DuckDBTableConfigAdmin(CreatedUpdatedModelAdminMixin, ModelAdmin):
+class DuckDBTableConfigAdmin(
+    HideAuditFieldsOnAddMixin, CreatedUpdatedModelAdminMixin, ModelAdmin
+):
     """Admin for the DuckDBTableConfig model — superuser access only."""
 
     list_fullwidth = True

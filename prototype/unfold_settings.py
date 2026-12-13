@@ -158,12 +158,16 @@ def _cosmogenic_link(request: HttpRequest) -> str:
 
 
 UNFOLD = {
-    "SITE_HEADER": "CGDB Dashboard",
+    # One product name (#274): the sidebar header, and the end of every
+    # browser tab title ("Samples | CGDB"). Without SITE_TITLE, Unfold falls
+    # back to "Django site admin" and ignores admin.site.site_title.
+    "SITE_HEADER": "CGDB",
+    "SITE_TITLE": "CGDB",
     "SITE_URL": "/",
     # SITE_ICON (not SITE_LOGO): Unfold renders SITE_LOGO alone, with no
     # header text next to it — it assumes a full logo image already has a
     # wordmark baked in. Our icon is a plain mark with no text, so SITE_ICON
-    # is what pairs it with the SITE_HEADER text ("CGDB Dashboard") above.
+    # is what pairs it with the SITE_HEADER text ("CGDB") above.
     "SITE_ICON": {
         # No separate dark-mode artwork yet — same icon for both until one exists.
         "light": lambda _: static("assets/cgdb-icon-512.png"),
@@ -236,15 +240,6 @@ UNFOLD = {
             "link": reverse_lazy("admin:index"),
         },
     ],
-    "EXTENSIONS": {
-        "modeltranslation": {
-            "flags": {
-                "en": "🇬🇧",
-                "fr": "🇫🇷",
-                "nl": "🇧🇪",
-            },
-        },
-    },
     "SIDEBAR": {
         "show_search": False,
         "show_all_applications": False,
@@ -280,7 +275,7 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Field Data"),
+                "title": _("Field data"),
                 "items": [
                     {
                         "title": _("Campaigns"),
@@ -290,7 +285,7 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("Study Areas"),
+                        "title": _("Study areas"),
                         "icon": "hexagon",
                         "link": reverse_lazy(
                             "admin:field_data_studyarea_changelist",
@@ -304,7 +299,7 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("Core Sections"),
+                        "title": _("Core sections"),
                         "icon": "view_agenda",
                         "link": reverse_lazy(
                             "admin:field_data_coresection_changelist",
@@ -321,7 +316,7 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("Drilling Methods"),
+                        "title": _("Drilling methods"),
                         "icon": "construction",
                         "link": reverse_lazy(
                             "admin:field_data_drillingmethod_changelist",
@@ -333,17 +328,17 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Raw Data"),
+                "title": _("Raw data"),
                 "items": [
                     {
-                        "title": _("Raw Measurements"),
+                        "title": _("Raw measurements"),
                         "icon": "storage",
                         "link": reverse_lazy(
                             "admin:analysis_rawmeasurement_changelist",
                         ),
                     },
                     {
-                        "title": _("Raw Processings"),
+                        "title": _("Processing"),
                         "icon": "batch_prediction",
                         "link": reverse_lazy(
                             "admin:analysis_rawprocessing_changelist",
@@ -415,7 +410,7 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Raster Data"),
+                "title": _("Raster data"),
                 "items": [
                     {
                         "title": _("Datasets"),
@@ -425,14 +420,14 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("Raster Scenes"),
+                        "title": _("Raster scenes"),
                         "icon": "satellite_alt",
                         "link": reverse_lazy(
                             "admin:raster_data_rasterscene_changelist",
                         ),
                     },
                     {
-                        "title": _("Data Sources"),
+                        "title": _("Data sources"),
                         "icon": "sensors",
                         "link": reverse_lazy(
                             "admin:raster_data_datasource_changelist",
@@ -444,7 +439,7 @@ UNFOLD = {
                 "title": _("Maintenance"),
                 "items": [
                     {
-                        "title": _("Maintenance Runs"),
+                        "title": _("Maintenance runs"),
                         "icon": "build",
                         "link": reverse_lazy(
                             "admin:orchestration_maintenancerun_changelist"
@@ -454,7 +449,7 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("DuckDB Table Config"),
+                        "title": _("DuckDB table configs"),
                         "icon": "storage",
                         "link": reverse_lazy(
                             "admin:orchestration_duckdbtableconfig_changelist"
@@ -466,7 +461,7 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Users & Groups"),
+                "title": _("Users & groups"),
                 "items": [
                     {
                         "title": _("Researchers"),
@@ -509,7 +504,7 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("API Tokens"),
+                        "title": _("API tokens"),
                         "icon": "key",
                         "link": reverse_lazy(
                             "admin:authtoken_tokenproxy_changelist",
@@ -564,7 +559,7 @@ UNFOLD = {
                     ),
                 },
                 {
-                    "title": _("Generic Measurements"),
+                    "title": _("Generic measurements"),
                     "link": _generic_measurement_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -572,13 +567,13 @@ UNFOLD = {
                     ),
                 },
                 {
-                    "title": _("Grain Size"),
+                    "title": _("Grain size"),
                     "link": _grainsize_link,
                     "permission": _has_sample_context,
                     "active": lambda request: "/grainsize/" in request.path,
                 },
                 {
-                    "title": _("Luminescence Dating"),
+                    "title": _("Luminescence dating"),
                     "link": _luminescence_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -586,7 +581,7 @@ UNFOLD = {
                     ),
                 },
                 {
-                    "title": _("Radiocarbon Dating"),
+                    "title": _("Radiocarbon dating"),
                     "link": _radiocarbon_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -608,7 +603,7 @@ UNFOLD = {
                     ),
                 },
                 {
-                    "title": _("Cosmogenic Nuclides"),
+                    "title": _("Cosmogenic nuclides"),
                     "link": _cosmogenic_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -619,11 +614,3 @@ UNFOLD = {
         },
     ],
 }
-
-######################################################################
-# Crispy forms
-######################################################################
-
-CRISPY_TEMPLATE_PACK = "unfold_crispy"
-
-CRISPY_ALLOWED_TEMPLATE_PACKS = ["unfold_crispy"]

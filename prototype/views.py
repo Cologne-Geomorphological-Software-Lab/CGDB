@@ -68,6 +68,8 @@ def map_dashboard(request: AuthenticatedHttpRequest) -> HttpResponse:
     from prototype.access import addable_projects, has_model_perm
 
     context = _admin.site.each_context(request)
+    # Unfold's header shows the title; without one it greets the user.
+    context["title"] = "Map"
     geojson_urls = {
         "locations": reverse("api_v1:location-map"),
         "study_areas": reverse("api_v1:studyarea-map"),
@@ -197,29 +199,20 @@ def _scope(
     return queryset.filter(**{f"{project_lookup}__in": project_ids})
 
 
-def _pct(count: int, total: int) -> float:
-    """Return count as a percentage of total, or 0 when total is empty."""
-    return round(count / total * 100, 2) if total > 0 else 0
+def _footer(count: int, period_days: int) -> str:
+    """Return the "+24 new in the last 30 days" footer HTML of a stat tile.
 
-
-def _footer(count: int, total: int, period_days: int) -> str:
-    """Return the "+N% last M days" (or "No new entries") footer HTML for a stat tile."""
+    An absolute count, not a percentage of the total: "+100.0" without a
+    unit read as a count (#212).
+    """
     if count == 0:
         return mark_safe(  # nosec B308 — pure static literal, no user input
             '<span class="text-gray-500 dark:text-gray-400">No new entries</span>'
         )
-    pct = _pct(count, total)
-    color = (
-        "text-green-700 dark:text-green-400"
-        if pct > 0
-        else "text-red-600 dark:text-red-400"
-    )
-    sign = "+" if pct > 0 else ""
     return format_html(
-        '<strong class="{} font-semibold">{}{}</strong>&nbsp; last {} days',
-        color,
-        sign,
-        intcomma(pct),
+        '<strong class="text-green-700 dark:text-green-400 font-semibold">'
+        "+{} new</strong>&nbsp; in the last {} days",
+        intcomma(count),
         period_days,
     )
 
@@ -356,32 +349,22 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
             {
                 "title": "Projects",
                 "metric": f"{project_total}",
-                "footer": _footer(
-                    project_period_count, project_total, period_days
-                ),
+                "footer": _footer(project_period_count, period_days),
             },
             {
                 "title": "Locations",
                 "metric": f"{location_total}",
-                "footer": _footer(
-                    location_period_count, location_total, period_days
-                ),
+                "footer": _footer(location_period_count, period_days),
             },
             {
                 "title": "Samples",
                 "metric": f"{sample_total}",
-                "footer": _footer(
-                    sample_period_count, sample_total, period_days
-                ),
+                "footer": _footer(sample_period_count, period_days),
             },
             {
                 "title": "Measurements",
                 "metric": f"{measurements_total}",
-                "footer": _footer(
-                    measurements_period_count,
-                    measurements_total,
-                    period_days,
-                ),
+                "footer": _footer(measurements_period_count, period_days),
             },
         ],
         "location_breakdown": location_breakdown,
@@ -389,7 +372,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
         "internal_count": internal_count,
         "performance": [
             {
-                "title": _("Sedimentological Measurements"),
+                "title": _("Sedimentological measurements"),
                 "metric": f"{generic_total + grain_size_total}",
                 "chart": json.dumps(
                     {
@@ -407,7 +390,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
                 ),
             },
             {
-                "title": _("Geochronological Measurements"),
+                "title": _("Geochronological measurements"),
                 "metric": f"{luminescence_total + radiocarbon_total}",
                 "chart": json.dumps(
                     {
@@ -425,7 +408,7 @@ def stat_data(period_days: int = 30, user: object = None) -> dict:
                 ),
             },
             {
-                "title": _("Field Samples Collected"),
+                "title": _("Field samples collected"),
                 "metric": f"{sample_total}",
                 "chart": json.dumps(
                     {

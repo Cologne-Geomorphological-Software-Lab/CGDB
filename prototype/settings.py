@@ -210,9 +210,14 @@ WSGI_APPLICATION = "prototype.wsgi.application"
 # ==============================================================================
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+# Shown times are local; the database stores UTC (USE_TZ). With UTC here
+# every date field warned "You are 2 hours ahead of server time" (#212).
+TIME_ZONE = "Europe/Berlin"
 USE_I18N = True
 USE_TZ = True
+# ISO 8601 dates and times everywhere: prototype/formats/en/formats.py
+# overrides the English locale's "Nov. 4, 2026, 10:51 a.m." (#274).
+FORMAT_MODULE_PATH = ["prototype.formats"]
 
 
 # ==============================================================================

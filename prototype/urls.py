@@ -74,6 +74,6 @@ if settings.DEBUG:
         document_root=settings.MEDIA_ROOT,
     )
 
-admin.site.site_header = "CGDB Administration"
-admin.site.site_title = "CGDB Administration"
-admin.site.index_title = "CGDB Administration"
+# Unfold takes site header and title from UNFOLD["SITE_HEADER"] and
+# UNFOLD["SITE_TITLE"]; index_title is the dashboard's heading.
+admin.site.index_title = "Dashboard"

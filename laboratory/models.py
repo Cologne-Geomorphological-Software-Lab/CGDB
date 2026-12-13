@@ -70,7 +70,8 @@ class Accessory(models.Model):
     class Meta:
         """Meta options for Accessory."""
 
-        verbose_name_plural = "Accessories"
+        verbose_name = "accessory"
+        verbose_name_plural = "accessories"
         ordering = ["device", "name"]
 
     def __str__(self) -> str:
@@ -192,6 +193,8 @@ class Firmware(models.Model):
     class Meta:
         """Model metadata."""
 
+        verbose_name = "firmware version"
+        verbose_name_plural = "firmware versions"
         ordering = ["device", "version"]
 
     def __str__(self) -> str:

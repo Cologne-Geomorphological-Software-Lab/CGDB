@@ -8,4 +8,4 @@ class RasterDataConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "raster_data"
-    verbose_name = "Raster Data"
+    verbose_name = "Raster data"

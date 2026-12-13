@@ -70,29 +70,34 @@ class LuminescenceDatingStrSimpleTest(SimpleTestCase):
 
     def test_str_with_lab_id_and_mineral(self):
         obj = self._make(1, "CLL-2024-001", "Quartz")
-        self.assertEqual(str(obj), "CLL-2024-001 Quartz")
+        self.assertEqual(str(obj), "CLL-2024-001, Quartz")
 
-    def test_str_empty_lab_id_uses_pk(self):
+    def test_str_empty_lab_id_is_left_out(self):
         obj = self._make(5, "", "Feldspar")
-        self.assertEqual(str(obj), "ID-5 Feldspar")
+        self.assertEqual(str(obj), "Feldspar")
 
-    def test_str_empty_mineral_shows_unknown(self):
+    def test_str_empty_mineral_is_left_out(self):
         obj = self._make(3, "CLL-X", "")
-        self.assertEqual(str(obj), "CLL-X Unknown")
+        self.assertEqual(str(obj), "CLL-X")
+
+    def test_str_nothing_known_names_the_record(self):
+        self.assertEqual(
+            str(self._make(4, "", "")), "Luminescence dating 4"
+        )
 
     def test_str_unsaved_no_lab_id(self):
         obj = self._make(None, "", "")
-        self.assertEqual(str(obj), "Unsaved Unknown")
+        self.assertEqual(str(obj), "Luminescence dating (unsaved)")
 
     def test_str_unsaved_with_lab_id(self):
         obj = self._make(None, "CLL-TEMP", "Polymineral")
-        self.assertEqual(str(obj), "CLL-TEMP Polymineral")
+        self.assertEqual(str(obj), "CLL-TEMP, Polymineral")
 
 
 class LuminescenceDatingStrDBTest(_LuminescenceSetup):
 
     def test_str_with_saved_object(self):
-        self.assertEqual(str(self.dating), "CLL-2024-001 Quartz")
+        self.assertEqual(str(self.dating), "LUM_S01, CLL-2024-001, Quartz")
 
 
 # ===========================================================================

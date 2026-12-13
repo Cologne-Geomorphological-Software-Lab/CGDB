@@ -30,7 +30,7 @@ from prototype.access import (
     is_principal_investigator_of,
     is_superuser,
 )
-from prototype.mixins import AUDIT_READONLY_FIELDS
+from prototype.mixins import AUDIT_READONLY_FIELDS, HideAuditFieldsOnAddMixin
 from prototype.models import Project, Researcher
 
 from .access import can_manage_order, may_add_sample, visible_orders
@@ -152,7 +152,10 @@ def _may_edit(request: HttpRequest, order: Order | None) -> bool:
 
 
 class OrderAdmin(
-    OutgoingOrderActionsMixin, ServiceOrderActionsMixin, ModelAdmin
+    HideAuditFieldsOnAddMixin,
+    OutgoingOrderActionsMixin,
+    ServiceOrderActionsMixin,
+    ModelAdmin,
 ):
     """Orders the user may see; editable by those who may manage them."""
 

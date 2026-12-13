@@ -77,6 +77,55 @@ AUDIT_READONLY_FIELDS = [
     "updated_by",
 ]
 
+# Shown only once a record exists: on an add form they are all "-" (#274).
+_NOT_ON_ADD_FORMS = frozenset({"id", *AUDIT_READONLY_FIELDS})
+
+
+def _without_audit_fields(fields: Any) -> list[Any]:  # noqa: ANN401  # names and tuples of names, as Django's fieldsets hold them
+    """Drop ID and audit fields from a fieldset's field list.
+
+    A row (tuple of names) keeps its other fields; an emptied row goes.
+    """
+    kept: list[Any] = []
+    for field in fields:
+        if isinstance(field, (list, tuple)):
+            row = [name for name in field if name not in _NOT_ON_ADD_FORMS]
+            if len(row) == 1:
+                kept.append(row[0])
+            elif row:
+                kept.append(tuple(row))
+        elif field not in _NOT_ON_ADD_FORMS:
+            kept.append(field)
+    return kept
+
+
+class HideAuditFieldsOnAddMixin(_AdminBase):
+    """Leave ID and audit fields off add forms; change forms keep them.
+
+    A fieldset left empty, such as a collapsed "Audit" section, goes too.
+    """
+
+    def get_fields(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> list[Any]:
+        """The fields, without ID and audit fields for a new record."""
+        fields = list(super().get_fields(request, obj))
+        return fields if obj is not None else _without_audit_fields(fields)
+
+    def get_fieldsets(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> list[Any]:
+        """The fieldsets, without ID and audit fields for a new record."""
+        fieldsets = list(super().get_fieldsets(request, obj))
+        if obj is not None:
+            return fieldsets
+        kept = []
+        for name, options in fieldsets:
+            fields = _without_audit_fields(options.get("fields", ()))
+            if fields:
+                kept.append((name, {**options, "fields": fields}))
+        return kept
+
 
 def _project_scoped_queryset(
     request: AuthenticatedHttpRequest,
