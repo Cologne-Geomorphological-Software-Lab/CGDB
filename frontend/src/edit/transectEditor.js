@@ -19,6 +19,8 @@ export function createTransectEditor() {
     geomFieldName: 'multiline',
     listUrl: '/api/v1/transects/',
     detailUrl: (id) => `/api/v1/transects/${id}/`,
+    mapDetailUrl: (id) => `/api/v1/transects/${id}/map/`,
+    savedMessage: (p) => `Transect “${p.identifier ?? ''}” saved.`,
     allowCreate: true,
     onNeedProperties: async () => {
       const studyAreas = await fetchAddableStudyAreas();
@@ -26,10 +28,11 @@ export function createTransectEditor() {
         window.alert('No study areas available — create one first.');
         return null;
       }
-      return promptForFields('New Transect', [
-        { name: 'identifier', label: 'Identifier' },
-        { name: 'study_area', label: 'Study Area', type: 'select', options: studyAreas },
-        { name: 'description', label: 'Description' },
+      return promptForFields('New transect', [
+        { name: 'identifier', label: 'Identifier', maxLength: 40 },
+        { name: 'study_area', label: 'Study area', type: 'select', options: studyAreas },
+        // Optional in the model (blank=True), so optional here too.
+        { name: 'description', label: 'Description', maxLength: 250, required: false },
       ]);
     },
   });

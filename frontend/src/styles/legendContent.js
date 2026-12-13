@@ -63,17 +63,6 @@ export const CLUSTER_LEGEND = {
   stroke: '#1d4ed8',
 };
 
-export const LANDFORM_CONTINENT_LEGEND = [
-  { label: 'North America', stroke: '#e63946' },
-  { label: 'South America', stroke: '#f4a261' },
-  { label: 'Europe', stroke: '#2a9d8f' },
-  { label: 'Africa', stroke: '#e9c46a' },
-  { label: 'Asia', stroke: '#457b9d' },
-  { label: 'Oceania', stroke: '#6a4c93' },
-  { label: 'Antarctica', stroke: '#adb5bd' },
-];
-export const LANDFORM_DEFAULT_STROKE = '#adb5bd';
-
 export const STUDY_AREA_LEGEND = {
   label: 'Study Area',
   fill: 'rgba(16,185,129,0.15)',

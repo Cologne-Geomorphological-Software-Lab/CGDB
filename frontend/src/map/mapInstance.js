@@ -45,11 +45,20 @@ window.addEventListener('resize', resizeShell);
 resizeShell();
 setTimeout(() => map.updateSize(), 50);
 
+// "24.30000° S, 69.60000° W": a hemisphere letter, never a minus sign, so a
+// southern or western position does not read as "-24° N". The world map
+// repeats sideways, so longitude is wrapped back into -180..180 first.
+export function formatLonLat([rawLon, lat]) {
+  const lon = ((((rawLon + 180) % 360) + 360) % 360) - 180;
+  const ns = lat < 0 ? 'S' : 'N';
+  const ew = lon < 0 ? 'W' : 'E';
+  return `${Math.abs(lat).toFixed(5)}° ${ns}, ${Math.abs(lon).toFixed(5)}° ${ew}`;
+}
+
 export function wireCoordsDisplay() {
   const coordsEl = document.getElementById('cgdb-coords');
   map.on('pointermove', (evt) => {
     if (evt.dragging) return;
-    const ll = toLonLat(evt.coordinate);
-    coordsEl.textContent = `${ll[1].toFixed(5)}° N   ${ll[0].toFixed(5)}° E`;
+    coordsEl.textContent = formatLonLat(toLonLat(evt.coordinate));
   });
 }

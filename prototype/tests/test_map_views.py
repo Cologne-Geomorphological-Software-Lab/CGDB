@@ -10,7 +10,9 @@ Covers:
 from __future__ import annotations
 
 import json
+import re
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -93,7 +95,75 @@ class MapDashboardAuthTest(TestCase):
         self.assertContains(resp, "/api/v1/locations/map/")
         self.assertContains(resp, "/api/v1/study-areas/map/")
         self.assertContains(resp, "/api/v1/transects/map/")
-        self.assertContains(resp, "/api/v1/landforms/")
+        # The landform layer left the map (#341); its API stays for now.
+        self.assertNotContains(resp, "/api/v1/landforms/")
+
+
+class MapControlsLabelTest(TestCase):
+    """Every control of the map page has a name a screen reader can read (#341)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_user(
+            username="map_labels", password="pw", is_staff=True
+        )
+        give_role(cls.staff)
+
+    def setUp(self):
+        c = Client()
+        c.login(username="map_labels", password="pw")
+        self.html = c.get("/map/").content.decode()
+
+    def test_opacity_sliders_are_labelled_and_start_hidden(self):
+        sliders = re.findall(r'<input type="range"[^>]*>', self.html)
+        self.assertEqual(len(sliders), 2)
+        for slider in sliders:
+            self.assertRegex(slider, r'aria-label="Opacity: [^"]+"')
+            # Their layers start switched off.
+            self.assertIn(" hidden", slider)
+
+    def test_search_and_filter_fields_have_labels(self):
+        for field_id in (
+            "cgdb-search-input",
+            "project-select",
+            "campaign-select",
+            "type-select",
+        ):
+            with self.subTest(field_id=field_id):
+                self.assertRegex(self.html, rf'<label[^>]* for="{field_id}"')
+                self.assertIn(f'id="{field_id}"', self.html)
+
+    def test_legend_toggles_name_their_layer(self):
+        toggles = re.findall(r"<button[^>]*data-legend-toggle[^>]*>", self.html)
+        self.assertTrue(toggles)
+        for toggle in toggles:
+            self.assertRegex(toggle, r'aria-label="Show legend: [^"]+"')
+            self.assertIn('aria-expanded="false"', toggle)
+
+    def test_sidebar_and_landform_layer_are_gone(self):
+        self.assertNotIn('id="cgdb-sidebar"', self.html)
+        self.assertNotIn("sidebar-tab", self.html)
+        self.assertNotIn('data-layer="landforms"', self.html)
+        self.assertIn('id="cgdb-layers"', self.html)
+
+    def test_filter_sits_under_the_locations_layer(self):
+        locations = self.html.index('data-layer="locations"')
+        study_areas = self.html.index('data-layer="study_areas"')
+        location_filter = self.html.index('id="cgdb-location-filter"')
+        self.assertLess(locations, location_filter)
+        self.assertLess(location_filter, study_areas)
+
+
+class BasemapSourcesTest(TestCase):
+    """Only basemaps that serve tiles without a key and allow this use (#341)."""
+
+    def test_no_carto_or_google_tiles(self):
+        source = (
+            settings.BASE_DIR / "frontend" / "src" / "map" / "basemaps.js"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("cartocdn.com", source)
+        self.assertNotIn("google.com", source)
+        self.assertIn("maxZoom: 19", source)
 
 
 class LocationsMapAuthTest(TestCase):

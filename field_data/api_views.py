@@ -327,6 +327,25 @@ class StudyAreaViewSet(
         )
         return Response(serializer.data)
 
+    @action(
+        detail=True, methods=["get"], url_path="map", url_name="map-feature"
+    )
+    def map_feature(
+        self,
+        request: Request,
+        pk: str | None = None,  # noqa: ARG002 -- name required by DRF URL routing
+    ) -> Response:
+        """Return one study area as the map layer shows it.
+
+        The map editor calls this after a save: the write serializer returns
+        only the stored fields, while the popup needs the display fields and
+        the admin link. get_object() applies the same project scope as the list.
+        """
+        serializer = StudyAreaMapSerializer(
+            self.get_object(), context={"request": request}
+        )
+        return Response(serializer.data)
+
 
 class TransectViewSet(
     CreateModelMixin, UpdateModelMixin, ReadOnlyModelViewSet
@@ -393,6 +412,23 @@ class TransectViewSet(
         qs = self.get_queryset().exclude(multiline__isnull=True)
         serializer = TransectMapSerializer(
             _capped_list(qs), many=True, context={"request": request}
+        )
+        return Response(serializer.data)
+
+    @action(
+        detail=True, methods=["get"], url_path="map", url_name="map-feature"
+    )
+    def map_feature(
+        self,
+        request: Request,
+        pk: str | None = None,  # noqa: ARG002 -- name required by DRF URL routing
+    ) -> Response:
+        """Return one transect as the map layer shows it.
+
+        See StudyAreaViewSet.map_feature.
+        """
+        serializer = TransectMapSerializer(
+            self.get_object(), context={"request": request}
         )
         return Response(serializer.data)
 

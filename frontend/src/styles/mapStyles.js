@@ -7,8 +7,6 @@ import Text from 'ol/style/Text.js';
 
 import {
   CLUSTER_LEGEND,
-  LANDFORM_CONTINENT_LEGEND,
-  LANDFORM_DEFAULT_STROKE,
   LITERATURE_LEGEND,
   STUDY_AREA_LEGEND,
   TRANSECT_LEGEND,
@@ -49,25 +47,6 @@ export function clusterStyle(count) {
       fill: new Fill({ color: '#fff' }),
       font: 'bold 11px sans-serif',
     }),
-  });
-}
-
-const LANDFORM_CONTINENT_STROKE = Object.fromEntries(
-  LANDFORM_CONTINENT_LEGEND.map((entry) => [entry.label, entry.stroke]),
-);
-
-export function landformStyle(feature) {
-  const continent = feature.get('continent') || '';
-  let stroke = LANDFORM_DEFAULT_STROKE;
-  for (const [label, color] of Object.entries(LANDFORM_CONTINENT_STROKE)) {
-    if (continent.indexOf(label) !== -1) {
-      stroke = color;
-      break;
-    }
-  }
-  return new Style({
-    fill: new Fill({ color: 'rgba(0,0,0,0)' }),
-    stroke: new Stroke({ color: stroke, width: 1.2 }),
   });
 }
 
