@@ -132,7 +132,7 @@ The admin start page shows first what is waiting for the user. Each count opens 
   - for the role "Principal Investigator": reviewed samples in the projects they are members of, waiting for acceptance;
   - for superusers: the findings of the last integrity check and the maintenance runs that failed in the last 30 days.
 - "My orders" needs a researcher linked to the user account. It lists the open orders whose responsible researcher or assignee that researcher is, with due date, progress and, for outgoing orders, how many samples are at the external lab. Overdue orders come first. Principal investigators also see the open orders that hold samples of their projects, with the assignees. Student assistants with access through an order find their work here.
-- "Project progress" shows for each active project the user can see how many samples are measured, reviewed and accepted. Rejected and archived samples are left out.
+- "Project progress" shows the active projects the user is a member of, at most five, those with the most samples not yet accepted first. For each it shows how many samples are measured, reviewed and accepted. Rejected and archived samples are left out. Superusers see only the projects they are a member of here; the link "All N active projects" opens the full list.
 - "Overview" has the totals of projects, locations, samples and measurements with the new records of the last 30 days (samples and measurements include those of the user's open orders), the new samples and measurements per month, and the locations by type and by data source.
 
 A viewer sees counts and totals only for the projects they are a member of; the draft and acceptance counts stay empty for them.
