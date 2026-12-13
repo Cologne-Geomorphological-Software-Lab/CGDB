@@ -85,6 +85,11 @@ class MaintenanceRunAdminActionTests(TestCase):
         self.site = AdminSite()
         self.admin = MaintenanceRunAdmin(MaintenanceRun, self.site)
         self.factory = RequestFactory()
+        # These tests cover the Dagster launch path, which the admin refuses
+        # on Windows (#250); WindowsRefusalTests covers that side.
+        patcher = patch("orchestration.admin._dagster_runs_here", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _request(self, user: User) -> "AuthenticatedHttpRequest":
         request = self.factory.post("/")
@@ -415,7 +420,7 @@ class AdminChangelistAccessTests(TestCase):
     def test_superuser_can_access_maintenancerun_changelist(self):
         self.client.force_login(self.superuser)
         url = reverse("admin:orchestration_maintenancerun_changelist")
-        response = self.client.get(url)
+        response = self.client.get(url, follow=True)
         self.assertEqual(response.status_code, 200)
 
     def test_regular_user_redirected_from_maintenancerun_changelist(self):

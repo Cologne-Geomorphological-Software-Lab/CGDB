@@ -159,6 +159,8 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The list of maintenance runs opens on the runs that are pending or
+  running. The tabs "Finished" and "All" show the other runs (#190).
 - The admin speaks one language. Every page title ends in "CGDB" instead
   of "Django site admin", the sidebar says "CGDB", and the dashboard is
   called "Dashboard". Apps, models and fields have readable names in
@@ -227,6 +229,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- "Trigger selected maintenance job(s)" no longer marks runs as failed on
+  Windows with a GDAL error. Dagster cannot load GDAL there, because its
+  SQLite run storage loads an older `sqlite3.dll` first. The action now
+  leaves the runs pending and names the `manage.py run_maintenance_job`
+  command for each. On Linux, where CGDB runs, nothing changes; a test in
+  CI checks that Dagster loads the jobs there (#250).
 - The demo image starts again. Its build context left out the logistics
   app, so the web container stopped with `ModuleNotFoundError` since the
   storage location register (#376). A test now checks that every app of
