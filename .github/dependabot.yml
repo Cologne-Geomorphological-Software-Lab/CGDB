@@ -18,6 +18,10 @@ updates:
     groups:
       python-minor-and-patch:
         patterns: ["*"]
+        # Unfold is still 0.x and changes its markup between minors, which
+        # CGDB's template overrides copy. Its updates come as a PR of their
+        # own; see docs/source/development/unfold.md.
+        exclude-patterns: ["django-unfold"]
         update-types: [minor, patch]
 
   - package-ecosystem: npm

@@ -1406,11 +1406,11 @@ class ParameterAdmin(ExportMixin, ModelAdmin):
     resource_classes = [GeochemistryParameterResource]
 
 
-class MicroXRFElementInline(ProjectInlinePermissionMixin, admin.TabularInline):
+class MicroXRFElementInline(ProjectInlinePermissionMixin, TabularInline):
     """Inline for MicroXRFElementMap entries with thumbnail preview."""
 
     model = MicroXRFElementMap
-    hide_title = True
+    show_title = False
     readonly_fields = ["preview"]
     fields = ["element", "raster_file", "preview"]
     extra = 0
