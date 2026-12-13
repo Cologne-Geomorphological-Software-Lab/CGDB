@@ -235,6 +235,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Active and hovered entries are readable in dark mode. Unfold shows them
+  in the primary colour, whose middle shade had only 2.5:1 contrast on the
+  dark background. In dark mode, `static/css/styles.css` now uses two
+  lighter shades of the same palette, with at least 5.6:1 (#339).
 - Admin lists show their columns again. The list template was still a
   copy from Unfold 0.99, whose table classes Unfold 0.111 no longer
   ships, so every row ran from the left without columns. The copied
