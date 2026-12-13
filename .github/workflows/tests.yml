@@ -48,6 +48,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils libproj-dev gdal-bin libsqlite3-mod-spatialite
+      # Before uv sync, which would quietly rewrite a lock file that no
+      # longer matches pyproject.toml; the other jobs then test the rewrite,
+      # and uv sync --frozen in the Dockerfile ignores the mismatch.
+      - name: uv.lock matches pyproject.toml
+        run: uv lock --check
       - name: Install dependencies
         run: uv sync
       - name: ruff check
