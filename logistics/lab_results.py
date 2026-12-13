@@ -143,6 +143,13 @@ class OrderMatchResourceMixin(_ResourceBase):
         self.order = order
         self._items: dict[str, list[OrderItem]] | None = None
 
+    def optional_columns(self) -> set[str]:
+        """With an order, the sample and lab come from the order's items."""
+        columns: set[str] = super().optional_columns()
+        if self.order is not None:
+            columns |= {"sample", "lab", "data_quality"}
+        return columns
+
     def _items_by_number(self) -> dict[str, list[OrderItem]]:
         """The order's items, by the lab's number."""
         if self._items is None:

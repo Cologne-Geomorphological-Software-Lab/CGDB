@@ -116,7 +116,7 @@ class _ImportTestCase(TestCase):
 
     def _location_row(self, project, identifier="NEW", **extra):
         return {
-            "project": project.pk,
+            "project": project.label,
             "identifier": identifier,
             "easting": "20",
             "northing": "45",
@@ -304,7 +304,7 @@ class LocationImportRowTests(_ImportTestCase):
         dataset.append(
             [
                 self.location_b.pk,
-                self.project_b.pk,
+                self.project_b.label,
                 "STOLEN",
                 "20",
                 "45",
@@ -322,7 +322,7 @@ class LocationImportRowTests(_ImportTestCase):
         """Scripts and management commands have no request user."""
         dataset = tablib.Dataset(headers=LOCATION_COLUMNS)
         dataset.append(
-            ["", self.project_b.pk, "SCRIPTED", "20", "45", "4326"]
+            ["", self.project_b.label, "SCRIPTED", "20", "45", "4326"]
         )
         result = LocationResource().import_data(dataset, raise_errors=True)
         self.assertFalse(result.has_errors())

@@ -167,7 +167,9 @@ class SampleWithoutLocationTest(TestCase):
                 ),
                 user=user,
             )
-            return result.has_errors()
+            # A sample the user may not see is not found (a cell error);
+            # one the user may see but not add to is refused (a row error).
+            return result.has_errors() or result.has_validation_errors()
 
         self.assertTrue(errors(self.other_sample, self.member))
         self.assertTrue(errors(self.sample, self.viewer))

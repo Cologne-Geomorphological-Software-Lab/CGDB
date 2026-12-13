@@ -44,6 +44,7 @@ from logistics.custody_admin import (
 from logistics.order_admin import AddToOrderMixin
 from prototype.access import scope_to_accessible_projects
 from prototype.filters import VisibleRelatedDropdownFilter
+from prototype.imports import ImportFeedbackMixin
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     HideAuditFieldsOnAddMixin,
@@ -208,6 +209,7 @@ class LayerStackedInline(ProjectInlinePermissionMixin, StackedInline):
 
 
 class CountryAdmin(
+    ImportFeedbackMixin,
     ImportExportMixin,
     ModelAdmin,
     admin.GISModelAdmin,  # type: ignore[type-arg]
@@ -225,6 +227,7 @@ class CountryAdmin(
 
 
 class ProvinceAdmin(
+    ImportFeedbackMixin,
     ImportExportMixin,
     ModelAdmin,
     admin.GISModelAdmin,  # type: ignore[type-arg]
@@ -248,7 +251,7 @@ class ProvinceAdmin(
         return super().get_queryset(request).select_related("country")
 
 
-class ExposureTypeAdmin(ImportExportMixin, ModelAdmin):
+class ExposureTypeAdmin(ImportFeedbackMixin, ImportExportMixin, ModelAdmin):
     """Admin interface for ExposureType records."""
 
     change_form_show_cancel_button = True
@@ -597,6 +600,7 @@ class LocationAdmin(
     HideAuditFieldsOnAddMixin,
     BulkTagActionMixin,
     TagFilterMixin,
+    ImportFeedbackMixin,
     ImportExportMixin,
     ProjectBasedPermissionMixin,
     ModelAdmin,
@@ -919,6 +923,7 @@ class StudyAreaAdmin(
 
 
 class SiteAdmin(
+    ImportFeedbackMixin,
     ImportExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,
@@ -2096,7 +2101,7 @@ class SampleAdmin(
         return response
 
 
-class SampleTypeAdmin(ImportExportMixin, ModelAdmin):
+class SampleTypeAdmin(ImportFeedbackMixin, ImportExportMixin, ModelAdmin):
     """Admin interface for SampleType records."""
 
     change_form_show_cancel_button = True

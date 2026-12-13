@@ -12,6 +12,7 @@ from django.contrib.gis import admin
 from import_export.admin import ImportExportMixin
 from unfold.admin import ModelAdmin
 
+from prototype.imports import ImportFeedbackMixin
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
@@ -34,7 +35,7 @@ class GeoDataModelAdmin(
 
 
 @admin.register(Landform)
-class LandformAdmin(ImportExportMixin, GeoDataModelAdmin):
+class LandformAdmin(ImportFeedbackMixin, ImportExportMixin, GeoDataModelAdmin):
     """Admin for Murphy Landform region polygons."""
 
     resource_classes = [LandformResource]
