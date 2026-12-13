@@ -118,6 +118,11 @@ class _Setup(TestCase):
         return order
 
     def close(self, order: Order, status: str = Order.COMPLETED) -> None:
+        if status == Order.COMPLETED:
+            # An order is completed only with no open items (#365).
+            OrderItem.objects.filter(order=order).update(
+                item_status=OrderItem.DONE
+            )
         order.status = status
         order.save()
 

@@ -148,6 +148,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   samples and measurements as CSV files or an Excel workbook. Set the head
   of each lab's research group before the first service order. The
   upgrade marks a project named "Shared Resources" as shared (#364).
+- Outgoing orders track the samples sent to an external lab. The order list
+  records the shipment, which puts each sample at the lab, stores the lab's
+  numbers from a pasted two-column list, and records which samples came
+  back and where they are stored. The radiocarbon import can match rows to
+  the samples of an open outgoing order by the lab's number and marks the
+  matched items done. The order list shows how many items are still open.
+  An order can be completed only when none is open; set the remaining
+  items to done, failed or not measurable first (#365).
 
 ### Changed
 

@@ -14,7 +14,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ValidationError
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.forms.models import BaseInlineFormSet
 from django.template.response import TemplateResponse
 from unfold.admin import ModelAdmin, TabularInline
@@ -35,6 +35,7 @@ from prototype.models import Project, Researcher
 
 from .access import can_manage_order, may_add_sample, visible_orders
 from .models import Order, OrderItem, samples_in_other_open_outgoing_orders
+from .outgoing_admin import OutgoingOrderActionsMixin
 from .service_admin import ServiceOrderActionsMixin
 
 if TYPE_CHECKING:
@@ -150,7 +151,9 @@ def _may_edit(request: HttpRequest, order: Order | None) -> bool:
     return can_manage_order(request.user, order)
 
 
-class OrderAdmin(ServiceOrderActionsMixin, ModelAdmin):
+class OrderAdmin(
+    OutgoingOrderActionsMixin, ServiceOrderActionsMixin, ModelAdmin
+):
     """Orders the user may see; editable by those who may manage them."""
 
     change_form_show_cancel_button = True
@@ -163,6 +166,7 @@ class OrderAdmin(ServiceOrderActionsMixin, ModelAdmin):
         "organisation",
         "due_date",
         "sample_count",
+        "open_item_count",
     ]
     list_filter = [
         ("direction", ChoicesDropdownFilter),
@@ -183,7 +187,14 @@ class OrderAdmin(ServiceOrderActionsMixin, ModelAdmin):
     ]
     readonly_fields = AUDIT_READONLY_FIELDS
     inlines = [OrderItemInline]
-    actions = ["receive_samples", "return_to_client", "export_for_client"]
+    actions = [
+        "ship_samples",
+        "set_lab_numbers",
+        "record_returned",
+        "receive_samples",
+        "return_to_client",
+        "export_for_client",
+    ]
     fieldsets = (
         (
             None,
@@ -205,19 +216,29 @@ class OrderAdmin(ServiceOrderActionsMixin, ModelAdmin):
     )
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Order]:
-        """Visible orders, with the number of samples."""
+        """Visible orders, with the number of samples and of open ones."""
         queryset: QuerySet[Order] = visible_orders(
             request.user,
             super()
             .get_queryset(request)
             .select_related("responsible", "organisation"),
-        ).annotate(samples=Count("items"))
+        ).annotate(
+            samples=Count("items"),
+            open_items=Count(
+                "items", filter=Q(items__item_status=OrderItem.OPEN)
+            ),
+        )
         return queryset
 
     @display(description="Samples", ordering="samples")
     def sample_count(self, obj: Order) -> int:
         """Number of samples in the order."""
         return getattr(obj, "samples", 0)
+
+    @display(description="Open items", ordering="open_items")
+    def open_item_count(self, obj: Order) -> int:
+        """Number of items not yet done, failed or not measurable."""
+        return getattr(obj, "open_items", 0)
 
     def formfield_for_foreignkey(
         self,
