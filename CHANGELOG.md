@@ -179,7 +179,7 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   stay empty until the record is saved (#274).
 - The add button says what it adds, for example "+ Add sample", instead
   of showing a bare "+". The add form itself no longer shows it (#274).
-- django-unfold may only move within one minor version, now 0.111.
+- django-unfold may only move within one minor version, now 0.112.
   Dependabot proposes its updates as a pull request of their own, and
   `docs/source/development/unfold.md` lists the templates to compare
   before an upgrade (#213).
