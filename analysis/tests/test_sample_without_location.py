@@ -34,7 +34,7 @@ from field_data.models import Sample
 from laboratory.models import Device
 from prototype.models import Project, Researcher
 from prototype.tests.roles import give_role
-from prototype.views import stat_data
+from prototype.dashboard import overview
 
 _SAMPLE_MEASUREMENTS = (
     Counting,
@@ -182,7 +182,7 @@ class SampleWithoutLocationTest(TestCase):
         self._dating(self.other_sample)
         tiles = {
             tile["title"]: tile["metric"]
-            for tile in stat_data(user=self.member)["project"]
+            for tile in overview(self.member)["tiles"]
         }
         self.assertEqual(tiles["Measurements"], "1")
 
