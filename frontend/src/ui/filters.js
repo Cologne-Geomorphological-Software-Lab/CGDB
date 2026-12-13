@@ -21,6 +21,18 @@ export function applyFilter(allFeatures) {
 
   setVisibleLocations(filtered);
   document.getElementById('cgdb-filter-count').textContent = `${filtered.length} location(s) shown`;
+  const active = activeFilterCount();
+  document.getElementById('cgdb-filter-active').textContent = active ? ` (${active})` : '';
+}
+
+// How many filter controls differ from "show everything": an unticked data
+// source counts as one, as does each select with a value. The search uses it
+// to say that hidden locations are not searched.
+export function activeFilterCount() {
+  return FILTER_CONTROL_IDS.filter((id) => {
+    const el = document.getElementById(id);
+    return el.type === 'checkbox' ? !el.checked : el.value !== '';
+  }).length;
 }
 
 export function populateFilterDropdowns(features) {

@@ -108,7 +108,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `prototype` | `prototype/tests/test_models.py` | `Researcher`, `ResearchGroup`, `Project`, `Country`, `Province` models, `BaseModel.save()` audit trail (`created_by`/`updated_by`) |
 | `prototype` | `prototype/tests/test_mixins.py` | All admin permission mixins (`ProjectBased`, `Nested`, `Hybrid`, `Guardian`, `CreatedUpdated`) |
 | `prototype` | `prototype/tests/test_views.py` | `stat_data()`, `_build_monthly_performance()`, `dashboard_callback()` |
-| `prototype` | `prototype/tests/test_map_views.py` | `/map/` dashboard and the `LocationViewSet.map` GeoJSON action (structure, permission filtering, geometry exclusion) |
+| `prototype` | `prototype/tests/test_map_views.py` | `/map/` dashboard and the `LocationViewSet.map` GeoJSON action (structure, permission filtering, geometry exclusion); names of the map controls, layers panel instead of sidebar, basemaps without CARTO and Google |
 | `prototype` | `prototype/tests/test_api_permissions.py` | `IsProjectMember` and the `ProjectPathPermission` family (`SampleScoped`, `CountingScoped`, `MeasurementScoped`, `RawMeasurementScoped`) |
 | `prototype` | `prototype/tests/test_middleware.py` | `CurrentUserMiddleware` thread-local request-user tracking |
 | `prototype` | `prototype/tests/test_admin.py` | `ProjectAdmin` member sync through `prototype.access.sync_member_permissions()` |
@@ -123,7 +123,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `prototype` | `prototype/tests/test_check_duplicates.py` | `check_duplicates` command: lists locations sharing an identifier within a project and pollen counts that repeat a taxon |
 | `prototype` | `prototype/tests/test_forbidden.py` | Dead ends for a Viewer: no delete action, the styled 403 page, one message for a record of another project |
 | `field_data` | `field_data/tests/test_models.py` | `Location`, `Sample`, `StudyArea`, `Transect`, and related models |
-| `field_data` | `field_data/tests/test_api.py` | `StudyAreaViewSet.map`/`TransectViewSet.map` GeoJSON actions |
+| `field_data` | `field_data/tests/test_api.py` | `StudyAreaViewSet.map`/`TransectViewSet.map` GeoJSON actions and their per-feature `map_feature` actions (popup properties, project scope) |
 | `field_data` | `field_data/tests/test_admin.py` | `SampleAdmin`'s analysis sub-views |
 | `field_data` | `field_data/tests/test_filters.py` | FilterSet definitions |
 | `field_data` | `field_data/tests/test_forms.py` | Forms |

@@ -1,27 +1,46 @@
-// A minimal modal prompting for the non-geometry fields a newly-drawn
-// feature needs before it can be saved (e.g. a StudyArea's label/project).
-// Not a full admin-form clone — just enough for the map dashboard's create
-// flow to have somewhere to collect required fields. Without fields it is a
-// plain confirmation. Resolves null on cancel.
+// Asks for the fields a newly drawn feature needs before it can be saved
+// (e.g. a study area's label and project). Not a copy of the admin form, only
+// what the map's create flow needs. Resolves null on cancel.
+//
+// A native <dialog> opened with showModal(): the browser keeps focus inside
+// it, Esc cancels it, and Enter in a text field submits the form.
+//
+// Field options: name, label, type ('text' | 'select'), options (for
+// selects), maxLength, required (default true).
 export function promptForFields(title, fields) {
   return new Promise((resolve) => {
-    const overlay = document.createElement('div');
-    overlay.className = 'edit-modal-overlay';
+    const dialog = document.createElement('dialog');
+    dialog.className = 'edit-modal';
+    const titleId = `edit-modal-title-${Date.now()}`;
+    dialog.setAttribute('aria-labelledby', titleId);
 
-    const modal = document.createElement('div');
-    modal.className = 'edit-modal';
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    form.noValidate = true; // our own messages, not the browser's bubbles
 
     const heading = document.createElement('h3');
+    heading.id = titleId;
     heading.textContent = title;
-    modal.append(heading);
+    form.append(heading);
 
     const inputs = {};
-    fields.forEach((field) => {
+    const errors = {};
+    fields.forEach((field, i) => {
+      const required = field.required !== false;
+      const inputId = `${titleId}-f${i}`;
+      const wrap = document.createElement('div');
+      wrap.className = 'edit-modal-field';
+
       const label = document.createElement('label');
-      label.className = 'edit-modal-field';
-      const span = document.createElement('span');
-      span.textContent = field.label;
-      label.append(span);
+      label.htmlFor = inputId;
+      label.textContent = field.label;
+      if (required) {
+        const mark = document.createElement('span');
+        mark.className = 'edit-modal-required';
+        mark.textContent = ' *';
+        mark.setAttribute('aria-hidden', 'true');
+        label.append(mark);
+      }
 
       let input;
       if (field.type === 'select') {
@@ -35,11 +54,27 @@ export function promptForFields(title, fields) {
       } else {
         input = document.createElement('input');
         input.type = 'text';
+        if (field.maxLength) input.maxLength = field.maxLength;
       }
-      label.append(input);
-      modal.append(label);
+      input.id = inputId;
+      input.required = required;
+
+      const error = document.createElement('div');
+      error.className = 'edit-modal-error';
+      error.id = `${inputId}-error`;
+      error.hidden = true;
+
+      wrap.append(label, input, error);
+      form.append(wrap);
       inputs[field.name] = input;
+      errors[field.name] = error;
+
+      input.addEventListener('input', () => setError(field.name, ''));
     });
+
+    const note = document.createElement('p');
+    note.className = 'edit-modal-note';
+    note.textContent = fields.some((f) => f.required !== false) ? '* required' : '';
 
     const actions = document.createElement('div');
     actions.className = 'edit-modal-actions';
@@ -47,38 +82,66 @@ export function promptForFields(title, fields) {
     cancelBtn.type = 'button';
     cancelBtn.textContent = 'Cancel';
     const saveBtn = document.createElement('button');
-    saveBtn.type = 'button';
+    saveBtn.type = 'submit';
     saveBtn.className = 'edit-modal-save';
     saveBtn.textContent = 'Save';
     actions.append(cancelBtn, saveBtn);
-    modal.append(actions);
+    form.append(note, actions);
+    dialog.append(form);
 
-    overlay.append(modal);
-    // In fullscreen, only children of the fullscreen element are visible.
-    (document.fullscreenElement ?? document.body).append(overlay);
-    (inputs[fields[0]?.name] ?? cancelBtn).focus();
-
-    function cleanup() {
-      overlay.remove();
+    function setError(name, message) {
+      const input = inputs[name];
+      const error = errors[name];
+      error.textContent = message;
+      error.hidden = !message;
+      if (message) {
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', error.id);
+      } else {
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+      }
     }
 
-    cancelBtn.addEventListener('click', () => {
-      cleanup();
-      resolve(null);
+    let settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      dialog.close();
+      dialog.remove();
+      resolve(value);
+    }
+
+    cancelBtn.addEventListener('click', () => finish(null));
+    // Esc fires "cancel"; the dialog would close itself, finish() does it.
+    dialog.addEventListener('cancel', (evt) => {
+      evt.preventDefault();
+      finish(null);
     });
 
-    saveBtn.addEventListener('click', () => {
+    form.addEventListener('submit', (evt) => {
+      evt.preventDefault();
       const values = {};
+      let firstInvalid = null;
       for (const field of fields) {
         const raw = inputs[field.name].value.trim();
         if (field.required !== false && !raw) {
-          inputs[field.name].focus();
-          return;
+          setError(field.name, `${field.label} is required.`);
+          firstInvalid ??= inputs[field.name];
+          continue;
         }
         values[field.name] = field.type === 'select' ? Number(raw) || raw : raw;
       }
-      cleanup();
-      resolve(values);
+      if (firstInvalid) {
+        firstInvalid.focus();
+        return;
+      }
+      finish(values);
     });
+
+    // In fullscreen, only children of the fullscreen element are visible.
+    (document.fullscreenElement ?? document.body).append(dialog);
+    dialog.showModal();
+    (inputs[fields[0]?.name] ?? cancelBtn).focus();
   });
 }

@@ -70,22 +70,23 @@ function buildClusterPopup(features) {
   return `<strong>${features.length} locations</strong><ul class="cluster-list">${items.join('')}${extra}</ul>`;
 }
 
-function buildLandformPopup(p) {
-  let rows = '';
-  if (p.name_str) rows += `<div class="popup-row"><span class="popup-label">Name</span>${esc(p.name_str)}</div>`;
-  if (p.continent) rows += `<div class="popup-row"><span class="popup-label">Continent</span>${esc(p.continent)}</div>`;
-  if (p.division) rows += `<div class="popup-row"><span class="popup-label">Division</span>${esc(p.division)}</div>`;
-  if (p.province) rows += `<div class="popup-row"><span class="popup-label">Province</span>${esc(p.province)}</div>`;
-  if (p.murphy_code) rows += `<div class="popup-row"><span class="popup-label">Code</span>${esc(p.murphy_code)}</div>`;
-  if (p.glaciate) rows += `<div class="popup-row"><span class="popup-label">Glaciation</span>${esc(p.glaciate)}</div>`;
-  return `<strong>${esc(p.name_str || 'Landform')}</strong>${rows}`;
+// Popup content for one feature of our own layers, by layer key. The search
+// opens the same popup a click on the map would.
+const POPUP_BUILDERS = {
+  locations: buildLocationPopup,
+  study_areas: buildStudyAreaPopup,
+  transects: buildTransectPopup,
+};
+
+export function popupHtmlFor(layerKey, properties) {
+  return POPUP_BUILDERS[layerKey](properties);
 }
 
 // Wires the map click handler: dispatches to the right popup builder for
 // whichever vector layer was hit, or falls back to a WMS GetFeatureInfo
 // lookup (via the server-side proxy) when nothing vector-based was clicked.
 export function wireClickHandler(map, layers, wmsProxyUrl) {
-  const { locationsLayer, studyAreasLayer, transectsLayer, landformsLayer } = layers;
+  const { locationsLayer, studyAreasLayer, transectsLayer } = layers;
 
   map.on('click', (evt) => {
     let hit = false;
@@ -110,10 +111,6 @@ export function wireClickHandler(map, layers, wmsProxyUrl) {
         }
         if (layer === transectsLayer) {
           showPopup(evt.coordinate, buildTransectPopup(feature.getProperties()));
-          hit = true;
-        }
-        if (layer === landformsLayer) {
-          showPopup(evt.coordinate, buildLandformPopup(feature.getProperties()));
           hit = true;
         }
       },

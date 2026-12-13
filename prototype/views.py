@@ -74,7 +74,6 @@ def map_dashboard(request: AuthenticatedHttpRequest) -> HttpResponse:
         "locations": reverse("api_v1:location-map"),
         "study_areas": reverse("api_v1:studyarea-map"),
         "transects": reverse("api_v1:transect-map"),
-        "landforms": reverse("api_v1:landform-list"),
     }
     context["geojson_urls"] = geojson_urls
     # The edit toolbar is only worth showing to users who could actually

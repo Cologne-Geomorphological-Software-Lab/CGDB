@@ -39,3 +39,24 @@ export function clearValidationError() {
   if (errorEl) errorEl.hidden = true;
   clearTimeout(hideTimer);
 }
+
+// A short confirmation after a save, in a live region so a screen reader
+// announces it too. Separate from the error toast: a notice must never
+// replace an error the user has not read yet.
+let noticeEl = null;
+let noticeTimer = null;
+
+export function showNotice(text) {
+  if (!noticeEl) {
+    noticeEl = document.createElement('div');
+    noticeEl.id = 'cgdb-edit-notice';
+    noticeEl.setAttribute('role', 'status');
+    document.getElementById('cgdb-map-zone')?.appendChild(noticeEl);
+  }
+  noticeEl.textContent = text;
+  noticeEl.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    noticeEl.hidden = true;
+  }, 4000);
+}

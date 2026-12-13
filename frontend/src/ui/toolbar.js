@@ -38,11 +38,17 @@ function wireFullscreen(toolbar) {
   toolbar.append(btn);
 }
 
-// This module only creates the buttons below — ui/search.js and
-// ui/measureControls.js attach their own show/hide behaviour, since each
+// This module only creates the buttons below — ui/layersPanel.js,
+// ui/search.js and ui/measureControls.js attach their own show/hide behaviour, since each
 // owns its own panel's DOM/state.
+function createLayersButton(toolbar) {
+  const btn = iconButton('layers', 'Layers');
+  toolbar.append(btn);
+  return btn;
+}
+
 function createSearchButton(toolbar) {
-  const btn = iconButton('search', 'Search location');
+  const btn = iconButton('search', 'Search locations and places');
   toolbar.append(btn);
   return btn;
 }
@@ -59,18 +65,20 @@ function createEditButton(toolbar) {
   return btn;
 }
 
-// Returns the toggle buttons so ui/search.js, ui/measureControls.js, and
+// Returns the toggle buttons so ui/layersPanel.js, ui/search.js,
+// ui/measureControls.js, and
 // ui/editControls.js can wire their own panels without this module needing
 // to know about them. editBtn is null when canEdit is false — the server
 // already decided the user can't save anything (prototype/views.py's
 // map_dashboard), so the button isn't worth showing at all.
 export function initToolbar(canEdit) {
   const toolbar = document.getElementById('cgdb-toolbar');
-  if (!toolbar) return { searchBtn: null, measureBtn: null, editBtn: null };
+  if (!toolbar) return { layersBtn: null, searchBtn: null, measureBtn: null, editBtn: null };
   wireHome(toolbar);
+  const layersBtn = createLayersButton(toolbar);
   const searchBtn = createSearchButton(toolbar);
   const measureBtn = createMeasureButton(toolbar);
   const editBtn = canEdit ? createEditButton(toolbar) : null;
   wireFullscreen(toolbar);
-  return { searchBtn, measureBtn, editBtn };
+  return { layersBtn, searchBtn, measureBtn, editBtn };
 }

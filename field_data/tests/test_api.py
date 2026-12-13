@@ -226,6 +226,52 @@ class TransectMapActionTest(_BaseApiTest):
         assert resp.status_code in (401, 403)
 
 
+class MapFeatureActionTest(_BaseApiTest):
+    """One feature as the map layer shows it, for the popup after a save (#341)."""
+
+    def test_study_area_feature_has_popup_properties(self) -> None:
+        resp = self.client.get(f"/api/v1/study-areas/{self.study_area.pk}/map/")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["type"] == "Feature"
+        assert data["id"] == self.study_area.pk
+        props = data["properties"]
+        assert props["label"] == "SA01"
+        assert props["project"] == str(self.project)
+        assert props["climate_koeppen_display"] == "Oceanic climate"
+        assert str(self.study_area.pk) in props["admin_url"]
+
+    def test_transect_feature_has_popup_properties(self) -> None:
+        resp = self.client.get(f"/api/v1/transects/{self.transect.pk}/map/")
+        assert resp.status_code == 200
+        props = resp.json()["properties"]
+        assert props["identifier"] == "T01"
+        assert props["study_area"] == "SA01"
+        assert str(self.transect.pk) in props["admin_url"]
+
+    def test_foreign_project_is_not_found(self) -> None:
+        other = Project.objects.create(title="Other", label="OTH01", status="ACTIVE")
+        area = StudyArea.objects.create(
+            label="SA_OTHER",
+            project=other,
+            geometry=GEOSGeometry(_STUDY_AREA_WKT, srid=4326),
+        )
+        transect = Transect.objects.create(
+            identifier="T_OTHER",
+            study_area=area,
+            multiline=GEOSGeometry(_TRANSECT_WKT, srid=4326),
+        )
+        assert self.client.get(f"/api/v1/study-areas/{area.pk}/map/").status_code == 404
+        assert self.client.get(f"/api/v1/transects/{transect.pk}/map/").status_code == 404
+
+    def test_unauthenticated_has_no_access(self) -> None:
+        client = _make_client()
+        resp = client.get(f"/api/v1/study-areas/{self.study_area.pk}/map/")
+        assert resp.status_code in (401, 403)
+        resp = client.get(f"/api/v1/transects/{self.transect.pk}/map/")
+        assert resp.status_code in (401, 403)
+
+
 class LocationMapActionCountsTest(_BaseApiTest):
     """sample_count/luminescence_count/grain_size_count on /locations/map/.
 

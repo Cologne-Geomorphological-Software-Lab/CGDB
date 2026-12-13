@@ -6,7 +6,7 @@ import DoubleClickZoom from 'ol/interaction/DoubleClickZoom.js';
 import { map } from '../map/mapInstance.js';
 import { geojsonFormat } from '../utils/geojsonFormat.js';
 import { getCsrfToken } from '../utils/csrf.js';
-import { clearValidationError, showValidationError } from './validationErrors.js';
+import { clearValidationError, showNotice, showValidationError } from './validationErrors.js';
 
 // Same fix as measure/measureTool.js: re-enabling this synchronously inside
 // a drawend handler races the same click event finishing the sketch, so the
@@ -34,6 +34,12 @@ const doubleClickZoom = map
  * @param {string} opts.listUrl - POST target for creating a new feature.
  * @param {(id: number) => string} opts.detailUrl - PATCH target for an
  *   existing feature.
+ * @param {(id: number) => string} [opts.mapDetailUrl] - GET target for one
+ *   feature as the map layer serves it. After a create, its properties
+ *   (display names, admin link) replace the bare ones the write API returns,
+ *   so the popup of a new feature is as complete as any other.
+ * @param {(properties: object) => string} [opts.savedMessage] - notice
+ *   shown after a successful create.
  * @param {boolean} opts.allowCreate - false for Location (reshape-only).
  * @param {() => Promise<object|null>} [opts.onNeedProperties] - prompts for
  *   the non-geometry fields a new feature needs (e.g. label/project);
@@ -51,6 +57,8 @@ export function createFeatureEditor({
   geomFieldName,
   listUrl,
   detailUrl,
+  mapDetailUrl,
+  savedMessage,
   allowCreate,
   onNeedProperties,
   modifyCondition,
@@ -105,10 +113,27 @@ export function createFeatureEditor({
       if (isNew && data.id != null) feature.setId(data.id);
       feature.set('cgdbPending', false);
       clearValidationError();
+      if (isNew && data.id != null) await loadMapProperties(feature, data.id);
     } catch {
       showValidationError('Network error — could not save.');
       discardEdit();
     }
+  }
+
+  // The feature is saved by now; a failure here only leaves the popup
+  // sparse, so it is reported without undoing anything.
+  async function loadMapProperties(feature, id) {
+    let properties = {};
+    if (mapDetailUrl) {
+      try {
+        const resp = await fetch(mapDetailUrl(id));
+        if (resp.ok) properties = (await resp.json()).properties ?? {};
+      } catch {
+        // Network trouble: keep the bare feature, still say it was saved.
+      }
+      feature.setProperties(properties);
+    }
+    if (savedMessage) showNotice(savedMessage({ ...feature.getProperties(), ...properties }));
   }
 
   function start() {

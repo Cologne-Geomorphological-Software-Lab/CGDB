@@ -1,8 +1,7 @@
 import { basemapLayer } from '../map/mapInstance.js';
-import { BASEMAP_GALLERY, BASEMAPS } from '../map/basemaps.js';
+import { BASEMAPS } from '../map/basemaps.js';
 import {
   CLUSTER_LEGEND,
-  LANDFORM_CONTINENT_LEGEND,
   LITERATURE_LEGEND,
   LOCATION_TYPE_LEGEND,
   STUDY_AREA_LEGEND,
@@ -40,10 +39,6 @@ function areaSwatch({ fill, stroke }, width = 24, height = 14) {
   return `<svg width="${width}" height="${height}"><rect x="0" y="${height / 2 - 3}" width="${width}" height="6" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/></svg>`;
 }
 
-function outlineSwatch({ stroke }, width = 24, height = 14) {
-  return `<svg width="${width}" height="${height}"><rect x="0" y="${height / 2 - 3}" width="${width}" height="6" fill="none" stroke="${stroke}" stroke-width="1.5"/></svg>`;
-}
-
 function legendRow(swatchHtml, label) {
   return `<div class="cgdb-legend-row">${swatchHtml}<span>${esc(label)}</span></div>`;
 }
@@ -66,13 +61,6 @@ function populateExpandableLegends() {
     ];
     locationsLegend.innerHTML = rows.join('');
   }
-
-  const landformsLegend = document.querySelector('[data-legend-for="landforms"]');
-  if (landformsLegend) {
-    landformsLegend.innerHTML = LANDFORM_CONTINENT_LEGEND.map((entry) =>
-      legendRow(outlineSwatch(entry), entry.label),
-    ).join('');
-  }
 }
 
 function wireLegendToggles() {
@@ -81,52 +69,42 @@ function wireLegendToggles() {
     const panel = document.querySelector(`[data-legend-for="${key}"]`);
     if (!panel) return;
     btn.addEventListener('click', () => {
-      const isHidden = panel.hasAttribute('hidden');
-      if (isHidden) {
-        panel.removeAttribute('hidden');
-      } else {
-        panel.setAttribute('hidden', '');
-      }
-      btn.classList.toggle('expanded', isHidden);
+      const opening = panel.hidden;
+      panel.hidden = !opening;
+      btn.classList.toggle('expanded', opening);
+      btn.setAttribute('aria-expanded', String(opening));
     });
   });
 }
 
-function wireBasemapGallery() {
-  const gallery = document.getElementById('basemap-gallery');
-  if (!gallery) return;
-  gallery.innerHTML = BASEMAP_GALLERY.map(
-    (bm, i) => `
-      <button type="button" class="basemap-thumb${i === 0 ? ' active' : ''}" data-basemap="${bm.key}" title="${esc(bm.label)}">
-        <img src="${bm.thumbnail}" alt="" loading="lazy">
-        <span>${esc(bm.label)}</span>
-      </button>`,
-  ).join('');
-
-  gallery.querySelectorAll('[data-basemap]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      gallery.querySelectorAll('[data-basemap]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      basemapLayer.setSource(BASEMAPS[btn.dataset.basemap]);
+function wireBasemapChoice() {
+  document.querySelectorAll('input[name="basemap"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (radio.checked) basemapLayer.setSource(BASEMAPS[radio.value]);
     });
   });
 }
 
-const LEGEND_TOGGLE_VISIBILITY_KEYS = new Set(['bgr_geo', 'macrostrat']);
+function collapseLegend(key) {
+  const panel = document.querySelector(`[data-legend-for="${key}"]`);
+  const btn = document.querySelector(`[data-legend-toggle="${key}"]`);
+  if (panel) panel.hidden = true;
+  if (btn) {
+    btn.classList.remove('expanded');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+}
 
 function wireLayerVisibility(layerMap) {
   document.querySelectorAll('[data-layer]').forEach((input) => {
     input.addEventListener('change', () => {
       const key = input.dataset.layer;
       layerMap[key].setVisible(input.checked);
-      // BGR/Macrostrat's legend content is only meaningful once the layer
-      // is actually on — collapse it again when the layer is hidden.
-      if (!input.checked && LEGEND_TOGGLE_VISIBILITY_KEYS.has(key)) {
-        document.querySelector(`[data-legend-for="${key}"]`)?.setAttribute('hidden', '');
-      }
-      // Landforms visibility alone is enough — VectorTileLayer handles
-      // viewport-driven tile loading natively, unlike the old GeoJSON
-      // bbox-fetch approach this replaced.
+      // An opacity slider only means something while its layer is shown.
+      const slider = document.querySelector(`[data-opacity-for="${key}"]`);
+      if (slider) slider.hidden = !input.checked;
+      // Overlay legends describe what is on the map; collapse them with it.
+      if (!input.checked && slider) collapseLegend(key);
     });
   });
 
@@ -137,16 +115,56 @@ function wireLayerVisibility(layerMap) {
   });
 }
 
+// Turns a layer on through its checkbox, so the panel, the slider and the
+// layer stay in step. Used by the search when a hit is on a hidden layer.
+export function showLayer(key) {
+  const input = document.querySelector(`[data-layer="${key}"]`);
+  if (!input || input.checked) return;
+  input.checked = true;
+  input.dispatchEvent(new Event('change'));
+}
+
 export function setLayerLoading(layerKey, isLoading) {
   const spinner = document.querySelector(`[data-spinner="${layerKey}"]`);
   if (!spinner) return;
   spinner.toggleAttribute('hidden', !isLoading);
 }
 
-export function initLayersPanel(layerMap) {
+// Keep in sync with the responsive breakpoint in styles/dashboard.css.
+const NARROW_SCREEN = 768;
+
+// The panel floats over the map. It starts open where there is room for it
+// and closed on narrow screens, where it would cover most of the map.
+function wirePanelToggle(toggleBtn) {
+  const panel = document.getElementById('cgdb-layers');
+  const closeBtn = document.getElementById('cgdb-layers-close');
+  if (!panel || !toggleBtn) return;
+  toggleBtn.setAttribute('aria-controls', 'cgdb-layers');
+
+  function setOpen(open) {
+    panel.hidden = !open;
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    toggleBtn.classList.toggle('active', open);
+  }
+
+  setOpen(window.innerWidth > NARROW_SCREEN);
+  toggleBtn.addEventListener('click', () => setOpen(panel.hidden));
+  closeBtn?.addEventListener('click', () => {
+    setOpen(false);
+    toggleBtn.focus();
+  });
+  panel.addEventListener('keydown', (evt) => {
+    if (evt.key !== 'Escape') return;
+    setOpen(false);
+    toggleBtn.focus();
+  });
+}
+
+export function initLayersPanel(layerMap, toggleBtn) {
   populateInlineSwatches();
   populateExpandableLegends();
   wireLegendToggles();
-  wireBasemapGallery();
+  wireBasemapChoice();
   wireLayerVisibility(layerMap);
+  wirePanelToggle(toggleBtn);
 }

@@ -232,9 +232,38 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   reference with the REST API, the data model of every app, this changelog
   and the migration guide. The README is now a short overview with links.
   `myst-parser` is a new dependency.
+- The map has no sidebar any more. A "Layers" button in the toolbar opens
+  a panel over the map with the basemap, our own layers and the geological
+  overlays. The location filter sits under "Locations", because it only
+  acts on them, and shows how many filters are active. The panel starts
+  open on wide screens and closed on narrow ones; Esc closes it (#341).
+
+### Removed
+
+- The basemaps CartoDB Light and Dark, which only showed an "API key
+  required" tile, and Google Satellite, whose tile address is not a public
+  API. Esri satellite imagery now goes up to zoom 19 and names its sources
+  (#341).
+- The Murphy landform layer on the map (#248). The landform data, its API
+  and the vector tiles stay for now.
 
 ### Fixed
 
+- The map search finds our own locations, study areas and transects by
+  name, among the data the map has loaded, so it shows nothing the user may
+  not see. Places on OpenStreetMap are searched only on request, and the
+  map no longer jumps to the first place found. Choosing a hit zooms to it,
+  marks it and opens its popup (#247, #341).
+- A study area or transect drawn on the map shows its full popup right
+  after saving, with project and admin link, instead of an empty one. A
+  notice confirms the save. The dialog for a new feature marks required
+  fields, says which one is missing, limits the length to the database
+  field, and closes with Esc. A transect's description is optional, as in
+  the admin (#266, #341).
+- Map controls have names for screen readers: opacity sliders, the search
+  field, the filter fields and the legend buttons. Opacity sliders are
+  hidden while their layer is off. Coordinates show S and W instead of
+  negative values marked N and E (#341).
 - A sample refuses a top depth below its bottom depth and a negative
   weight; equal depths stay allowed for literature data with only a
   midpoint. The labels name the units: "depth top [cm]", "depth bottom

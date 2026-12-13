@@ -21,41 +21,71 @@
 
 <div id="cgdb-gis-shell">
 
-  <!-- ── Sidebar ── -->
-  <aside id="cgdb-sidebar">
-    <nav class="sidebar-tabs">
-      <button class="sidebar-tab active" data-tab="layers">Layers</button>
-      <button class="sidebar-tab" data-tab="filter">Filter</button>
-    </nav>
+  <!-- ── Map zone ── -->
+  <div id="cgdb-map-zone">
 
-    <!-- Layers panel (visibility + inline legend, merged) -->
-    <div id="tab-layers" class="sidebar-panel active">
-      <div class="ls-section">
-        <div class="ls-section-title">Basemap</div>
-        <div id="basemap-gallery" class="basemap-gallery"></div>
+    <!-- Map canvas -->
+    <div id="cgdb-map"></div>
+
+    <!-- Floating toolbar (home, layers, search, measure, edit, fullscreen) -->
+    <div id="cgdb-toolbar"></div>
+
+    <!-- Layers panel: basemap, own data (with the location filter), overlays.
+         Opened and closed by the toolbar's Layers button (ui/layersPanel.js). -->
+    <section id="cgdb-layers" aria-labelledby="cgdb-layers-title" hidden>
+      <div class="layers-header">
+        <h2 id="cgdb-layers-title">Layers</h2>
+        <button type="button" id="cgdb-layers-close" class="layers-close" aria-label="Close layers">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
       </div>
 
+      <fieldset class="ls-section">
+        <legend class="ls-section-title">Basemap</legend>
+        <label class="ls-item"><input type="radio" name="basemap" value="esri_sat" checked> Satellite (Esri)</label>
+        <label class="ls-item"><input type="radio" name="basemap" value="topo"> Topographic (OpenTopoMap)</label>
+      </fieldset>
+
       <div class="ls-section">
-        <div class="ls-section-title">Own data</div>
+        <h3 class="ls-section-title">Own data</h3>
 
         <div class="layer-row">
-          <label class="ls-item">
-            <input type="checkbox" data-layer="locations" checked>
-            Locations
-            <span class="loading-spinner" data-spinner="locations" hidden><span class="material-symbols-outlined">progress_activity</span></span>
-            <button type="button" class="legend-toggle" data-legend-toggle="locations" aria-label="Toggle legend">
-              <span class="material-symbols-outlined">expand_more</span>
+          <div class="ls-line">
+            <label class="ls-item">
+              <input type="checkbox" data-layer="locations" checked>
+              Locations
+              <span class="loading-spinner" data-spinner="locations" hidden><span class="material-symbols-outlined" aria-hidden="true">progress_activity</span></span>
+            </label>
+            <button type="button" class="legend-toggle" data-legend-toggle="locations" aria-label="Show legend: Locations" aria-expanded="false" aria-controls="legend-locations">
+              <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
-          </label>
-          <div class="layer-legend" data-legend-for="locations" hidden></div>
+          </div>
+          <div class="layer-legend" id="legend-locations" data-legend-for="locations" hidden></div>
+
+          <!-- The filter only acts on locations, so it sits under them. -->
+          <details class="ls-filter" id="cgdb-location-filter">
+            <summary>Filter<span id="cgdb-filter-active"></span></summary>
+            <fieldset class="ls-filter-group">
+              <legend>Data source</legend>
+              <label class="ls-item"><input type="checkbox" id="cb-internal" checked> Internal</label>
+              <label class="ls-item"><input type="checkbox" id="cb-literature" checked> Literature</label>
+            </fieldset>
+            <label class="ls-filter-label" for="project-select">Project</label>
+            <select id="project-select" class="cgdb-select"><option value="">All projects</option></select>
+            <label class="ls-filter-label" for="campaign-select">Campaign</label>
+            <select id="campaign-select" class="cgdb-select"><option value="">All campaigns</option></select>
+            <label class="ls-filter-label" for="type-select">Location type</label>
+            <select id="type-select" class="cgdb-select"><option value="">All types</option></select>
+            <div id="cgdb-filter-count" class="ls-filter-count"></div>
+          </details>
         </div>
 
         <div class="layer-row">
           <label class="ls-item">
             <input type="checkbox" data-layer="study_areas" checked>
             <span class="layer-swatch" data-swatch="study_areas"></span>
-            Study Areas
-            <span class="loading-spinner" data-spinner="study_areas" hidden><span class="material-symbols-outlined">progress_activity</span></span>
+            Study areas
+            <span class="loading-spinner" data-spinner="study_areas" hidden><span class="material-symbols-outlined" aria-hidden="true">progress_activity</span></span>
           </label>
         </div>
 
@@ -64,108 +94,59 @@
             <input type="checkbox" data-layer="transects" checked>
             <span class="layer-swatch" data-swatch="transects"></span>
             Transects
-            <span class="loading-spinner" data-spinner="transects" hidden><span class="material-symbols-outlined">progress_activity</span></span>
+            <span class="loading-spinner" data-spinner="transects" hidden><span class="material-symbols-outlined" aria-hidden="true">progress_activity</span></span>
           </label>
         </div>
       </div>
 
       <div class="ls-section">
-        <div class="ls-section-title">Geodata</div>
-        <div class="layer-row">
-          <label class="ls-item">
-            <input type="checkbox" data-layer="landforms">
-            Murphy Landforms
-            <span class="loading-spinner" data-spinner="landforms" hidden><span class="material-symbols-outlined">progress_activity</span></span>
-            <button type="button" class="legend-toggle" data-legend-toggle="landforms" aria-label="Toggle legend">
-              <span class="material-symbols-outlined">expand_more</span>
-            </button>
-          </label>
-          <div class="ls-sublabel">Global regions, outline</div>
-          <input type="range" class="ls-opacity" data-opacity-for="landforms" min="0" max="1" step="0.05" value="0.7">
-          <div class="layer-legend" data-legend-for="landforms" hidden></div>
-        </div>
-      </div>
-
-      <div class="ls-section">
-        <div class="ls-section-title">Geological overlays</div>
+        <h3 class="ls-section-title">Geological overlays</h3>
 
         <div class="layer-row">
-          <label class="ls-item">
-            <input type="checkbox" data-layer="bgr_geo">
-            BGR Hydrogeologie 1:250k
-            <button type="button" class="legend-toggle" data-legend-toggle="bgr_geo" aria-label="Toggle legend">
-              <span class="material-symbols-outlined">expand_more</span>
+          <div class="ls-line">
+            <label class="ls-item">
+              <input type="checkbox" data-layer="bgr_geo">
+              BGR Hydrogeologie 1:250k
+            </label>
+            <button type="button" class="legend-toggle" data-legend-toggle="bgr_geo" aria-label="Show legend: BGR Hydrogeologie" aria-expanded="false" aria-controls="legend-bgr_geo">
+              <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
-          </label>
-          <div class="ls-sublabel">Deutschland, WMS</div>
-          <input type="range" class="ls-opacity" data-opacity-for="bgr_geo" min="0" max="1" step="0.05" value="0.7">
-          <div class="layer-legend" data-legend-for="bgr_geo" hidden>
+          </div>
+          <div class="ls-sublabel">Germany, WMS</div>
+          <input type="range" class="ls-opacity" data-opacity-for="bgr_geo" aria-label="Opacity: BGR Hydrogeologie" min="0" max="1" step="0.05" value="0.7" hidden>
+          <div class="layer-legend" id="legend-bgr_geo" data-legend-for="bgr_geo" hidden>
             <img src="https://services.bgr.de/wms/grundwasser/huek250/?SERVICE=WMS&REQUEST=GetLegendGraphic&VERSION=1.3.0&LAYER=0&FORMAT=image/png&SLD_VERSION=1.1.0"
-                 style="max-width:100%; display:block; border-radius:3px;" alt="BGR Legende" loading="lazy">
+                 style="max-width:100%; display:block; border-radius:3px;" alt="Legend of the BGR Hydrogeologie layer" loading="lazy">
           </div>
         </div>
 
         <div class="layer-row">
-          <label class="ls-item">
-            <input type="checkbox" data-layer="macrostrat">
-            Macrostrat (global)
-            <button type="button" class="legend-toggle" data-legend-toggle="macrostrat" aria-label="Toggle legend">
-              <span class="material-symbols-outlined">expand_more</span>
+          <div class="ls-line">
+            <label class="ls-item">
+              <input type="checkbox" data-layer="macrostrat">
+              Macrostrat (global)
+            </label>
+            <button type="button" class="legend-toggle" data-legend-toggle="macrostrat" aria-label="Show legend: Macrostrat" aria-expanded="false" aria-controls="legend-macrostrat">
+              <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
-          </label>
-          <div class="ls-sublabel">Globale Geologiekarte, Tiles</div>
-          <input type="range" class="ls-opacity" data-opacity-for="macrostrat" min="0" max="1" step="0.05" value="0.8">
-          <div class="layer-legend" data-legend-for="macrostrat" hidden>
-            <div class="legend-note">Farben = geologische Einheiten<br>
+          </div>
+          <div class="ls-sublabel">Global geological map, tiles</div>
+          <input type="range" class="ls-opacity" data-opacity-for="macrostrat" aria-label="Opacity: Macrostrat" min="0" max="1" step="0.05" value="0.8" hidden>
+          <div class="layer-legend" id="legend-macrostrat" data-legend-for="macrostrat" hidden>
+            <div class="legend-note">Colors show geological units.<br>
               <a href="https://macrostrat.org" target="_blank" rel="noopener">macrostrat.org &rarr;</a></div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Filter panel -->
-    <div id="tab-filter" class="sidebar-panel">
-      <div class="ls-section">
-        <div class="ls-section-title">Data source</div>
-        <label class="ls-item"><input type="checkbox" id="cb-internal" checked> Internal</label>
-        <label class="ls-item"><input type="checkbox" id="cb-literature" checked> Literature</label>
-      </div>
-      <div class="ls-section">
-        <div class="ls-section-title">Project</div>
-        <select id="project-select" class="cgdb-select"><option value="">All projects</option></select>
-      </div>
-      <div class="ls-section">
-        <div class="ls-section-title">Campaign</div>
-        <select id="campaign-select" class="cgdb-select"><option value="">All campaigns</option></select>
-      </div>
-      <div class="ls-section">
-        <div class="ls-section-title">Location type</div>
-        <select id="type-select" class="cgdb-select"><option value="">All types</option></select>
-      </div>
-      <div id="cgdb-filter-count" style="font-size:11px; color:var(--cgdb-text-faint); margin-top:4px;"></div>
-    </div>
-  </aside>
 
-  <!-- Sidebar toggle — a sibling of #cgdb-sidebar (not a child), so it stays
-       reachable once the sidebar's overflow:hidden clips its own content
-       down to zero width. -->
-  <button id="cgdb-sidebar-toggle" class="sidebar-open" aria-label="Collapse sidebar">
-    <span class="material-symbols-outlined">chevron_left</span>
-  </button>
-
-  <!-- ── Map zone ── -->
-  <div id="cgdb-map-zone">
-
-    <!-- Map canvas -->
-    <div id="cgdb-map"></div>
-
-    <!-- Floating toolbar (home, search, measure, fullscreen) -->
-    <div id="cgdb-toolbar"></div>
-
-    <!-- Search / locate -->
+    <!-- Search: own data in the browser, OpenStreetMap places on request -->
     <div id="cgdb-search" hidden>
-      <input type="text" id="cgdb-search-input" placeholder="Search for a place…">
-      <div id="cgdb-search-status"></div>
+      <label for="cgdb-search-input" class="sr-only">Search locations, study areas, transects and places</label>
+      <input type="search" id="cgdb-search-input" placeholder="Location, study area, transect…" autocomplete="off">
+      <div id="cgdb-search-results"></div>
+      <div id="cgdb-search-status" role="status"></div>
     </div>
 
     <!-- Measure distance/area -->
