@@ -8,11 +8,9 @@ without ID and audit fields.
 from __future__ import annotations
 
 import datetime
-from typing import cast
 
 from django.apps import apps
 from django.contrib.auth.models import User
-from django.db.models import Field
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import formats
@@ -77,8 +75,10 @@ class NamesTest(TestCase):
 
     def test_plurals_and_abbreviations(self) -> None:
         self.assertEqual(Country._meta.verbose_name_plural, "countries")
-        srid = cast("Field[object, object]", Location._meta.get_field("srid"))
-        self.assertEqual(srid.verbose_name, "SRID")
+        # get_field() may also return a relation, which has no verbose_name
+        # in the stubs; srid is a plain field.
+        srid = Location._meta.get_field("srid")
+        self.assertEqual(getattr(srid, "verbose_name", None), "SRID")
 
 
 class FormatTest(TestCase):
