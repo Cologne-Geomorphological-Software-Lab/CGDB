@@ -1,8 +1,12 @@
 """Import/export resource definitions for field_data models."""
 
 from import_export import fields, resources
-from import_export.widgets import ForeignKeyWidget
 
+from prototype.imports import (
+    ColumnCheckResourceMixin,
+    LookupWidget,
+    ProjectLabelWidget,
+)
 from prototype.mixins import ProjectScopedResourceMixin
 
 from .models import (
@@ -11,7 +15,6 @@ from .models import (
     DrillingMethod,
     ExposureType,
     Location,
-    Project,
     Province,
     SampleType,
     Site,
@@ -19,30 +22,37 @@ from .models import (
 )
 
 
-class LocationResource(ProjectScopedResourceMixin, resources.ModelResource):
-    """Import/export resource for the Location model."""
+class LocationResource(
+    ColumnCheckResourceMixin,
+    ProjectScopedResourceMixin,
+    resources.ModelResource,
+):
+    """Import/export resource for the Location model.
+
+    The project column holds the project label, on import and export (#246).
+    """
 
     project_path = "project"
 
     exposure_type = fields.Field(
         column_name="exposure_type",
         attribute="exposure_type",
-        widget=ForeignKeyWidget(ExposureType, field="name_en"),
+        widget=LookupWidget(ExposureType, field="name_en"),
     )
     drilling_method = fields.Field(
         column_name="drilling_method",
         attribute="drilling_method",
-        widget=ForeignKeyWidget(DrillingMethod, field="name_en"),
+        widget=LookupWidget(DrillingMethod, field="name_en"),
     )
     campaign = fields.Field(
         column_name="campaign",
         attribute="campaign",
-        widget=ForeignKeyWidget(Campaign, field="label"),
+        widget=LookupWidget(Campaign, field="label", project_lookup="project"),
     )
     project = fields.Field(
         column_name="project",
         attribute="project",
-        widget=ForeignKeyWidget(Project, field="pk"),
+        widget=ProjectLabelWidget(),
     )
 
     class Meta:
@@ -77,7 +87,7 @@ class LocationResource(ProjectScopedResourceMixin, resources.ModelResource):
         )
 
 
-class CountryResource(resources.ModelResource):
+class CountryResource(ColumnCheckResourceMixin, resources.ModelResource):
     """Import/export resource for the Country model."""
 
     class Meta:
@@ -89,13 +99,13 @@ class CountryResource(resources.ModelResource):
         fields = ("id", "name", "iso_code")
 
 
-class ProvinceResource(resources.ModelResource):
+class ProvinceResource(ColumnCheckResourceMixin, resources.ModelResource):
     """Import/export resource for the Province model."""
 
     country = fields.Field(
         column_name="country",
         attribute="country",
-        widget=ForeignKeyWidget(Country, field="name"),
+        widget=LookupWidget(Country, field="name"),
     )
 
     class Meta:
@@ -107,7 +117,7 @@ class ProvinceResource(resources.ModelResource):
         fields = ("id", "name", "country")
 
 
-class ExposureTypeResource(resources.ModelResource):
+class ExposureTypeResource(ColumnCheckResourceMixin, resources.ModelResource):
     """Import/export resource for the ExposureType model."""
 
     class Meta:
@@ -119,7 +129,7 @@ class ExposureTypeResource(resources.ModelResource):
         fields = ("id", "main_type", "abbreviation", "name_ger", "name_en")
 
 
-class SampleTypeResource(resources.ModelResource):
+class SampleTypeResource(ColumnCheckResourceMixin, resources.ModelResource):
     """Import/export resource for the SampleType model."""
 
     class Meta:
@@ -131,7 +141,11 @@ class SampleTypeResource(resources.ModelResource):
         fields = ("id", "word", "label")
 
 
-class SiteResource(ProjectScopedResourceMixin, resources.ModelResource):
+class SiteResource(
+    ColumnCheckResourceMixin,
+    ProjectScopedResourceMixin,
+    resources.ModelResource,
+):
     """Import/export resource for the Site model."""
 
     project_path = "study_area__project"
@@ -139,7 +153,9 @@ class SiteResource(ProjectScopedResourceMixin, resources.ModelResource):
     study_area = fields.Field(
         column_name="study_area",
         attribute="study_area",
-        widget=ForeignKeyWidget(StudyArea, field="label"),
+        widget=LookupWidget(
+            StudyArea, field="label", project_lookup="project"
+        ),
     )
 
     class Meta:

@@ -237,6 +237,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   overlays. The location filter sits under "Locations", because it only
   acts on them, and shows how many filters are active. The panel starts
   open on wide screens and closed on narrow ones; Esc closes it (#341).
+- Table imports and exports of locations name the project by its label,
+  for example "TOB01", instead of its database ID. Files that still carry
+  IDs in the project column are refused with "There is no project with
+  label …"; replace the IDs with labels. Exports of luminescence,
+  radiocarbon and grain size data have a project column next to the
+  sample (#246).
 
 ### Removed
 
@@ -249,6 +255,18 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Table imports read the CSV files a German Excel writes: semicolons or
+  commas, UTF-8 or Windows encoding, and decimal commas such as "6,96" in
+  semicolon-separated files. Errors say what is wrong in words instead of
+  "'InvalidDimensions' encountered while trying to read file". A file with
+  unknown or missing columns is refused before the preview, naming them.
+  A reference that matches nothing, or more than one record, names the
+  value, for example There is no project with label “TOB”, or Sample
+  “S-12” exists in BRA01 and TOB01. Add a project column with the project
+  label. Lookups
+  only consider projects and samples the user may see. Each import page
+  offers an Excel template with the columns and, on a second sheet, which
+  values each column accepts (#246).
 - The map search finds our own locations, study areas and transects by
   name, among the data the map has loaded, so it shows nothing the user may
   not see. Places on OpenStreetMap are searched only on request, and the

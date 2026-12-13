@@ -5,10 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from import_export import fields, resources
-from import_export.widgets import ForeignKeyWidget, JSONWidget
+from import_export.widgets import JSONWidget
 
-from field_data.models import Sample
 from logistics.lab_results import OrderMatchResourceMixin
+from prototype.imports import (
+    ColumnCheckResourceMixin,
+    LookupWidget,
+    SampleWidget,
+)
 from prototype.mixins import ProjectScopedResourceMixin
 
 from .models import (
@@ -22,16 +26,25 @@ from .models import (
 
 
 class LuminescenceDatingResource(
-    ProjectScopedResourceMixin, resources.ModelResource
+    ColumnCheckResourceMixin,
+    ProjectScopedResourceMixin,
+    resources.ModelResource,
 ):
     """Import/export resource for LuminescenceDating."""
 
     project_path = "sample__project"
+    extra_columns = ("project",)
 
     sample = fields.Field(
         column_name="sample",
         attribute="sample",
-        widget=ForeignKeyWidget(Sample, field="identifier"),
+        widget=SampleWidget(),
+    )
+    # Export only: tells apart samples with the same identifier on re-import.
+    project = fields.Field(
+        column_name="project",
+        attribute="sample__project__label",
+        readonly=True,
     )
 
     class Meta:
@@ -41,6 +54,7 @@ class LuminescenceDatingResource(
         fields = (
             "id",
             "sample",
+            "project",
             "laboratory_id",
             "sample_id_cll",
             "mineral",
@@ -158,6 +172,7 @@ class LuminescenceDatingResource(
 
 class RadiocarbonDatingResource(
     OrderMatchResourceMixin,
+    ColumnCheckResourceMixin,
     ProjectScopedResourceMixin,
     resources.ModelResource,
 ):
@@ -167,11 +182,18 @@ class RadiocarbonDatingResource(
     """
 
     project_path = "sample__project"
+    extra_columns = ("project",)
 
     sample = fields.Field(
         column_name="sample",
         attribute="sample",
-        widget=ForeignKeyWidget(Sample, field="identifier"),
+        widget=SampleWidget(),
+    )
+    # Export only: tells apart samples with the same identifier on re-import.
+    project = fields.Field(
+        column_name="project",
+        attribute="sample__project__label",
+        readonly=True,
     )
 
     class Meta:
@@ -181,6 +203,7 @@ class RadiocarbonDatingResource(
         fields = (
             "id",
             "sample",
+            "project",
             "lab",
             "lab_id",
             "age",
@@ -191,6 +214,7 @@ class RadiocarbonDatingResource(
         export_order = (
             "id",
             "sample",
+            "project",
             "lab",
             "lab_id",
             "age",
@@ -200,7 +224,11 @@ class RadiocarbonDatingResource(
         )
 
 
-class GrainSizeResource(ProjectScopedResourceMixin, resources.ModelResource):
+class GrainSizeResource(
+    ColumnCheckResourceMixin,
+    ProjectScopedResourceMixin,
+    resources.ModelResource,
+):
     """Import/export resource for GrainSize.
 
     tech debt A7: originally omitted raw_data/classes/measured_data, so a
@@ -212,16 +240,23 @@ class GrainSizeResource(ProjectScopedResourceMixin, resources.ModelResource):
     """
 
     project_path = "sample__project"
+    extra_columns = ("project",)
 
     sample = fields.Field(
         column_name="sample",
         attribute="sample",
-        widget=ForeignKeyWidget(Sample, field="identifier"),
+        widget=SampleWidget(),
+    )
+    # Export only: tells apart samples with the same identifier on re-import.
+    project = fields.Field(
+        column_name="project",
+        attribute="sample__project__label",
+        readonly=True,
     )
     raw_data = fields.Field(
         column_name="raw_data",
         attribute="raw_data",
-        widget=ForeignKeyWidget(RawMeasurement, field="pk"),
+        widget=LookupWidget(RawMeasurement, field="pk"),
     )
     classes = fields.Field(
         column_name="classes",
@@ -238,7 +273,14 @@ class GrainSizeResource(ProjectScopedResourceMixin, resources.ModelResource):
         """Resource metadata."""
 
         model = GrainSize
-        fields = ("id", *GRAIN_SIZE_INPUT_FIELDS, *GRAIN_SIZE_STATS_FIELDS)
+        fields = (
+            "id",
+            "sample",
+            "project",
+            # GRAIN_SIZE_INPUT_FIELDS starts with "sample", placed above.
+            *GRAIN_SIZE_INPUT_FIELDS[1:],
+            *GRAIN_SIZE_STATS_FIELDS,
+        )
         export_order = fields
         # Runs GrainSize.clean() per imported row, so a distribution that
         # the admin form would reject is reported in the import preview

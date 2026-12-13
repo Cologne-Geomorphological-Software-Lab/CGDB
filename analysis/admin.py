@@ -35,6 +35,7 @@ from prototype.access import (
     is_superuser,
 )
 from prototype.filters import VisibleRelatedDropdownFilter
+from prototype.imports import ImportFeedbackMixin
 from prototype.mixins import (
     CreatedUpdatedModelAdminMixin,
     NestedProjectPermissionMixin,
@@ -665,6 +666,7 @@ class PollenAdmin(ExportMixin, ModelAdmin):
 
 class LuminescenceDatingAdmin(
     SampleContextMixin,
+    ImportFeedbackMixin,
     ImportExportMixin,
     CreatedUpdatedModelAdminMixin,
     NestedProjectPermissionMixin,
@@ -824,6 +826,7 @@ class LuminescenceDatingAdmin(
 class RadiocarbonDatingAdmin(
     SampleContextMixin,
     OrderMatchImportMixin,
+    ImportFeedbackMixin,
     ImportExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,
@@ -1089,6 +1092,7 @@ _SAMPLE_CONC_MAX = 20
 
 class GrainSizeAdmin(
     SampleContextMixin,
+    ImportFeedbackMixin,
     ImportExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,
