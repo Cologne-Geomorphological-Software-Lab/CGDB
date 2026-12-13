@@ -164,9 +164,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   list of those records. "My orders" lists the open orders the user runs
   or works on, with due date, progress and the samples still at an
   external lab, overdue ones first; PIs also see open orders that hold
-  samples of their projects. "Project progress" shows for each active
-  project how many samples are measured, reviewed and accepted (#218,
-  #366).
+  samples of their projects. "Project progress" shows the five active
+  projects of the user with the most samples not yet accepted, and how
+  many samples are measured, reviewed and accepted (#218, #366).
 - The luminescence and radiocarbon lists filter by data quality.
 
 ### Changed

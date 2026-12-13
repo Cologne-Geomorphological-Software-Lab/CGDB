@@ -51,8 +51,10 @@ if TYPE_CHECKING:
 # Tiles count what was added in this many days; failed maintenance runs
 # older than this no longer need attention.
 RECENT_DAYS = 30
-# Rows per table and projects in the progress block.
+# Rows per order table.
 MAX_ROWS = 10
+# Projects in the progress block; the rest are a link away.
+PROGRESS_ROWS = 5
 
 _LOCATION_TYPE_LABELS = {
     "sampling_location": "Sampling location",
@@ -142,7 +144,9 @@ def attention_items(user: object) -> list[dict[str, Any]]:
 
     def add(label: str, count: int, url: str) -> None:
         if count:
-            items.append({"label": label, "count": count, "url": url})
+            items.append(
+                {"label": label, "count": count, "url": url, "action": "list"}
+            )
 
     aggregates = {
         "drafts": Count("pk", filter=Q(status="draft", created_by=user)),
@@ -216,6 +220,8 @@ def _maintenance_items() -> list[dict[str, Any]]:
                     "admin:orchestration_maintenancerun_change",
                     args=[last_check.pk],
                 ),
+                # The findings are on the run's page, not in a list.
+                "action": "run",
             }
         )
     since = timezone.localdate() - timedelta(days=RECENT_DAYS)
@@ -232,6 +238,7 @@ def _maintenance_items() -> list[dict[str, Any]]:
                     status__exact="failed",
                     created_at__date__gte=since.isoformat(),
                 ),
+                "action": "list",
             }
         )
     return items
@@ -394,23 +401,38 @@ _STAGES = (
 )
 
 
-def project_progress(user: object) -> list[dict[str, Any]]:
-    """Per active project: how many samples are measured, reviewed, accepted.
+def _stage(title: str, count: int, total: int) -> dict[str, Any]:
+    """One stage of a project: "Measured", "12 of 40" and the bar width."""
+    return {
+        "title": title,
+        "text": f"{count} of {total}",
+        "value": round(count / total * 100) if total else 0,
+    }
 
-    Rejected and archived samples are left out. "Reviewed" includes the
-    accepted ones, so each stage reads as "got at least this far".
+
+def project_progress(user: object) -> dict[str, Any] | None:
+    """How far the samples of the user's active projects got.
+
+    Only projects the user is a member of, superusers included: a
+    superuser sees every project, and a row for each would bury the ones
+    they work on. Projects with the most samples not yet accepted come
+    first, at most PROGRESS_ROWS of them; "hidden" counts the rest. Rejected
+    and archived samples are left out. "Reviewed" includes the accepted
+    ones, so each stage reads as "got at least this far". None if the
+    user is a member of no active project.
     """
     if getattr(user, "pk", None) is None:
-        return []
-    projects = Project.objects.filter(status="ACTIVE")
-    if not is_superuser(user):
-        projects = projects.filter(pk__in=accessible_projects(user))
-    projects_list = list(projects.order_by("label")[:MAX_ROWS])
-    if not projects_list:
-        return []
-    rows = (
-        annotate_analyses(
-            Sample.objects.filter(project__in=projects_list).exclude(
+        return None
+    projects = {
+        project.pk: project
+        for project in accessible_projects(user).filter(status="ACTIVE")
+    }
+    if not projects:
+        return None
+    counts = {
+        row["project_id"]: row
+        for row in annotate_analyses(
+            Sample.objects.filter(project_id__in=projects).exclude(
                 status__in=["rejected", "archived"]
             )
         )
@@ -424,33 +446,39 @@ def project_progress(user: object) -> list[dict[str, Any]]:
             accepted=Count("pk", filter=Q(status="accepted")),
         )
         .order_by()
+    }
+    empty = {"total": 0, "measured": 0, "reviewed": 0, "accepted": 0}
+
+    def not_accepted(project: Project) -> int:
+        row = counts.get(project.pk, empty)
+        return row["total"] - row["accepted"]
+
+    ordered = sorted(
+        projects.values(), key=lambda p: (-not_accepted(p), p.label)
     )
-    counts = {row["project_id"]: row for row in rows}
-    result = []
-    for project in projects_list:
-        row = counts.get(project.pk, {})
-        total = row.get("total", 0)
-        result.append(
+    rows = []
+    for project in ordered[:PROGRESS_ROWS]:
+        row = counts.get(project.pk, empty)
+        rows.append(
             {
                 "label": project.label,
                 "title": project.title,
                 "url": _changelist(
                     "field_data_sample", project__id__exact=project.pk
                 ),
-                "total": total,
+                "total": row["total"],
                 "stages": [
-                    {
-                        "title": title,
-                        "description": f"{row.get(key, 0)} of {total}",
-                        "value": round(row.get(key, 0) / total * 100)
-                        if total
-                        else 0,
-                    }
+                    _stage(title, row[key], row["total"])
                     for key, title in _STAGES
                 ],
             }
         )
-    return result
+    return {
+        "rows": rows,
+        "count": len(ordered),
+        "hidden": max(len(ordered) - PROGRESS_ROWS, 0),
+        "all_url": _changelist("prototype_project", status__exact="ACTIVE"),
+    }
 
 
 # ---------------------------------------------------------------------------

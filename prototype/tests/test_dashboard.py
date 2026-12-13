@@ -28,6 +28,7 @@ from logistics.choices import AT_EXTERNAL
 from logistics.models import Order, OrderItem
 from orchestration.models import IntegrityIssue, MaintenanceRun
 from prototype.dashboard import (
+    PROGRESS_ROWS,
     attention_items,
     dashboard_callback,
     monthly_counts,
@@ -184,6 +185,11 @@ class NeedsAttentionTest(_Setup):
         admin = User.objects.create_superuser("dash_admin", password="pw")
         counts = _counts(admin)
         self.assertEqual(counts["Findings of the last integrity check"], 1)
+        actions = {i["label"]: i["action"] for i in attention_items(admin)}
+        self.assertEqual(actions["Findings of the last integrity check"], "run")
+        self.assertEqual(
+            actions["Failed maintenance runs in the last 30 days"], "list"
+        )
         self.assertEqual(
             counts["Failed maintenance runs in the last 30 days"], 1
         )
@@ -302,7 +308,12 @@ class MyOrdersTest(_Setup):
 
 
 class ProjectProgressTest(_Setup):
-    """How far the samples of each active project got."""
+    """One table row per active project of the user, most open work first."""
+
+    def _labels(self, user: User) -> list[str]:
+        progress = project_progress(user)
+        assert progress is not None
+        return [row["label"] for row in progress["rows"]]
 
     def test_stages_count_cumulatively(self) -> None:
         _dating(self.sample("A", status="accepted"))
@@ -310,18 +321,45 @@ class ProjectProgressTest(_Setup):
         _dating(self.sample("D"))
         self.sample("X", status="rejected")
         self.sample("Z", status="archived")
-        (main,) = project_progress(self.viewer)
+        progress = project_progress(self.viewer)
+        assert progress is not None
+        (main,) = progress["rows"]
         self.assertEqual(main["label"], "MAIN")
         self.assertEqual(main["total"], 3)
-        stages = {s["title"]: s["description"] for s in main["stages"]}
-        self.assertEqual(stages["Measured"], "2 of 3")
-        self.assertEqual(stages["Reviewed"], "2 of 3")
-        self.assertEqual(stages["Accepted"], "1 of 3")
+        self.assertEqual(
+            [(s["title"], s["text"]) for s in main["stages"]],
+            [("Measured", "2 of 3"), ("Reviewed", "2 of 3"), ("Accepted", "1 of 3")],
+        )
+        self.assertEqual(main["stages"][2]["value"], 33)
 
-    def test_only_active_visible_projects(self) -> None:
-        Project.objects.create(title="Done", label="DONE", status="COMPLETED")
-        labels = [p["label"] for p in project_progress(self.viewer)]
-        self.assertEqual(labels, ["MAIN"])
+    def test_only_active_projects_of_the_user(self) -> None:
+        done = Project.objects.create(
+            title="Done", label="DONE", status="COMPLETED"
+        )
+        assign_perm("view_project", self.viewer, done)
+        self.assertEqual(self._labels(self.viewer), ["MAIN"])
+
+    def test_superuser_sees_only_projects_they_are_a_member_of(self) -> None:
+        admin = User.objects.create_superuser("dash_admin", password="pw")
+        self.assertIsNone(project_progress(admin))
+        assign_perm("view_project", admin, self.other)
+        self.assertEqual(self._labels(admin), ["OTH"])
+
+    def test_most_open_work_first_and_rows_capped(self) -> None:
+        for i in range(PROGRESS_ROWS + 2):
+            project = Project.objects.create(
+                title=f"P{i}", label=f"P{i:02}", status="ACTIVE"
+            )
+            assign_perm("view_project", self.viewer, project)
+        self.sample("OPEN-1")
+        self.sample("OPEN-2")
+        self.sample("DONE", project=self.other, status="accepted")
+        progress = project_progress(self.viewer)
+        assert progress is not None
+        self.assertEqual(progress["rows"][0]["label"], "MAIN")
+        self.assertEqual(len(progress["rows"]), PROGRESS_ROWS)
+        self.assertEqual(progress["count"], PROGRESS_ROWS + 3)
+        self.assertEqual(progress["hidden"], 3)
 
 
 class OverviewTest(_Setup):

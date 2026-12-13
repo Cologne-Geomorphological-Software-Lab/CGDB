@@ -3,11 +3,15 @@
 <section aria-labelledby="dashboard-overview" class="flex flex-col gap-6">
     <h2 id="dashboard-overview" class="font-semibold text-font-important-light text-lg dark:text-font-important-dark">{% trans "Overview" %}</h2>
 
-    <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
         {% for tile in tiles %}
             {% if tile.url %}
                 {% component "unfold/components/card.html" with href=tile.url footer=tile.footer %}
-                    {% component "unfold/components/text.html" %}{{ tile.title }}{% endcomponent %}
+                    {# The whole card is the link; the underlined title with an arrow says so. #}
+                    <span class="flex flex-row items-center gap-1 text-primary-600 underline dark:text-primary-500">
+                        {{ tile.title }}
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                    </span>
                     {% component "unfold/components/title.html" %}{{ tile.metric }}{% endcomponent %}
                 {% endcomponent %}
             {% else %}
