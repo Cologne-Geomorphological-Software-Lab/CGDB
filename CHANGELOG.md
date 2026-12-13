@@ -229,6 +229,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The sample form's project and location fields work together. Choosing
+  a location fills in its project, the location search shows only
+  locations of the chosen project, and choosing another project empties
+  a location of a different project. The search of every project field
+  offers only projects in which the user may add data; before, it also
+  offered view-only projects, which the form then refused with "Select a
+  valid choice". A refused project or location now says that rights are
+  missing (#270).
 - "Trigger selected maintenance job(s)" no longer marks runs as failed on
   Windows with a GDAL error. Dagster cannot load GDAL there, because its
   SQLite run storage loads an older `sqlite3.dll` first. The action now

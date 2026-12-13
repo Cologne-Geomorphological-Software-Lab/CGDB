@@ -14,6 +14,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import path
@@ -688,6 +689,30 @@ class LocationAdmin(
 
     search_fields = ["identifier", "campaign__label"]
 
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Offer a sample only the locations of its chosen project.
+
+        The sample form's script adds the chosen project to the
+        autocomplete request (#270). Sample.clean() still checks that
+        location and project agree.
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        project = request.GET.get("project", "")
+        if (
+            project.isdigit()
+            and request.GET.get("model_name") == "sample"
+            and request.GET.get("field_name") == "location"
+        ):
+            queryset = queryset.filter(project_id=int(project))
+        return queryset, may_have_duplicates
+
     @display(
         label={"internal": "success", "literature": "info"},
         description="Data Source",
@@ -1023,6 +1048,12 @@ class CampaignAdmin(
             },
         ),
     )
+
+
+REFUSED_LOCATION = (
+    "You may not add samples to this location. Choose a location of a"
+    " project in which you may add data."
+)
 
 
 def _sample_autocomplete_source(
@@ -1457,6 +1488,12 @@ class SampleAdmin(
     ]
     search_fields = ["identifier", "location__identifier"]
     custody_subject = "sample"
+
+    class Media:
+        """Keep project and location of the sample form in step (#270)."""
+
+        js = ("admin/js/jquery.init.js", "js/sample_project_location.js")
+
     autocomplete_fields = [
         "project",
         "location",
@@ -1709,7 +1746,31 @@ class SampleAdmin(
                 Location,
                 "project",
             )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        formfield = super().formfield_for_foreignkey(
+            db_field, request, **kwargs
+        )
+        if formfield is not None and db_field.name == "location":
+            formfield.error_messages["invalid_choice"] = REFUSED_LOCATION
+        return formfield
+
+    def location_project_view(
+        self, request: AuthenticatedHttpRequest, location_pk: int
+    ) -> JsonResponse:
+        """Return the project of a location, for the sample form's script.
+
+        Choosing a location fills in its project (#270). The location is
+        looked up through LocationAdmin, so the answer reveals nothing the
+        user could not already see.
+        """
+        location_admin = self.admin_site.get_model_admin(Location)
+        location = get_object_or_404(
+            location_admin.get_queryset(request).select_related("project"),
+            pk=location_pk,
+        )
+        project = location.project
+        if project is None:
+            return JsonResponse({"id": None, "text": ""})
+        return JsonResponse({"id": project.pk, "text": str(project)})
 
     def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self,
@@ -1926,6 +1987,13 @@ class SampleAdmin(
                     name=f"{prefix}_change",
                 ),
             ]
+        custom_urls.append(
+            path(
+                "location-project/<int:location_pk>/",
+                self.admin_site.admin_view(self.location_project_view),
+                name="field_data_sample_location_project",
+            )
+        )
         return custom_urls + super().get_urls()
 
     def _get_accessible_sample(
