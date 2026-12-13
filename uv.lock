@@ -371,7 +371,7 @@ requires-dist = [
     { name = "django-filter", specifier = ">=26.2" },
     { name = "django-guardian", specifier = ">=3.5.2" },
     { name = "django-import-export", extras = ["xlsx"], specifier = ">=4.4.6" },
-    { name = "django-unfold", specifier = ">=0.111.0" },
+    { name = "django-unfold", specifier = ">=0.111,<0.112" },
     { name = "django-vite", specifier = ">=3.2.0" },
     { name = "djangorestframework", specifier = ">=3.18.3" },
     { name = "djangorestframework-gis", specifier = ">=1.2.1" },

@@ -1,0 +1,26 @@
+{% comment %}
+Unfold 0.111 unfold/helpers/add_link.html with one change: the add
+button carries its text, "Add sample", instead of a bare "+" with a
+tooltip, and is left out on the add form itself (#274). It takes the
+look of Unfold's add button on an empty list. See
+docs/source/development/unfold.md before upgrading Unfold.
+{% endcomment %}
+{% load i18n admin_urls %}
+
+{% if cl %}
+    {% url cl.opts|admin_urlname:"add" as add_url %}
+    {% blocktranslate with name=cl.opts.verbose_name asvar title %}Add {{ name }}{% endblocktranslate %}
+{% else %}
+    {% url opts|admin_urlname:"add" as add_url %}
+    {% blocktranslate with name=opts.verbose_name asvar title %}Add {{ name }}{% endblocktranslate %}
+{% endif %}
+
+{% if add_url and not add %}
+    {% if cl.model_admin.show_add_link or adminform.model_admin.show_add_link %}
+        <div class="flex flex-row items-center">
+            <a href="{% add_preserved_filters add_url is_popup to_field %}" class="addlink border border-primary-700 bg-primary-600 flex flex-row font-medium gap-2 items-center h-[38px] justify-center -my-1 px-3 rounded-default text-white whitespace-nowrap hover:bg-primary-600/80 dark:border-primary-500">
+                <span class="material-symbols-outlined text-white -ml-0.5 rtl:ml-0 rtl:-mr-0.5">add</span> {{ title }}
+            </a>
+        </div>
+    {% endif %}
+{% endif %}

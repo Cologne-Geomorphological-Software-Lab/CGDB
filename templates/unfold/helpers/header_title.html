@@ -1,18 +1,24 @@
-{% load i18n admin_urls %}
+{% comment %}
+Unfold 0.111 unfold/helpers/header_title.html with one change: analysis
+records have no app page of their own, so the first breadcrumb of an
+analysis page leads to the samples instead. See
+docs/source/development/unfold.md before upgrading Unfold.
+{% endcomment %}
+{% load i18n %}
 {% spaceless %}
-    {# Build a filtered list so we can skip the analysis app_list entry #}
     {% for part in parts %}
         {% if forloop.first and "/analysis" in part.link|default:"" %}
             <a href="{% url 'admin:field_data_sample_changelist' %}" class="align-middle inline-block leading-5 min-w-0 truncate tracking-tight">
                 {% trans "Samples" %}
             </a>
-            <span class="material-symbols-outlined inline-block align-middle leading-5 mx-2 text-base-400 dark:text-base-500">chevron_right</span>
+            <span class="material-symbols-outlined inline-block align-middle leading-5 mx-2 text-base-400 dark:text-base-500 rtl:-scale-x-100">chevron_right</span>
         {% else %}
-            <{% if part.link %}a href="{{ part.link }}"{% else %}span{% endif %} class="align-middle inline-block leading-5 min-w-0 truncate tracking-tight">
-                {{ part.title|capfirst }}
-            </{% if part.link %}a{% else %}span{% endif %}>
+            <{% if part.link and part.link != "" %}a href="{{ part.link }}"{% else %}span{% endif %} class="align-middle inline-block leading-5 min-w-0 truncate tracking-tight">
+            {{ part.title|capfirst }}
+            </{% if part.link %}a{% else %}span{% endif %} >
+
             {% if not forloop.last %}
-                <span class="material-symbols-outlined inline-block align-middle leading-5 mx-2 text-base-400 dark:text-base-500">chevron_right</span>
+                <span class="material-symbols-outlined inline-block align-middle leading-5 mx-2 text-base-400 dark:text-base-500 rtl:-scale-x-100">chevron_right</span>
             {% endif %}
         {% endif %}
     {% endfor %}

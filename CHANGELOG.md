@@ -177,6 +177,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   (#212, #274).
 - Add forms leave out the ID and the created and modified fields, which
   stay empty until the record is saved (#274).
+- The add button says what it adds, for example "+ Add sample", instead
+  of showing a bare "+". The add form itself no longer shows it (#274).
+- django-unfold may only move within one minor version, now 0.111.
+  Dependabot proposes its updates as a pull request of their own, and
+  `docs/source/development/unfold.md` lists the templates to compare
+  before an upgrade (#213).
 - The dashboard tiles count new records, "+24 new in the last 30 days",
   instead of showing an unlabelled percentage (#212).
 - A luminescence dating is named by its sample, laboratory ID and mineral,
@@ -229,6 +235,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Admin lists show their columns again. The list template was still a
+  copy from Unfold 0.99, whose table classes Unfold 0.111 no longer
+  ships, so every row ran from the left without columns. The copied
+  breadcrumb template is refreshed as well, the unchanged copy of the
+  page frame is removed, and the micro-XRF element maps inline uses
+  Unfold's inline class, so its `show_title` option applies (#213).
 - The sample form's project and location fields work together. Choosing
   a location fills in its project, the location search shows only
   locations of the chosen project, and choosing another project empties
