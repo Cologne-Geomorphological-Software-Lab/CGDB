@@ -114,6 +114,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `prototype` | `prototype/tests/test_admin.py` | `ProjectAdmin` member sync through `prototype.access.sync_member_permissions()` |
 | `prototype` | `prototype/tests/test_admin_project_scoping.py` | Regression tests for admin base-class MRO ordering across project-scoped admins |
 | `prototype` | `prototype/tests/test_admin_tabs.py` | The sample tab bar: hidden without a sample context, sample-scoped links with one |
+| `prototype` | `prototype/tests/test_dark_mode_contrast.py` | Contrast of the dark-mode primary shades against Unfold's dark background, and that they come from the palette |
 | `prototype` | `prototype/tests/test_unfold_overrides.py` | The copied Unfold templates match the installed minor version and are all listed; the labelled add button |
 | `prototype` | `prototype/tests/test_permission_groups.py` | `create_permission_groups()` |
 | `prototype` | `prototype/tests/test_signals.py` | `assign_permissions_to_creator` post_save signal |

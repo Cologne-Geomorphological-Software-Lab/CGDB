@@ -24,3 +24,17 @@
 .dark .dark\:text-green-400 { color: #4ade80; }
 .dark .dark\:text-red-400   { color: #f87171; }
 .dark .dark\:text-gray-400  { color: #9ca3af; }
+
+/* Dark mode: lighter primary shades for text (#339).
+   Unfold colours active and hovered items with primary-500 and badges with
+   primary-400 in dark mode. CGDB's primary-500 has 2.5:1 contrast against the
+   dark background, too little for text, so in dark mode 500 takes the value
+   of 300 and 400 the value of 200 (see prototype/unfold_settings.py).
+   :root.dark outranks the :root block Unfold writes into the page. */
+:root.dark {
+  --color-primary-400: oklch(78.0% 0.060 210);
+  --color-primary-500: oklch(70.0% 0.075 215);
+}
+
+/* The action bar puts white text on primary-500 and keeps the dark shade. */
+.dark .dark\:bg-primary-500 { background-color: oklch(46.0% 0.090 230); }

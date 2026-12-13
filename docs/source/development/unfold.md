@@ -13,6 +13,8 @@ CGDB replaces four of Unfold's templates. An override is a copy of Unfold's file
 | `unfold/helpers/add_link.html` | The add button shows its text, "Add sample", instead of a bare "+", and is left out on the add form itself. |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
 
+`static/css/styles.css` also changes two of Unfold's colour variables in dark mode: `--color-primary-500` and `--color-primary-400` take the values of the lighter palette shades 300 and 200, because Unfold colours active and hovered text with them. `prototype/tests/test_dark_mode_contrast.py` checks that these values match the palette in `prototype/unfold_settings.py` and that their contrast against the dark background is at least 4.5:1. If the palette changes, change the values in the CSS as well.
+
 `prototype/tests/test_unfold_overrides.py` fails when the installed Unfold has a different minor version than the one the overrides were checked against, and when a file in `templates/` replaces an Unfold template that is not in this table.
 
 ## Steps
