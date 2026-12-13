@@ -8,3 +8,4 @@ class GeoDataConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "geodata"
+    verbose_name = "Geodata"

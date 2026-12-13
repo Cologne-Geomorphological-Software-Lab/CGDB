@@ -34,6 +34,7 @@ class ReferenceKeyword(BaseModel):
 
     keyword = models.CharField(max_length=250, unique=True)
     keyword_ger = models.CharField(
+        verbose_name="German keyword",
         max_length=250,
         blank=True,
     )
@@ -138,6 +139,7 @@ class Reference(BaseModel):
         help_text="Select a project, provided that a unique one can be assigned to the publication.",
     )
     doi = models.URLField(
+        verbose_name="DOI",
         max_length=50,
         blank=True,
     )
@@ -168,12 +170,12 @@ class Reference(BaseModel):
     class Meta:
         """Order references newest-first, then alphabetically."""
 
+        verbose_name = "reference"
+        verbose_name_plural = "references"
         ordering = [
             "-year",
             "title",
         ]
-        verbose_name = "Reference"
-        verbose_name_plural = "References"
 
     def __str__(self) -> str:
         """Return a short citation string: 'Author (year): Title'."""

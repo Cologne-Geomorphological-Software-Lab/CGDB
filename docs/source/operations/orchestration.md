@@ -2,7 +2,7 @@
 
 CGDB includes an optional orchestration module based on [Dagster](https://dagster.io/). It runs the maintenance jobs (database backup, DuckDB export, integrity check) and is a starting point for your own pipelines: data ingestion, ETL, data quality checks or whole analysis pipelines. Adapt it to your IT environment.
 
-There is no Dagster UI or webserver in this setup, in development or in production. Maintenance jobs are started from the Django admin ("Trigger selected maintenance job(s)"), which launches the run directly through `dagster job launch` and `DefaultRunLauncher`. No `run_coordinator` is configured, so runs aren't queued or throttled. Nothing depends on a UI, and nothing listens on a network port except Django itself. To inspect run history and logs, use the `dagster` CLI (for example `dagster run list` or `dagster run logs <run-id>`) with the same `DAGSTER_HOME`, or read `MaintenanceRun.log` and `result_file` in the admin.
+There is no Dagster UI or webserver in this setup, in development or in production. Maintenance jobs are started from the Django admin ("Trigger selected maintenance job(s)"), which launches the run directly through `dagster job launch` and `DefaultRunLauncher`. No `run_coordinator` is configured, so runs aren't queued or throttled. Nothing depends on a UI, and nothing listens on a network port except Django itself. To inspect run history and logs, use the `dagster` CLI (for example `dagster run list` or `dagster run logs <run-id>`) with the same `DAGSTER_HOME`, or read `MaintenanceRun.log` and `result_file` in the admin, under Maintenance › Maintenance runs.
 
 ## Setup
 

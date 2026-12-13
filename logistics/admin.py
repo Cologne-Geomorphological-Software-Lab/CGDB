@@ -24,7 +24,7 @@ from unfold.decorators import display
 from field_data.models import CoreSection, Sample
 from prototype.access import accessible_projects, is_superuser
 from prototype.middleware import get_current_user
-from prototype.mixins import AUDIT_READONLY_FIELDS
+from prototype.mixins import AUDIT_READONLY_FIELDS, HideAuditFieldsOnAddMixin
 
 from . import order_admin  # noqa: F401  # registers OrderAdmin
 from .custody_admin import CustodyActionsMixin, CustodyHistoryInline
@@ -59,7 +59,9 @@ class ContainerCustodyInline(CustodyHistoryInline):
     fk_name = "container"
 
 
-class StorageLocationAdmin(CustodyActionsMixin, ModelAdmin):
+class StorageLocationAdmin(
+    HideAuditFieldsOnAddMixin, CustodyActionsMixin, ModelAdmin
+):
     """Admin for the register of storage places and containers."""
 
     custody_subject = "container"

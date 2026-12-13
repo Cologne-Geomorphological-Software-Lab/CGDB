@@ -45,6 +45,7 @@ from prototype.access import scope_to_accessible_projects
 from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
+    HideAuditFieldsOnAddMixin,
     HybridProjectPermissionMixin,
     NestedProjectPermissionMixin,
     ProjectBasedPermissionMixin,
@@ -267,7 +268,7 @@ class ExposureTypeAdmin(ImportExportMixin, ModelAdmin):
     list_filter_submit = True
 
 
-class DrillingMethodAdmin(ModelAdmin):
+class DrillingMethodAdmin(HideAuditFieldsOnAddMixin, ModelAdmin):
     """Admin for drilling methods; every role views, superusers edit."""
 
     change_form_show_cancel_button = True
@@ -592,6 +593,7 @@ class LocationAdminForm(django_forms.ModelForm):  # type: ignore[type-arg]
 
 
 class LocationAdmin(
+    HideAuditFieldsOnAddMixin,
     BulkTagActionMixin,
     TagFilterMixin,
     ImportExportMixin,
@@ -822,6 +824,7 @@ class LocationAdmin(
 
 
 class StudyAreaAdmin(
+    HideAuditFieldsOnAddMixin,
     ExportMixin,
     ProjectBasedPermissionMixin,
     ModelAdmin,
@@ -936,7 +939,12 @@ class SiteAdmin(
     )
 
 
-class CampaignAdmin(ExportMixin, ProjectBasedPermissionMixin, ModelAdmin):
+class CampaignAdmin(
+    HideAuditFieldsOnAddMixin,
+    ExportMixin,
+    ProjectBasedPermissionMixin,
+    ModelAdmin,
+):
     """Admin interface for Campaign records with export and project-based permissions."""
 
     save_on_top = True
@@ -1103,6 +1111,7 @@ class LayerAdminForm(django_forms.ModelForm):  # type: ignore[type-arg]
 
 
 class LayerAdmin(
+    HideAuditFieldsOnAddMixin,
     TagFilterMixin,
     ExportMixin,
     NestedProjectPermissionMixin,
@@ -1189,6 +1198,7 @@ class LayerAdmin(
 
 
 class CoreSectionAdmin(
+    HideAuditFieldsOnAddMixin,
     CustodyActionsMixin,
     ExportMixin,
     NestedProjectPermissionMixin,
@@ -1420,6 +1430,7 @@ class AnalysisFilter(DropdownFilter):
 
 
 class SampleAdmin(
+    HideAuditFieldsOnAddMixin,
     SampleOrderAccessMixin,
     AddToOrderMixin,
     CustodyActionsMixin,
@@ -2113,6 +2124,7 @@ class TagAdmin(ExportMixin, ProjectBasedPermissionMixin, ModelAdmin):
 
 
 class TransectAdmin(
+    HideAuditFieldsOnAddMixin,
     ExportMixin,
     NestedProjectPermissionMixin,
     ModelAdmin,

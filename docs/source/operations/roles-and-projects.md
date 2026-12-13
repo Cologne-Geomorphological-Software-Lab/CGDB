@@ -43,7 +43,7 @@ Each location has a short code for labels, made of upper-case letters and digits
 
 ## Drilling methods and core sections
 
-Drilling methods (admin: Field Data › Drilling Methods) are a list that superusers maintain; no entries ship with CGDB. Every role sees them and can choose them on a borehole. A method that cannot drill with a closed liner does not allow "Liner" on the borehole.
+Drilling methods (admin: Field data › Drilling methods) are a list that superusers maintain; no entries ship with CGDB. Every role sees them and can choose them on a borehole. A method that cannot drill with a closed liner does not allow "Liner" on the borehole.
 
 Core sections are the kept parts of a borehole's core. They belong to the borehole's project: members see and edit them like the borehole's layers, and the "Field Data" domain group includes them. A sample taken in the field keeps pointing to its location only; a sample taken later from kept core material also points to its section.
 

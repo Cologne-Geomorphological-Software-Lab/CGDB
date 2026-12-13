@@ -53,8 +53,8 @@ class MaintenanceRun(BaseModel):
     class Meta(BaseModel.Meta):
         """Meta options for MaintenanceRun."""
 
-        verbose_name = "Maintenance Run"
-        verbose_name_plural = "Maintenance Runs"
+        verbose_name = "maintenance run"
+        verbose_name_plural = "maintenance runs"
 
     def __str__(self) -> str:
         """Return a human-readable representation of this run."""
@@ -77,8 +77,8 @@ class IntegrityIssue(models.Model):
     class Meta:
         """Meta options for IntegrityIssue."""
 
-        verbose_name = "Integrity Issue"
-        verbose_name_plural = "Integrity Issues"
+        verbose_name = "integrity issue"
+        verbose_name_plural = "integrity issues"
         ordering = ["run", "id"]
 
     def __str__(self) -> str:
@@ -113,9 +113,9 @@ class DuckDBTableConfig(BaseModel):
     class Meta(BaseModel.Meta):
         """Meta options for DuckDBTableConfig."""
 
+        verbose_name = "DuckDB table config"
+        verbose_name_plural = "DuckDB table configs"
         unique_together = ("app_label", "model_name")
-        verbose_name = "DuckDB Table Config"
-        verbose_name_plural = "DuckDB Table Configs"
 
     def __str__(self) -> str:
         """Return a human-readable representation of this config."""

@@ -8,7 +8,7 @@ class PrototypeConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "prototype"
-    verbose_name = "Core Management"
+    verbose_name = "Projects and people"
 
     def ready(self) -> None:
         """Connect signal handlers and register system checks on startup."""

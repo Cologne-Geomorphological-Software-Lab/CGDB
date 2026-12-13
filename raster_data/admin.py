@@ -21,6 +21,7 @@ from prototype.filters import VisibleRelatedFilter
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
+    HideAuditFieldsOnAddMixin,
     ProjectBasedPermissionMixin,
 )
 
@@ -36,7 +37,9 @@ from .models import DataSource, RasterDataset, RasterScene
 _MAX_RECOMPUTE_SCENES = 500
 
 
-class RasterDataModelAdmin(CreatedUpdatedModelAdminMixin, ModelAdmin):
+class RasterDataModelAdmin(
+    HideAuditFieldsOnAddMixin, CreatedUpdatedModelAdminMixin, ModelAdmin
+):
     """Base admin for raster_data models: Unfold styling + audit fields."""
 
     readonly_fields = AUDIT_READONLY_FIELDS

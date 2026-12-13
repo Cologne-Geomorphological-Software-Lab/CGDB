@@ -8,3 +8,4 @@ class BibliographyConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "bibliography"
+    verbose_name = "Literature"

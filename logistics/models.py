@@ -750,6 +750,7 @@ class OrderItem(BaseModel):
         related_name="order_items",
     )
     external_id = models.CharField(
+        verbose_name="external ID",
         max_length=100,
         blank=True,
         help_text="The external lab's number, or the client's identifier.",

@@ -159,6 +159,26 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The admin speaks one language. Every page title ends in "CGDB" instead
+  of "Django site admin", the sidebar says "CGDB", and the dashboard is
+  called "Dashboard". Apps, models and fields have readable names in
+  sentence case: "Literature" for references, "Maintenance" for maintenance
+  runs, "Measurements" for the analysis app, "Projects and people" for
+  projects, researchers and organisations, "pollen counting", "pollen
+  taxon" and "pollen count" for the pollen models, and "ORCID iD", "ISO
+  code" or "number of bands" instead of field names. Units appear in the
+  labels, for example "age [ka]". The migrations change display names
+  only (#212, #252).
+- Dates and times are shown as ISO 8601, for example "2026-11-04 10:51",
+  in the time zone Europe/Berlin. The database keeps storing UTC. Date
+  fields no longer warn that the user is two hours ahead of the server
+  (#212, #274).
+- Add forms leave out the ID and the created and modified fields, which
+  stay empty until the record is saved (#274).
+- The dashboard tiles count new records, "+24 new in the last 30 days",
+  instead of showing an unlabelled percentage (#212).
+- A luminescence dating is named by its sample, laboratory ID and mineral,
+  for example "S-12, CLL-1, Quartz", instead of "ID-1 Unknown" (#212).
 - django-import-export is installed with its xlsx extra, which adds
   openpyxl. Besides the order export, the import and export pages of
   the admin now offer Excel files too (#364).

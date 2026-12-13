@@ -8,7 +8,7 @@ class OrchestrationConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "orchestration"
-    verbose_name = "Data Orchestration"
+    verbose_name = "Maintenance"
 
     def ready(self) -> None:
         """Connect signal handlers when the app is ready."""

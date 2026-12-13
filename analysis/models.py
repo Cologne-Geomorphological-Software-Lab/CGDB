@@ -193,6 +193,12 @@ class RawProcessing(BaseModel):
         null=True,
     )
 
+    class Meta(BaseModel.Meta):
+        """Display names of RawProcessing."""
+
+        verbose_name = "raw data processing"
+        verbose_name_plural = "raw data processing"
+
     def processed_filename(self) -> str | None:
         """Return the base filename of the processed file, or None if no file."""
         # FieldFile.__bool__ is True only when .name is set.
@@ -248,8 +254,8 @@ class Counting(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for Counting."""
 
-        verbose_name = "Counting"
-        verbose_name_plural = "Countings"
+        verbose_name = "pollen counting"
+        verbose_name_plural = "pollen countings"
 
     def __str__(self) -> str:
         """Return the associated sample as a string."""
@@ -291,8 +297,8 @@ class Pollen(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for Pollen."""
 
-        verbose_name = "Pollen"
-        verbose_name_plural = "Pollen"
+        verbose_name = "pollen taxon"
+        verbose_name_plural = "pollen taxa"
 
     def __str__(self) -> str:
         """Return the Latin name of the pollen species."""
@@ -347,8 +353,8 @@ class PollenCount(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for PollenCount."""
 
-        verbose_name = "Pollen Count"
-        verbose_name_plural = "Pollen Counts"
+        verbose_name = "pollen count"
+        verbose_name_plural = "pollen counts"
 
     def __str__(self) -> str:
         """Return a label combining counting event and pollen species."""
@@ -872,14 +878,19 @@ class LuminescenceDating(BaseModel):
     )
 
     def __str__(self) -> str:
-        """Return a label combining the laboratory ID and mineral type."""
-        mineral_str = self.mineral or "Unknown"
-        lab_id = (
-            (self.laboratory_id or f"ID-{self.pk}")
-            if self.pk
-            else (self.laboratory_id or "Unsaved")
-        )
-        return f"{lab_id} {mineral_str}"
+        """Return sample, laboratory ID and mineral, e.g. "S-12, CLL-1, Quartz".
+
+        Parts that are empty are left out (#212).
+        """
+        parts = []
+        if getattr(self, "sample_id", None) is not None:
+            parts.append(str(self.sample))
+        parts += [part for part in (self.laboratory_id, self.mineral) if part]
+        if parts:
+            return ", ".join(parts)
+        if self.pk is None:
+            return "Luminescence dating (unsaved)"
+        return f"Luminescence dating {self.pk}"
 
 
 class RadiocarbonDating(BaseModel):
@@ -914,8 +925,9 @@ class RadiocarbonDating(BaseModel):
         null=True,
     )
     lab = models.CharField(max_length=30, choices=LAB_CHOICES)
-    lab_id = models.CharField(max_length=30)
+    lab_id = models.CharField(verbose_name="lab ID", max_length=30)
     age = models.DecimalField(
+        verbose_name="age [ka]",
         max_digits=8,
         decimal_places=3,
         help_text="ka",
@@ -926,6 +938,7 @@ class RadiocarbonDating(BaseModel):
     # (2014) in 3.0 (#197): a date without its uncertainty cannot be
     # calibrated, compared or published (#194).
     age_error = models.DecimalField(
+        verbose_name="age error [ka]",
         max_digits=8,
         decimal_places=3,
         help_text="ka, uncertainty of the age as reported by the laboratory",
@@ -1258,8 +1271,8 @@ class CosmogenicNuclideDating(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for CosmogenicNuclideDating."""
 
-        verbose_name = "Cosmogenic Nuclide Dating"
-        verbose_name_plural = "Cosmogenic Nuclide Datings"
+        verbose_name = "cosmogenic nuclide dating"
+        verbose_name_plural = "cosmogenic nuclide datings"
 
 
 CLASSES = [
@@ -1459,6 +1472,12 @@ class MeasurementSeries(BaseModel):
     """
 
     datetime = models.DateTimeField()
+
+    class Meta(BaseModel.Meta):
+        """Display names of MeasurementSeries."""
+
+        verbose_name = "measurement series"
+        verbose_name_plural = "measurement series"
 
     def __str__(self) -> str:
         """Return a label with the series PK and datetime."""
@@ -1915,7 +1934,8 @@ class GrainSize(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for GrainSize."""
 
-        verbose_name_plural = "Grain size"
+        verbose_name = "grain size analysis"
+        verbose_name_plural = "grain size analyses"
 
     @classmethod
     def from_file(
@@ -1990,8 +2010,8 @@ class MicroXRFMeasurement(BaseModel):
     class Meta(BaseModel.Meta):
         """Django metadata for MicroXRFMeasurement."""
 
-        verbose_name = "MicroXRF"
-        verbose_name_plural = "MicroXRF"
+        verbose_name = "micro-XRF measurement"
+        verbose_name_plural = "micro-XRF measurements"
 
 
 class MicroXRFElementMap(BaseModel):
@@ -2082,6 +2102,12 @@ class MicroXRFElementMap(BaseModel):
         default="counts",
         help_text="Einheit (z.B. counts, ppm, %)",
     )
+
+    class Meta(BaseModel.Meta):
+        """Display names of MicroXRFElementMap."""
+
+        verbose_name = "micro-XRF element map"
+        verbose_name_plural = "micro-XRF element maps"
 
     def __str__(self) -> str:
         """Return a label with element symbol and parent measurement."""

@@ -206,12 +206,15 @@ class Researcher(BaseModel):
         ("EX", "External"),
     ]
     position = models.CharField(max_length=5, choices=POSITION_CHOICES)
-    orcid = models.CharField(max_length=50, blank=True)
+    orcid = models.CharField(
+        verbose_name="ORCID iD", max_length=50, blank=True
+    )
 
     class Meta:
         """Sort by name and keep a filled ORCID unique."""
 
-        verbose_name_plural = "Researchers"
+        verbose_name = "researcher"
+        verbose_name_plural = "researchers"
         ordering = ["family_name", "given_name"]
         constraints = [
             models.UniqueConstraint(
