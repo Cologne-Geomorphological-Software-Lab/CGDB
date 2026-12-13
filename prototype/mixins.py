@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+from django.apps import apps
 from django.core.exceptions import FieldDoesNotExist, PermissionDenied
 from django.db.models import CharField, Q, QuerySet
 from guardian.shortcuts import get_objects_for_user
@@ -167,6 +168,28 @@ def _project_scoped_queryset(
     return allowed.distinct()
 
 
+REFUSED_PROJECT = (
+    "You may not add records to this project. Choose a project in which"
+    " you may add data."
+)
+
+
+def explain_refused_project(
+    formfield: ModelChoiceField | None,
+) -> ModelChoiceField | None:
+    """Say why a project was refused, instead of "Select a valid choice".
+
+    The project fields offer only projects the user may add to; a choice
+    outside them is a question of rights, not a typing error (#270).
+    """
+    if (
+        formfield is not None
+        and getattr(formfield.queryset, "model", None) is Project
+    ):
+        formfield.error_messages["invalid_choice"] = REFUSED_PROJECT
+    return formfield
+
+
 class CreatedUpdatedModelAdminMixin(_AdminBase):
     """Sets created_by and updated_by on save. Use as a base for admin classes that manage BaseModel objects."""
 
@@ -218,6 +241,51 @@ class VisibleChoicesMixin(_AdminBase):
                 )
             )
         return related_model._default_manager.filter(visible)
+
+    def get_search_results(
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet,
+        search_term: str,
+    ) -> tuple[QuerySet, bool]:
+        """Offer in an autocomplete only what the asking field accepts.
+
+        The autocomplete searches this admin's records, but the form that
+        asks validates against its own field's queryset, which can be
+        narrower: a sample's project field takes only projects the user may
+        add to. Offering more led to "Select a valid choice" (#270).
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        accepted = self._accepted_by_asking_field(request)
+        if accepted is not None:
+            queryset = queryset.filter(pk__in=accepted.values("pk"))
+        return queryset, may_have_duplicates
+
+    def _accepted_by_asking_field(
+        self, request: AuthenticatedHttpRequest
+    ) -> QuerySet | None:
+        """The choices of the form field behind an autocomplete request.
+
+        None for any other request, and for fields whose admin is unknown,
+        such as those of inlines without an admin of their own.
+        """
+        match = request.resolver_match
+        if match is None or match.url_name != "autocomplete":
+            return None
+        try:
+            model = apps.get_model(
+                request.GET["app_label"], request.GET["model_name"]
+            )
+            field = model._meta.get_field(request.GET["field_name"])
+        except (KeyError, LookupError, FieldDoesNotExist):
+            return None
+        source_admin = self.admin_site._registry.get(model)
+        if source_admin is None or not field.is_relation:
+            return None
+        formfield = source_admin.formfield_for_dbfield(field, request)
+        return getattr(formfield, "queryset", None)
 
     def formfield_for_foreignkey(
         self,
@@ -285,7 +353,9 @@ class ProjectBasedPermissionMixin(VisibleChoicesMixin):
             kwargs["queryset"] = _project_scoped_queryset(
                 request, self.model, "project", Project, "pk"
             )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        return explain_refused_project(
+            super().formfield_for_foreignkey(db_field, request, **kwargs)
+        )
 
     def has_add_permission(self, request: AuthenticatedHttpRequest) -> bool:
         """Allow add only when the user has add_project permission on at least one project."""
@@ -765,7 +835,9 @@ class HybridProjectPermissionMixin(VisibleChoicesMixin):
             kwargs["queryset"] = _project_scoped_queryset(
                 request, self.model, "project", Project, "pk"
             )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        return explain_refused_project(
+            super().formfield_for_foreignkey(db_field, request, **kwargs)
+        )
 
     def has_add_permission(self, request: AuthenticatedHttpRequest) -> bool:
         """Allow add with add_project on a project, or with an open order.

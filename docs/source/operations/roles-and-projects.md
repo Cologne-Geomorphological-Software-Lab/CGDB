@@ -13,6 +13,8 @@ Project members are managed on the project's admin page. Only project members wi
 
 Literature locations (`data_source="literature"`) belong to no project and are visible to every authenticated user.
 
+A project field in a form, and the search behind it, offers only projects in which the user may add data. Projects the user can only view appear in the lists but not as a choice. On the sample form, choosing a location fills in its project, the location search shows only locations of the chosen project, and choosing another project empties a location of a different project.
+
 ## People and user accounts
 
 A researcher is a person who appears in the data: as project lead, as the person who processed a sample or ran a measurement, or as head of a research group. A user account is something else: the login of someone who works in CGDB. A researcher needs a user account only if that person logs in. External partners, former staff and co-authors from other institutes are entered as researchers without one.
