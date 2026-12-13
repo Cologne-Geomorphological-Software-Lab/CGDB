@@ -121,3 +121,18 @@ A sample has three separate states, each shown as a column with a filter in the 
 - The custody status says where the sample is (see Custody history).
 
 The "Analyses" column lists the analysis types a sample has, such as GS for grain size or OSL for luminescence. A label is orange when at least one of its measurements has no raw data attached; the filter "Raw data missing" lists those samples.
+
+## Start page
+
+The admin start page shows first what is waiting for the user. Each count opens the list of the records it counts, so the number on the start page and the length of the list agree.
+
+- "Needs attention" shows only counts above zero:
+  - every user: samples without analysis, and luminescence and radiocarbon ages whose data quality is "pending review", in the projects they can see;
+  - the user's own samples that are still drafts;
+  - for the role "Principal Investigator": reviewed samples in the projects they are members of, waiting for acceptance;
+  - for superusers: the findings of the last integrity check and the maintenance runs that failed in the last 30 days.
+- "My orders" needs a researcher linked to the user account. It lists the open orders whose responsible researcher or assignee that researcher is, with due date, progress and, for outgoing orders, how many samples are at the external lab. Overdue orders come first. Principal investigators also see the open orders that hold samples of their projects, with the assignees. Student assistants with access through an order find their work here.
+- "Project progress" shows for each active project the user can see how many samples are measured, reviewed and accepted. Rejected and archived samples are left out.
+- "Overview" has the totals of projects, locations, samples and measurements with the new records of the last 30 days (samples and measurements include those of the user's open orders), the new samples and measurements per month, and the locations by type and by data source.
+
+A viewer sees counts and totals only for the projects they are a member of; the draft and acceptance counts stay empty for them.

@@ -156,6 +156,18 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   matched items done. The order list shows how many items are still open.
   An order can be completed only when none is open; set the remaining
   items to done, failed or not measurable first (#365).
+- The start page shows what needs doing. "Needs attention" counts the
+  user's own draft samples, reviewed samples waiting for acceptance in the
+  projects a PI leads, samples without analysis, luminescence and
+  radiocarbon ages pending review, and for superusers the findings of the
+  last integrity check and failed maintenance runs. Each count opens the
+  list of those records. "My orders" lists the open orders the user runs
+  or works on, with due date, progress and the samples still at an
+  external lab, overdue ones first; PIs also see open orders that hold
+  samples of their projects. "Project progress" shows for each active
+  project how many samples are measured, reviewed and accepted (#218,
+  #366).
+- The luminescence and radiocarbon lists filter by data quality.
 
 ### Changed
 
@@ -243,9 +255,16 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   label …"; replace the IDs with labels. Exports of luminescence,
   radiocarbon and grain size data have a project column next to the
   sample (#246).
+- The totals on the start page link to their lists and count the new
+  records of the last 30 days. The measurement total counts every analysis
+  type, including cosmogenic nuclides, micro-XRF and pollen counts, and the
+  sample and measurement totals include the samples of the user's open
+  orders, as the lists do. One chart shows new samples and measurements
+  per month instead of three.
 
 ### Removed
 
+- The period switch and the "About CGDB" card on the start page.
 - The basemaps CartoDB Light and Dark, which only showed an "API key
   required" tile, and Google Satellite, whose tile address is not a public
   API. Esri satellite imagery now goes up to zoom 19 and names its sources

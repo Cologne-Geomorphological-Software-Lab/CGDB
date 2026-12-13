@@ -44,8 +44,8 @@ pytest analysis/tests/
 
 # A single file, class or test
 pytest analysis/tests/test_luminescence.py
-pytest prototype/tests/test_views.py::StatDataStructureTest
-pytest prototype/tests/test_views.py::StatDataStructureTest::test_project_count_reflects_db
+pytest prototype/tests/test_dashboard.py::NeedsAttentionTest
+pytest prototype/tests/test_dashboard.py::NeedsAttentionTest::test_researcher_sees_own_drafts_only
 
 # Verbose output, print/logging output, stop at the first failure
 pytest -v
@@ -107,7 +107,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 |---|---|---|
 | `prototype` | `prototype/tests/test_models.py` | `Researcher`, `ResearchGroup`, `Project`, `Country`, `Province` models, `BaseModel.save()` audit trail (`created_by`/`updated_by`) |
 | `prototype` | `prototype/tests/test_mixins.py` | All admin permission mixins (`ProjectBased`, `Nested`, `Hybrid`, `Guardian`, `CreatedUpdated`) |
-| `prototype` | `prototype/tests/test_views.py` | `stat_data()`, `_build_monthly_performance()`, `dashboard_callback()` |
+| `prototype` | `prototype/tests/test_dashboard.py` | Start page: needs attention, my orders, project progress and totals per role, links that list the counted records, project scoping, a fixed number of queries, CSS classes present in the served stylesheets |
 | `prototype` | `prototype/tests/test_map_views.py` | `/map/` dashboard and the `LocationViewSet.map` GeoJSON action (structure, permission filtering, geometry exclusion); names of the map controls, layers panel instead of sidebar, basemaps without CARTO and Google |
 | `prototype` | `prototype/tests/test_api_permissions.py` | `IsProjectMember` and the `ProjectPathPermission` family (`SampleScoped`, `CountingScoped`, `MeasurementScoped`, `RawMeasurementScoped`) |
 | `prototype` | `prototype/tests/test_middleware.py` | `CurrentUserMiddleware` thread-local request-user tracking |

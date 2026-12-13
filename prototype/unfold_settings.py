@@ -199,7 +199,7 @@ UNFOLD = {
         "light": lambda _: static("assets/cgdb-icon-512.png"),
         "dark": lambda _: static("assets/cgdb-icon-512.png"),
     },
-    "DASHBOARD_CALLBACK": "prototype.views.dashboard_callback",
+    "DASHBOARD_CALLBACK": "prototype.dashboard.dashboard_callback",
     "SITE_FAVICONS": [
         {
             "rel": "icon",

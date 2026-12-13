@@ -1,0 +1,25 @@
+{% load i18n unfold %}
+{# Needs attention (#218): counts that link to the records behind them. #}
+<section aria-labelledby="dashboard-attention">
+    <h2 id="dashboard-attention" class="font-semibold mb-4 text-font-important-light text-lg dark:text-font-important-dark">{% trans "Needs attention" %}</h2>
+    {% if attention %}
+        <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            {% for item in attention %}
+                {% component "unfold/components/card.html" with href=item.url %}
+                    {% component "unfold/components/text.html" %}
+                        {{ item.label }}
+                    {% endcomponent %}
+                    {% component "unfold/components/title.html" %}
+                        {{ item.count }}
+                    {% endcomponent %}
+                {% endcomponent %}
+            {% endfor %}
+        </div>
+    {% else %}
+        {% component "unfold/components/card.html" %}
+            {% component "unfold/components/text.html" %}
+                {% trans "Nothing needs attention." %}
+            {% endcomponent %}
+        {% endcomponent %}
+    {% endif %}
+</section>

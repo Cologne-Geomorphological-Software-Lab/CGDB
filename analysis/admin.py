@@ -23,7 +23,10 @@ from import_export import resources
 from import_export.admin import ExportMixin, ImportExportMixin
 from PIL import Image
 from unfold.admin import ModelAdmin, TabularInline
-from unfold.contrib.filters.admin import RelatedDropdownFilter
+from unfold.contrib.filters.admin import (
+    ChoicesDropdownFilter,
+    RelatedDropdownFilter,
+)
 from unfold.decorators import display
 
 from logistics.lab_results import OrderMatchImportMixin
@@ -693,6 +696,10 @@ class LuminescenceDatingAdmin(
         "total_dose_rate",
         "paleodose",
     ]
+    # The dashboard links here for ages pending review (#218).
+    list_filter = [("data_quality", ChoicesDropdownFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
 
     raw_id_fields = ["sample", "raw_data"]
 
@@ -841,6 +848,10 @@ class RadiocarbonDatingAdmin(
     raw_id_fields = ["sample"]
     list_fullwidth = True
     list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
+    # The dashboard links here for ages pending review (#218).
+    list_filter = [("data_quality", ChoicesDropdownFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     ordering = ["-id"]
 
 

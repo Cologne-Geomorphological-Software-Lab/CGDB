@@ -1,0 +1,27 @@
+{% load i18n unfold %}
+{# Project progress (#218): how far the samples of each active project got. #}
+{% if progress %}
+    <section aria-labelledby="dashboard-progress">
+        <h2 id="dashboard-progress" class="font-semibold mb-4 text-font-important-light text-lg dark:text-font-important-dark">{% trans "Project progress" %}</h2>
+        <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {% for project in progress %}
+                {% component "unfold/components/card.html" with title=project.label description=project.title href=project.url %}
+                    {% if project.total %}
+                        <div class="flex flex-col gap-4">
+                            {% component "unfold/components/text.html" %}
+                                {% blocktrans count counter=project.total %}{{ counter }} sample{% plural %}{{ counter }} samples{% endblocktrans %}
+                            {% endcomponent %}
+                            {% for stage in project.stages %}
+                                {% component "unfold/components/progress.html" with title=stage.title description=stage.description value=stage.value %}{% endcomponent %}
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        {% component "unfold/components/text.html" %}
+                            {% trans "No samples yet." %}
+                        {% endcomponent %}
+                    {% endif %}
+                {% endcomponent %}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}

@@ -1,0 +1,55 @@
+{% load i18n unfold %}
+{# Overview: totals, activity over 12 months, location types, data source. #}
+<section aria-labelledby="dashboard-overview" class="flex flex-col gap-6">
+    <h2 id="dashboard-overview" class="font-semibold text-font-important-light text-lg dark:text-font-important-dark">{% trans "Overview" %}</h2>
+
+    <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        {% for tile in tiles %}
+            {% if tile.url %}
+                {% component "unfold/components/card.html" with href=tile.url footer=tile.footer %}
+                    {% component "unfold/components/text.html" %}{{ tile.title }}{% endcomponent %}
+                    {% component "unfold/components/title.html" %}{{ tile.metric }}{% endcomponent %}
+                {% endcomponent %}
+            {% else %}
+                {% component "unfold/components/card.html" with footer=tile.footer %}
+                    {% component "unfold/components/text.html" %}{{ tile.title }}{% endcomponent %}
+                    {% component "unfold/components/title.html" %}{{ tile.metric }}{% endcomponent %}
+                {% endcomponent %}
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        {% component "unfold/components/card.html" with class="lg:col-span-2" title=_("New samples and measurements per month") %}
+            {# Unfold hides the Chart.js legend; custom options would replace all its defaults, so the legend is plain HTML. #}
+            <ul class="flex flex-row gap-6 mb-4 text-sm" aria-label="{% trans 'Legend' %}">
+                <li class="flex flex-row items-center gap-2"><span class="border-primary-500 border-t-2 w-4" aria-hidden="true"></span>{% trans "Samples" %}</li>
+                <li class="flex flex-row items-center gap-2"><span class="border-dashed border-primary-300 border-t-2 w-4" aria-hidden="true"></span>{% trans "Measurements" %}</li>
+            </ul>
+            {% component "unfold/components/chart/line.html" with data=activity_chart height=240 %}{% endcomponent %}
+        {% endcomponent %}
+
+        <div class="flex flex-col gap-6">
+            {% component "unfold/components/card.html" with title=_("Locations by type") %}
+                <div class="flex flex-col gap-4">
+                    {% for entry in location_types %}
+                        {% component "unfold/components/progress.html" with title=entry.title description=entry.description value=entry.value %}{% endcomponent %}
+                    {% empty %}
+                        {% component "unfold/components/text.html" %}{% trans "No locations yet." %}{% endcomponent %}
+                    {% endfor %}
+                </div>
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title=_("Locations by data source") %}
+                <dl class="flex flex-col gap-2 text-sm">
+                    {% for label, count in data_source %}
+                        <div class="flex flex-row items-center">
+                            <dt>{{ label }}</dt>
+                            <dd class="font-semibold ml-auto tabular-nums text-font-important-light dark:text-font-important-dark">{{ count }}</dd>
+                        </div>
+                    {% endfor %}
+                </dl>
+            {% endcomponent %}
+        </div>
+    </div>
+</section>

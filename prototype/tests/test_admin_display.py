@@ -17,7 +17,7 @@ from django.utils import formats
 
 from field_data.models import Country, Location
 from prototype.models import Project
-from prototype.views import _footer
+from prototype.dashboard import _footer
 
 
 class _AdminSetup(TestCase):
@@ -98,11 +98,11 @@ class FooterTest(TestCase):
     """The dashboard tiles count new records."""
 
     def test_footer_counts(self) -> None:
-        self.assertIn("+24 new", _footer(24, 30))
-        self.assertIn("last 30 days", _footer(24, 30))
+        self.assertIn("+24 new", _footer(24))
+        self.assertIn("last 30 days", _footer(24))
 
     def test_footer_without_new_records(self) -> None:
-        self.assertIn("No new entries", _footer(0, 30))
+        self.assertIn("None new", _footer(0))
 
 
 class AddFormTest(_AdminSetup):
