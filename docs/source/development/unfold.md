@@ -1,6 +1,6 @@
 # Upgrading Unfold
 
-The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Unfold is still at 0.x and changes settings, options and template markup between minor versions. `pyproject.toml` therefore allows only one minor version, for example `django-unfold>=0.111,<0.112`. Dependabot proposes Unfold updates as a pull request of their own, outside the weekly group of Python updates.
+The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Unfold is still at 0.x and changes settings, options and template markup between minor versions. `pyproject.toml` therefore allows only one minor version, for example `django-unfold>=0.112,<0.113`. Dependabot proposes Unfold updates as a pull request of their own, outside the weekly group of Python updates.
 
 ## Template overrides
 

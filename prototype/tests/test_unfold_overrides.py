@@ -21,7 +21,7 @@ from analysis.admin import MicroXRFElementInline
 from field_data.models import Sample
 from prototype.models import Project
 
-UNFOLD_CHECKED = "0.111"
+UNFOLD_CHECKED = "0.112"
 
 OVERRIDES = {
     "admin/change_list_results.html",
