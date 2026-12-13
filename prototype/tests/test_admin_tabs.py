@@ -40,7 +40,12 @@ class SampleTabsTest(TestCase):
         assert isinstance(site, UnfoldAdminSite)
         request = RequestFactory().get(path)
         request.user = self.superuser
-        (tab,) = site.get_tabs_list(request)
+        # The sample tabs; UNFOLD["TABS"] also holds the maintenance run tabs.
+        (tab,) = [
+            tab
+            for tab in site.get_tabs_list(request)
+            if {"name": "field_data.sample", "detail": True} in tab["models"]
+        ]
         return tab["items"]
 
     def test_no_tabs_without_a_sample(self):

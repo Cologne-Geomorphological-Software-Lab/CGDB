@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib import admin, messages
 from django.db.models import Count
-from django.http import Http404
+from django.http import Http404, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -35,6 +35,29 @@ if TYPE_CHECKING:
     from django.urls import URLPattern
 
     from prototype.mixins import AuthenticatedHttpRequest
+
+# The list of runs opens on the runs still to watch (#190). The tabs in
+# UNFOLD["TABS"] link to these filters.
+OPEN_STATUSES = ("pending", "running")
+FINISHED_STATUSES = ("success", "failed")
+
+
+def status_filter(statuses: tuple[str, ...]) -> str:
+    """The changelist query string for runs in *statuses*."""
+    return "status__in=" + ",".join(statuses)
+
+
+def _dagster_runs_here() -> bool:
+    """Whether this machine can launch maintenance jobs through Dagster.
+
+    Not on Windows (#250). Every Dagster process opens its SQLite run
+    storage before it imports CGDB, so Python's own sqlite3.dll is loaded
+    first. GDAL from OSGeo4W then binds to that older DLL instead of its
+    own and fails with WinError 127. CGDB runs on Linux, where Python and
+    GDAL share the system's libsqlite3.
+    """
+    return os.name != "nt"
+
 
 # Maps check_type to (app_label, model_name) for admin change-page links
 _CHECK_TYPE_MODEL_MAP: dict[str, tuple[str, str]] = {
@@ -341,6 +364,22 @@ class MaintenanceRunAdmin(
             return format_html('<a href="{}" download>Download</a>', url)
         return "—"
 
+    def changelist_view(
+        self,
+        request: AuthenticatedHttpRequest,
+        extra_context: dict[str, object] | None = None,
+    ) -> HttpResponseBase:
+        """Open on the pending and running runs unless a status is chosen."""
+        if (
+            request.method == "GET"
+            and self.has_view_permission(request)
+            and not any(key.startswith("status") for key in request.GET)
+        ):
+            query = request.GET.copy()
+            query.setlist("status__in", [",".join(OPEN_STATUSES)])
+            return HttpResponseRedirect(f"{request.path}?{query.urlencode()}")
+        return super().changelist_view(request, extra_context)
+
     def get_urls(self) -> list[URLPattern]:
         """Add a superuser-gated download route alongside the default admin URLs."""
         custom_urls = [
@@ -386,6 +425,11 @@ class MaintenanceRunAdmin(
             )
             return
 
+        if not _dagster_runs_here():
+            self._explain_no_dagster(
+                request, queryset.filter(status="pending")
+            )
+            return
         results = [
             _run_one_maintenance_job(run)
             for run in queryset.filter(status="pending")
@@ -393,6 +437,25 @@ class MaintenanceRunAdmin(
         triggered = sum(results)
         failed = len(results) - triggered
         self._report_trigger_results(request, triggered, failed)
+
+    def _explain_no_dagster(
+        self, request: AuthenticatedHttpRequest, pending: QuerySet
+    ) -> None:
+        """Leave the runs pending and name the command that runs each one."""
+        commands = [
+            f"python manage.py run_maintenance_job {run.job_type}"
+            f" --run-id {run.pk}"
+            for run in pending
+        ]
+        message = (
+            "Maintenance jobs start through Dagster, which does not run on"
+            " Windows. The runs stay pending."
+        )
+        if commands:
+            message += " Run them in a terminal instead: " + "; ".join(
+                commands
+            )
+        self.message_user(request, message, messages.WARNING)
 
     def _report_trigger_results(
         self, request: AuthenticatedHttpRequest, triggered: int, failed: int

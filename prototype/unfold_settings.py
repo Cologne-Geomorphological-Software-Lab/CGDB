@@ -10,6 +10,8 @@ from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from django.http import HttpRequest
 
 _UNSET = object()
@@ -155,6 +157,30 @@ def _cosmogenic_link(request: HttpRequest) -> str:
             args=[pk],
         )
     return reverse("admin:analysis_cosmogenicnuclidedating_changelist")
+
+
+def _maintenance_runs_link(group: str) -> Callable[[HttpRequest], str]:
+    """Link to the maintenance runs of one tab: open, finished or all (#190).
+
+    Imported at request time: the settings load before the apps.
+    """
+
+    def link(_request: HttpRequest) -> str:
+        from orchestration.admin import (
+            FINISHED_STATUSES,
+            OPEN_STATUSES,
+            status_filter,
+        )
+
+        statuses = {
+            "open": OPEN_STATUSES,
+            "finished": FINISHED_STATUSES,
+            "all": OPEN_STATUSES + FINISHED_STATUSES,
+        }[group]
+        changelist = reverse("admin:orchestration_maintenancerun_changelist")
+        return f"{changelist}?{status_filter(statuses)}"
+
+    return link
 
 
 UNFOLD = {
@@ -518,6 +544,23 @@ UNFOLD = {
         ],
     },
     "TABS": [
+        {
+            "models": ["orchestration.maintenancerun"],
+            "items": [
+                {
+                    "title": _("Open"),
+                    "link": _maintenance_runs_link("open"),
+                },
+                {
+                    "title": _("Finished"),
+                    "link": _maintenance_runs_link("finished"),
+                },
+                {
+                    "title": _("All"),
+                    "link": _maintenance_runs_link("all"),
+                },
+            ],
+        },
         {
             "models": [
                 # Sample changeform
