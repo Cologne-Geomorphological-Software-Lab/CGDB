@@ -12,12 +12,14 @@ To see it without installing anything but Docker, start with the [demo](getting-
 
 getting-started/demo
 getting-started/installation
+getting-started/workflows
 ```
 
 ```{toctree}
 :maxdepth: 2
 :caption: Operations
 
+operations/architecture
 operations/deployment
 operations/roles-and-projects
 operations/protected-files

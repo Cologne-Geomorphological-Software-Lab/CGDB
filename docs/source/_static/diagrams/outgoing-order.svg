@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="696" height="616" viewBox="0 0 696 616" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="outgoing-order-title outgoing-order-desc" id="outgoing-order-root">
+<title id="outgoing-order-title">Outgoing order to an external lab</title>
+<desc id="outgoing-order-desc">The project team ships samples to an external lab, stores the lab numbers, records the returned material, imports the results and completes the order.</desc>
+<defs>
+      <style>#outgoing-order-root .diagram-container { width:100%;overflow-x:auto }
+      @media print {
+#outgoing-order-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="outgoing-order-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a6069"/></marker>
+<marker id="outgoing-order-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#056180"/></marker>
+<marker id="outgoing-order-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4a6069" stroke-width="1.2"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f9fa"/>
+<text x="182" y="36" fill="#566a73" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Your institution, in CGDB</text>
+<text x="514" y="36" fill="#566a73" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">External lab</text>
+<line x1="348" y1="16" x2="348" y2="600" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<line x1="16" y1="52" x2="680" y2="52" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<line x1="182" y1="124" x2="182" y2="148" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<path d="M 298,174 L 506,174 Q 514,174 514,182 L 514,224" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<path d="M 398,250 L 190,250 Q 182,250 182,258 L 182,300" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="514" y1="276" x2="514" y2="300" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="514" y1="352" x2="514" y2="376" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="398" y1="402" x2="298" y2="402" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="182" y1="352" x2="182" y2="376" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="182" y1="428" x2="182" y2="452" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<line x1="182" y1="504" x2="182" y2="528" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#outgoing-order-arrow)"/>
+<rect x="220" y="228" width="56" height="16" fill="#f6f9fa"/>
+<text x="248" y="240" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">numbers</text>
+<rect x="66" y="72" width="232" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="182" y="95" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Create the order</text>
+<text x="182" y="111" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">add samples, name the lab</text>
+<rect x="66" y="148" width="232" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="182" y="171" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Ship samples</text>
+<text x="182" y="187" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">custody: at external organisation</text>
+<rect x="398" y="224" width="232" height="52" rx="6" fill="#eff3f4" stroke="#8b989e" stroke-width="1"/>
+<text x="514" y="247" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Number the samples</text>
+<text x="514" y="263" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">with the lab&#x27;s own numbers</text>
+<rect x="66" y="300" width="232" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="182" y="323" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Set lab numbers</text>
+<text x="182" y="339" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">paste identifier and number</text>
+<rect x="398" y="300" width="232" height="52" rx="6" fill="#eff3f4" stroke="#8b989e" stroke-width="1"/>
+<text x="514" y="330.5" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Measure</text>
+<rect x="398" y="376" width="232" height="52" rx="6" fill="#eff3f4" stroke="#8b989e" stroke-width="1"/>
+<text x="514" y="406.5" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Send back material and results</text>
+<rect x="66" y="376" width="232" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="182" y="399" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Record returned material</text>
+<text x="182" y="415" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">custody: in storage</text>
+<rect x="66" y="452" width="232" height="52" rx="6" fill="#e3eef2" stroke="#056180" stroke-width="1"/>
+<text x="182" y="475" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Import the results</text>
+<text x="182" y="491" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">matched by lab number</text>
+<rect x="66" y="528" width="232" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="182" y="551" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Complete the order</text>
+<text x="182" y="567" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">when no item is open</text>
+</svg>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="696" height="560" viewBox="0 0 696 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="maintenance-run-title maintenance-run-desc" id="maintenance-run-root">
+<title id="maintenance-run-title">Sequence of a maintenance run</title>
+<desc id="maintenance-run-desc">A superuser triggers a run in the admin, Django launches a Dagster job, and the daemon writes the final status and log to the run record.</desc>
+<defs>
+      <style>#maintenance-run-root .diagram-container { width:100%;overflow-x:auto }
+      @media print {
+#maintenance-run-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="maintenance-run-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a6069"/></marker>
+<marker id="maintenance-run-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#056180"/></marker>
+<marker id="maintenance-run-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4a6069" stroke-width="1.2"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f9fa"/>
+<line x1="72" y1="68" x2="72" y2="544" stroke="#10242f" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.28"/>
+<line x1="210" y1="68" x2="210" y2="544" stroke="#10242f" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.28"/>
+<line x1="348" y1="68" x2="348" y2="544" stroke="#10242f" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.28"/>
+<line x1="486" y1="68" x2="486" y2="544" stroke="#10242f" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.28"/>
+<line x1="624" y1="68" x2="624" y2="544" stroke="#10242f" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.28"/>
+<rect x="206" y="108" width="8" height="128" fill="#dfe6e9" stroke="#4a6069" stroke-width="0.8"/>
+<rect x="482" y="188" width="8" height="200" fill="#dfe6e9" stroke="#4a6069" stroke-width="0.8"/>
+<rect x="620" y="388" width="8" height="48" fill="#dfe6e9" stroke="#4a6069" stroke-width="0.8"/>
+<rect x="206" y="476" width="8" height="48" fill="#dfe6e9" stroke="#4a6069" stroke-width="0.8"/>
+<line x1="76" y1="108" x2="206" y2="108" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="214" y1="148" x2="344" y2="148" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="214" y1="188" x2="482" y2="188" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#maintenance-run-arrow-open)"/>
+<line x1="206" y1="228" x2="76" y2="228" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="482" y1="268" x2="352" y2="268" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<path d="M 490,300 L 514,300 Q 522,300 522,308 L 522,316 Q 522,324 514,324 L 490,324" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="482" y1="356" x2="352" y2="356" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="490" y1="388" x2="620" y2="388" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#maintenance-run-arrow-open)"/>
+<line x1="620" y1="428" x2="352" y2="428" fill="none" stroke="#056180" stroke-width="1.2" marker-end="url(#maintenance-run-arrow-accent)"/>
+<line x1="76" y1="476" x2="206" y2="476" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#maintenance-run-arrow)"/>
+<line x1="206" y1="516" x2="76" y2="516" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#maintenance-run-arrow)"/>
+<rect x="87" y="86" width="108" height="16" fill="#f6f9fa"/>
+<text x="141" y="98" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">trigger the run</text>
+<rect x="225" y="126" width="108" height="16" fill="#f6f9fa"/>
+<text x="279" y="138" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">status: running</text>
+<rect x="229" y="166" width="100" height="16" fill="#f6f9fa"/>
+<text x="279" y="178" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">launch the job</text>
+<rect x="95" y="206" width="92" height="16" fill="#f6f9fa"/>
+<text x="141" y="218" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">job submitted</text>
+<rect x="371" y="246" width="92" height="16" fill="#f6f9fa"/>
+<text x="417" y="258" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">read the data</text>
+<rect x="530" y="304" width="76" height="16" fill="#f6f9fa"/>
+<text x="568" y="316" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">write file</text>
+<rect x="371" y="334" width="92" height="16" fill="#f6f9fa"/>
+<text x="417" y="346" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">link the file</text>
+<rect x="511" y="366" width="88" height="16" fill="#f6f9fa"/>
+<text x="555" y="378" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">run finished</text>
+<rect x="367" y="406" width="100" height="16" fill="#f6f9fa"/>
+<text x="417" y="418" fill="#056180" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">status and log</text>
+<rect x="97" y="454" width="88" height="16" fill="#f6f9fa"/>
+<text x="141" y="466" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">open the run</text>
+<rect x="97" y="494" width="88" height="16" fill="#f6f9fa"/>
+<text x="141" y="506" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">log and file</text>
+<rect x="14" y="16" width="116" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="72" y="39" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Superuser</text>
+<text x="72" y="55" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">browser</text>
+<rect x="152" y="16" width="116" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="210" y="39" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Django admin</text>
+<text x="210" y="55" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">web process</text>
+<rect x="290" y="16" width="116" height="52" rx="6" fill="#eaeff1" stroke="#4a6069" stroke-width="1"/>
+<text x="348" y="39" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Database</text>
+<text x="348" y="55" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">run record</text>
+<rect x="428" y="16" width="116" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="486" y="39" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Dagster job</text>
+<text x="486" y="55" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">own process</text>
+<rect x="566" y="16" width="116" height="52" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="624" y="39" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Daemon</text>
+<text x="624" y="55" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">dagster-daemon</text>
+</svg>
