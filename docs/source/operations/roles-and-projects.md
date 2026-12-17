@@ -84,6 +84,11 @@ The role "Researcher" without any project grants no access to project data. Lite
 
 ### Service orders
 
+```{figure} ../_static/diagrams/service-order.svg
+:alt: The lab creates the order and receives the samples the client sends. The assignees prepare and measure them. The lab exports the results for the client, returns the samples and completes the order.
+:width: 696px
+```
+
 Labs measure samples for clients at other institutions. Such an incoming service order names the lab that does the work, a research group with a head, and the client. The client is a researcher with the position "External" and an organisation, and needs no user account; the order takes the client's organisation unless another one is given. Set the head on each lab's research group before its first service order.
 
 When the order is saved without a project, CGDB creates a service project for it: one per order, never public, led by the head of the lab, with the head and the responsible person as members if they have a login. Student assistants work on its samples as assignees of the order. Because each order has its own project, a client can send "S1" again in a later order without a clash, and the identifiers stay as the client wrote them.
@@ -97,6 +102,13 @@ Three actions on the order list handle the rest:
 The order list filters by client and by lab, so repeat orders of a client are easy to find.
 
 ### Outgoing orders
+
+The diagram shows one order from start to end. Material and results can also come back separately.
+
+```{figure} ../_static/diagrams/outgoing-order.svg
+:alt: Your institution creates the order and ships the samples. The external lab numbers and measures them and sends back material and results. Your institution sets the lab numbers, records the returned material, imports the results and completes the order.
+:width: 696px
+```
 
 An outgoing order sends samples to an external lab for a measurement CGDB cannot do in house, for example a radiocarbon date. Three actions on the order list follow the samples there and back:
 

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="696" height="520" viewBox="0 0 696 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc" id="architecture-root">
+<title id="architecture-title">CGDB system architecture</title>
+<desc id="architecture-desc">Browsers and scripts reach Django through a web server; Django uses the database and the protected files and starts Dagster jobs, which use the database and write result files.</desc>
+<defs>
+      <style>#architecture-root .diagram-container { width:100%;overflow-x:auto }
+      @media print {
+#architecture-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="architecture-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a6069"/></marker>
+<marker id="architecture-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#056180"/></marker>
+<marker id="architecture-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4a6069" stroke-width="1.2"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f9fa"/>
+<rect x="16" y="232" width="664" height="112" rx="8" fill="#10242f" stroke="#10242f" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.18"/>
+<text x="28" y="250" fill="#566a73" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Django application</text>
+<line x1="440" y1="52" x2="488" y2="52" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="348" y1="80" x2="348" y2="128" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="348" y1="184" x2="348" y2="232" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="120" y1="344" x2="120" y2="408" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="348" y1="344" x2="348" y2="408" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="576" y1="344" x2="576" y2="408" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<line x1="208" y1="436" x2="256" y2="436" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<path d="M 120,464 L 120,496 Q 120,504 128,504 L 568,504 Q 576,504 576,496 L 576,464" fill="none" stroke="#4a6069" stroke-width="1.2" marker-end="url(#architecture-arrow)"/>
+<rect x="356" y="96" width="40" height="16" fill="#f6f9fa"/>
+<text x="376" y="108" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">HTTPS</text>
+<rect x="356" y="200" width="36" height="16" fill="#f6f9fa"/>
+<text x="374" y="212" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">WSGI</text>
+<rect x="128" y="368" width="80" height="16" fill="#f6f9fa"/>
+<text x="168" y="380" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">starts jobs</text>
+<rect x="356" y="368" width="92" height="16" fill="#f6f9fa"/>
+<text x="402" y="380" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">reads, writes</text>
+<rect x="584" y="368" width="92" height="16" fill="#f6f9fa"/>
+<text x="630" y="380" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">stores, sends</text>
+<rect x="214" y="412" width="36" height="16" fill="#f6f9fa"/>
+<text x="232" y="424" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">uses</text>
+<rect x="282" y="480" width="132" height="16" fill="#f6f9fa"/>
+<text x="348" y="492" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">writes result files</text>
+<rect x="256" y="24" width="184" height="56" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="348" y="49" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Browser or script</text>
+<text x="348" y="65" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">session or API token</text>
+<rect x="488" y="24" width="184" height="56" rx="6" fill="#eff3f4" stroke="#8b989e" stroke-width="1"/>
+<text x="580" y="49" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">External map services</text>
+<text x="580" y="65" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">base maps, place search</text>
+<rect x="256" y="128" width="184" height="56" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="348" y="153" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Web server</text>
+<text x="348" y="169" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">TLS, static files</text>
+<rect x="32" y="268" width="176" height="56" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="120" y="293" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Admin and map</text>
+<text x="120" y="309" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">/  and  /map/</text>
+<rect x="256" y="268" width="184" height="56" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="348" y="293" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">REST API</text>
+<text x="348" y="309" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">/api/v1/</text>
+<rect x="488" y="268" width="176" height="56" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="576" y="293" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">File access</text>
+<text x="576" y="309" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">/files/</text>
+<rect x="32" y="408" width="176" height="56" rx="6" fill="#f6f9fa" stroke="#6b7d85" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="120" y="433" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Dagster (optional)</text>
+<text x="120" y="449" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">maintenance jobs</text>
+<rect x="256" y="408" width="184" height="56" rx="6" fill="#eaeff1" stroke="#4a6069" stroke-width="1"/>
+<text x="348" y="433" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Database</text>
+<text x="348" y="449" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">PostgreSQL with PostGIS</text>
+<rect x="488" y="408" width="176" height="56" rx="6" fill="#eaeff1" stroke="#4a6069" stroke-width="1"/>
+<text x="576" y="433" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Protected files</text>
+<text x="576" y="449" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">uploads, backups, exports</text>
+</svg>

@@ -6,6 +6,15 @@ There is no Dagster UI or webserver in this setup, in development or in producti
 
 Maintenance jobs run through Dagster on Linux only, where CGDB is deployed. On a Windows development machine with OSGeo4W, every Dagster process loads Python's own `sqlite3.dll` for its run storage before it imports CGDB, and GDAL then fails to load against that older library (WinError 127). The admin action therefore leaves the runs pending there and names the command that runs each one in a terminal, for example `python manage.py run_maintenance_job backup --run-id 12`. That command runs the job in-process, without Dagster, and updates the run's status, log and result file.
 
+## What happens in a run
+
+```{figure} ../_static/diagrams/maintenance-run.svg
+:alt: A superuser triggers a run in the admin. Django sets its status to running and launches the Dagster job. The job reads the database, writes its file and links it to the run. The daemon then writes the final status and the log.
+:width: 696px
+```
+
+The job runs in its own process, so the admin answers without waiting for it. When it has finished, the daemon notices and writes "success" or "failed" with the log to the run. Without the daemon, a run stays on "running". If the launch itself fails, Django sets the run to "failed" at once and stores the error in its log.
+
 ## Setup
 
 1. Dagster's dependencies are already part of the project's dependencies (`uv sync`); nothing needs to be installed separately.
