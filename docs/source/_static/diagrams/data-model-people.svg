@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="696" height="348" viewBox="0 0 696 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="data-model-people-title data-model-people-desc" id="data-model-people-root">
+<title id="data-model-people-title">CGDB data model: projects and people</title>
+<desc id="data-model-people-desc">Researchers are people in the data, users are logins; access to a project runs through users.</desc>
+<defs>
+      <style>#data-model-people-root .diagram-container { width:100%;overflow-x:auto }
+      @media print {
+#data-model-people-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="data-model-people-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a6069"/></marker>
+<marker id="data-model-people-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#056180"/></marker>
+<marker id="data-model-people-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4a6069" stroke-width="1.2"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f9fa"/>
+<line x1="24" y1="312" x2="672" y2="312" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="24" y="334" fill="#10242f" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">1</text><text x="38" y="334" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif">exactly one</text>
+<text x="144" y="334" fill="#10242f" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">0..1</text><text x="178" y="334" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif">at most one</text>
+<text x="288" y="334" fill="#10242f" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">N</text><text x="302" y="334" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif">any number</text>
+<line x1="408" y1="330" x2="436" y2="330" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4"/><text x="444" y="334" fill="#4a6069" font-size="11" font-family="'Geist', system-ui, sans-serif">link can be empty</text>
+<line x1="192" y1="48" x2="264" y2="48" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4"/>
+<line x1="432" y1="48" x2="504" y2="48" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4"/>
+<path d="M 264,88 L 236,88 Q 228,88 228,96 L 228,200 Q 228,208 220,208 L 192,208" fill="none" stroke="#4a6069" stroke-width="1.2" stroke-dasharray="5,4"/>
+<line x1="348" y1="108" x2="348" y2="184" fill="none" stroke="#4a6069" stroke-width="1.2"/>
+<path d="M 504,88 L 476,88 Q 468,88 468,96 L 468,200 Q 468,208 460,208 L 432,208" fill="none" stroke="#4a6069" stroke-width="1.2"/>
+<line x1="192" y1="248" x2="264" y2="248" fill="none" stroke="#4a6069" stroke-width="1.2"/>
+<line x1="432" y1="248" x2="504" y2="248" fill="none" stroke="#4a6069" stroke-width="1.2"/>
+<rect x="196" y="26" width="28" height="16" fill="#f6f9fa"/><text x="210" y="38" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+<rect x="248" y="26" width="12" height="16" fill="#f6f9fa"/><text x="254" y="38" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="436" y="26" width="28" height="16" fill="#f6f9fa"/><text x="450" y="38" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+<rect x="488" y="26" width="12" height="16" fill="#f6f9fa"/><text x="494" y="38" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="232" y="66" width="28" height="16" fill="#f6f9fa"/><text x="246" y="78" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+<rect x="196" y="186" width="28" height="16" fill="#f6f9fa"/><text x="210" y="198" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+<rect x="356" y="114" width="12" height="16" fill="#f6f9fa"/><text x="362" y="126" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="356" y="164" width="12" height="16" fill="#f6f9fa"/><text x="362" y="176" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="488" y="66" width="12" height="16" fill="#f6f9fa"/><text x="494" y="78" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="436" y="186" width="12" height="16" fill="#f6f9fa"/><text x="442" y="198" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="196" y="226" width="12" height="16" fill="#f6f9fa"/><text x="202" y="238" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="248" y="226" width="12" height="16" fill="#f6f9fa"/><text x="254" y="238" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="436" y="226" width="12" height="16" fill="#f6f9fa"/><text x="442" y="238" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="488" y="226" width="12" height="16" fill="#f6f9fa"/><text x="494" y="238" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+<rect x="24" y="24" width="168" height="84" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="36" y="43" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">Organisation</text>
+<line x1="24" y1="52" x2="192" y2="52" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="36" y="68" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">name</text>
+<text x="36" y="84" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">kind</text>
+<text x="36" y="100" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">country</text>
+<rect x="264" y="24" width="168" height="84" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="276" y="43" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">Researcher</text>
+<line x1="264" y1="52" x2="432" y2="52" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="276" y="68" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">family_name</text>
+<text x="276" y="84" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">given_name</text>
+<text x="276" y="100" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">orcid</text>
+<rect x="504" y="24" width="168" height="84" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="516" y="43" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">ResearchGroup</text>
+<line x1="504" y1="52" x2="672" y2="52" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="516" y="68" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">label</text>
+<text x="516" y="84" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">head_of_group</text>
+<text x="516" y="100" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">auth_group</text>
+<rect x="24" y="184" width="168" height="84" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="36" y="203" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">User</text>
+<line x1="24" y1="212" x2="192" y2="212" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="36" y="228" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">username</text>
+<text x="36" y="244" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">groups</text>
+<text x="36" y="260" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">is_superuser</text>
+<rect x="264" y="184" width="168" height="84" rx="6" fill="#e3eef2" stroke="#056180" stroke-width="1"/>
+<text x="276" y="203" fill="#056180" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">Project</text>
+<line x1="264" y1="212" x2="432" y2="212" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="276" y="228" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">label</text>
+<text x="276" y="244" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">principal_investigator</text>
+<text x="276" y="260" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">members</text>
+<rect x="504" y="184" width="168" height="84" rx="6" fill="#ffffff" stroke="#10242f" stroke-width="1"/>
+<text x="516" y="203" fill="#10242f" font-size="13" font-weight="600" font-family="'Geist', system-ui, sans-serif">Reference</text>
+<line x1="504" y1="212" x2="672" y2="212" stroke="#10242f" stroke-width="1" stroke-opacity="0.18"/>
+<text x="516" y="228" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">title</text>
+<text x="516" y="244" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">lead_author</text>
+<text x="516" y="260" fill="#4a6069" font-size="11" font-family="'Geist Mono', ui-monospace, monospace">doi</text>
+</svg>
