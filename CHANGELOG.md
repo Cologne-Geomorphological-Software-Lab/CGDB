@@ -10,6 +10,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Added
+
+- The sample's page shows a row of tiles above the form, one per analysis
+  type, with the number of measurements of the sample (#219). Each tile opens
+  the sample's tab of that type; types without measurements are grey, and a
+  warning sign marks measurements without raw data.
+
 ### Changed
 
 - The start page is laid out anew (#404). The totals come first; each

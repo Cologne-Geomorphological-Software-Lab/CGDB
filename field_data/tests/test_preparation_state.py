@@ -1,8 +1,8 @@
 """Tests for the preparation state and the analyses column (#361).
 
 Covers the field and its independence from custody events, the data
-migration, the bulk action, and the analyses column and filter of the
-sample changelist.
+migration, the bulk action, the analyses column and filter of the
+sample changelist, and the analysis summary on the sample's page (#219).
 """
 
 from __future__ import annotations
@@ -22,7 +22,11 @@ from analysis.models import (
     LuminescenceDating,
     RawMeasurement,
 )
-from field_data.analyses import analyses_of, annotate_analyses
+from field_data.analyses import (
+    analyses_of,
+    analysis_counts,
+    annotate_analyses,
+)
 from field_data.models import Sample
 from laboratory.models import Device
 from logistics.models import CustodyEvent, StorageLocation
@@ -215,3 +219,46 @@ class AnalysesColumnTest(_Setup):
             {"preparation_state__exact": Sample.PREPARED},
         )
         self.assertEqual(list(response.context["cl"].result_list), [prepared])
+
+
+class AnalysisSummaryTest(_Setup):
+    """The sample's page counts its rows per analysis type (#219)."""
+
+    def test_counts_and_missing_raw_data(self) -> None:
+        sample = self.sample()
+        self.sample("other")
+        GrainSize.objects.create(sample=sample, method="L")
+        GrainSize.objects.create(sample=sample, method="S")
+        LuminescenceDating.objects.create(
+            sample=sample, raw_data=self.raw_measurement()
+        )
+        with self.assertNumQueries(1):
+            counts = analysis_counts(sample.pk)
+        self.assertEqual(
+            {analysis.key: (n, raw) for analysis, n, raw in counts if n},
+            {"grainsize": (2, True), "luminescence": (1, False)},
+        )
+        self.assertEqual(len(counts), 7)
+
+    def test_change_page_links_each_type_to_its_tab(self) -> None:
+        sample = self.sample()
+        GrainSize.objects.create(sample=sample, method="L")
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
+        )
+        summary = response.context["analysis_summary"]
+        self.assertEqual(
+            [(e["label"], e["count"]) for e in summary][:2],
+            [("GS", 1), ("OSL", 0)],
+        )
+        self.assertContains(
+            response,
+            reverse("admin:field_data_sample_grainsize", args=[sample.pk]),
+        )
+        self.assertContains(response, 'aria-label="Analyses"')
+
+    def test_no_summary_when_adding(self) -> None:
+        self.client.force_login(self.member)
+        response = self.client.get(reverse("admin:field_data_sample_add"))
+        self.assertNotContains(response, 'aria-label="Analyses"')

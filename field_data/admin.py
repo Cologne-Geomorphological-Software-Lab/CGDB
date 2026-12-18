@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from django import forms as django_forms
+from django.apps import apps
 from django.contrib import messages
 from django.contrib.admin import SimpleListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
@@ -17,7 +18,7 @@ from django.db.models import Exists, OuterRef
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html_join
 from import_export.admin import ExportMixin, ImportExportMixin
@@ -58,6 +59,7 @@ from prototype.mixins import (
 from .analyses import (
     ANALYSIS_TYPES,
     analyses_of,
+    analysis_counts,
     annotate_analyses,
     with_raw_data_missing,
     without_analyses,
@@ -1520,6 +1522,10 @@ class SampleAdmin(
         "analyses",
     ]
     inlines = [SampleCustodyInline]
+    # One tile per analysis type above the form (#219).
+    change_form_before_template = (
+        "admin/field_data/sample/analysis_summary.html"
+    )
     actions = [
         "add_tags_to_selected",
         "remove_tags_from_selected",
@@ -1931,6 +1937,39 @@ class SampleAdmin(
         ("microxrfmeasurement", "analysis.models.MicroXRFMeasurement"),
         ("cosmogenicnuclidedating", "analysis.models.CosmogenicNuclideDating"),
     ]
+
+    def render_change_form(  # type: ignore[override]  # noqa: PLR0913, PLR0917  # Django's signature; narrowed request param, see AuthenticatedHttpRequest (prototype/mixins.py)
+        self,
+        request: AuthenticatedHttpRequest,
+        context: dict[str, Any],
+        add: bool = False,  # noqa: FBT002  # Django signature
+        change: bool = False,  # noqa: FBT002  # Django signature
+        form_url: str = "",
+        obj: Sample | None = None,
+    ) -> HttpResponse:
+        """Add the counts per analysis type of an existing sample (#219).
+
+        Each entry links to the sample's tab of that type, where its
+        measurements are listed and the first one can be added.
+        """
+        if obj is not None and obj.pk is not None:
+            context["analysis_summary"] = [
+                {
+                    "label": analysis.label,
+                    "name": analysis.name,
+                    "count": count,
+                    "raw_missing": raw_missing,
+                    "url": reverse(
+                        "admin:field_data_sample_"
+                        + apps.get_model(analysis.model)._meta.model_name,
+                        args=[obj.pk],
+                    ),
+                }
+                for analysis, count, raw_missing in analysis_counts(obj.pk)
+            ]
+        return super().render_change_form(
+            request, context, add, change, form_url, obj
+        )
 
     def get_urls(self) -> list[Any]:
         """Register custom analysis sub-view URLs for each registered analysis model."""

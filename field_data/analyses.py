@@ -3,8 +3,8 @@
 The sample changelist shows one short label per analysis type that a
 sample has, and marks types whose rows lack raw data (#361).
 annotate_analyses() adds one Exists() subquery per type, so the list costs
-one query however many samples it shows. The per-sample overview of #219
-(expandable rows, summary card) is meant to build on the same table.
+one query however many samples it shows. analysis_counts() gives the
+counts of one sample for the summary card on its page (#219).
 
 The analysis models are looked up through the app registry: analysis
 imports field_data.models, so importing analysis.models here at module
@@ -16,7 +16,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from django.apps import apps
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 
 if TYPE_CHECKING:
     from django.db.models import Model, QuerySet
@@ -113,3 +114,43 @@ def with_raw_data_missing() -> Q:
         if has_raw_data_field(analysis):
             query |= Q(**{f"no_raw_{analysis.key}": True})
     return query
+
+
+def analysis_counts(sample_pk: int) -> list[tuple[AnalysisType, int, bool]]:
+    """Each analysis type with its number of rows for one sample.
+
+    The bool is True when at least one of those rows has no raw data. One
+    query: a counting subquery per type on the sample's row.
+    """
+    from .models import Sample
+
+    annotations: dict[str, Coalesce | Exists] = {}
+    for analysis in ANALYSIS_TYPES:
+        rows = _model(analysis)._default_manager.filter(sample=OuterRef("pk"))
+        annotations[f"n_{analysis.key}"] = Coalesce(
+            Subquery(
+                rows.order_by()
+                .values("sample")
+                .annotate(n=Count("pk"))
+                .values("n")
+            ),
+            0,
+        )
+        if has_raw_data_field(analysis):
+            annotations[f"no_raw_{analysis.key}"] = Exists(
+                rows.filter(raw_data__isnull=True)
+            )
+    row = (
+        Sample.objects.filter(pk=sample_pk)
+        .annotate(**annotations)
+        .values(*annotations)
+        .get()
+    )
+    return [
+        (
+            analysis,
+            row[f"n_{analysis.key}"],
+            bool(row.get(f"no_raw_{analysis.key}", False)),
+        )
+        for analysis in ANALYSIS_TYPES
+    ]

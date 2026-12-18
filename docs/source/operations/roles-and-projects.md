@@ -134,6 +134,8 @@ A sample has three separate states, each shown as a column with a filter in the 
 
 The "Analyses" column lists the analysis types a sample has, such as GS for grain size or OSL for luminescence. A label is orange when at least one of its measurements has no raw data attached; the filter "Raw data missing" lists those samples.
 
+On the sample's page a row of tiles above the form shows each analysis type with its number of measurements. A tile opens the sample's tab of that type, where the measurements are listed and new ones are added. Types without measurements are grey; a warning sign in orange marks a type with measurements that have no raw data.
+
 ## Start page
 
 The admin start page answers what is waiting for the user and where their projects stand. Each count opens the list of the records it counts, so the number on the start page and the length of the list agree.
