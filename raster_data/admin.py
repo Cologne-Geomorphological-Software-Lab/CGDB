@@ -8,6 +8,10 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
+from unfold.contrib.filters.admin import (
+    AllValuesCheckboxFilter,
+    RelatedDropdownFilter,
+)
 from unfold.decorators import display
 
 if TYPE_CHECKING:
@@ -17,7 +21,7 @@ if TYPE_CHECKING:
 
     from prototype.mixins import AuthenticatedHttpRequest
 
-from prototype.filters import VisibleRelatedFilter
+from prototype.filters import VisibleRelatedDropdownFilter
 from prototype.mixins import (
     AUDIT_READONLY_FIELDS,
     CreatedUpdatedModelAdminMixin,
@@ -57,7 +61,12 @@ class DataSourceAdmin(RasterDataModelAdmin):
         "typical_resolution_m",
         "temporal_resolution_days",
     )
-    list_filter = ("provider", "product_type")
+    list_filter = [
+        ("provider", AllValuesCheckboxFilter),
+        ("product_type", AllValuesCheckboxFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = ("name", "provider", "platform", "product_type")
     fieldsets = cast(
         "_FieldsetSpec",
@@ -103,7 +112,13 @@ class RasterSceneAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         "file_link",
         "project",
     )
-    list_filter = ("data_source", ("project", VisibleRelatedFilter), "crs")
+    list_filter = [
+        ("data_source", RelatedDropdownFilter),
+        ("project", VisibleRelatedDropdownFilter),
+        ("crs", AllValuesCheckboxFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = ("corpus_path", "file", "crs")
     autocomplete_fields = ("data_source",)
     fieldsets = cast(
@@ -274,7 +289,9 @@ class RasterDatasetAdmin(ProjectBasedPermissionMixin, RasterDataModelAdmin):
         "scene_count",
         "project",
     )
-    list_filter = (("project", VisibleRelatedFilter),)
+    list_filter = [("project", VisibleRelatedDropdownFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ("scenes",)

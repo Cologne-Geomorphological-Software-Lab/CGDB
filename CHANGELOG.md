@@ -10,6 +10,15 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Added
+
+- Each analysis tab of a sample shows its number of measurements (#219): in
+  orange with a warning sign while some have no raw data, with a subdued
+  title while there are none. The labels in the "Analyses" column of the
+  sample list open these tabs.
+- The lists of all analyses show each row's sample, filter by project and
+  search by sample identifier (#219).
+
 ### Changed
 
 - The start page is laid out anew (#404). The totals come first; each
@@ -24,11 +33,20 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   "Measurements by type" lists the analysis types, most first, and
   "Locations by type" the share of each type; the split by data source is
   gone. On a phone the rows wrap instead of being cut off.
+- On a sample's page, its storage, custody status and history are in the
+  tab "Custody" next to "Properties" and "Tags" (#219).
+- A sample's analysis tabs have no filters or search; they list only the
+  sample's few measurements (#219).
+- Every list shows its filters the same way: above the list, as dropdowns,
+  options or date ranges, applied with a button (#219).
 
 ### Fixed
 
-- The custody history of a sample can be opened: its page and its
-  measurement pages have the tab "Custody history" (#406).
+- The custody history of a sample can be opened again, in the tab
+  "Custody" of its page (#406, #219).
+- The breadcrumbs of a sample's analysis pages name the sample, and the
+  total next to a filtered result counts the sample's measurements, not
+  all of that type (#219).
 
 ## [2.1.0] - 2026-12-13 "Arica"
 
