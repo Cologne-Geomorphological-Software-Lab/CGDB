@@ -29,6 +29,7 @@ from unfold.admin import (
     TabularInline,
 )
 from unfold.contrib.filters.admin import (
+    BooleanRadioFilter,
     ChoicesDropdownFilter,
     DropdownFilter,
     RangeDateFilter,
@@ -41,7 +42,9 @@ from logistics.custody_admin import (
     CustodyActionsMixin,
     CustodyHistoryInline,
     StorageLocationFilter,
+    custody_history_table,
 )
+from logistics.models import CustodyEvent
 from logistics.order_admin import AddToOrderMixin
 from prototype.access import scope_to_accessible_projects
 from prototype.filters import VisibleRelatedDropdownFilter
@@ -59,7 +62,6 @@ from prototype.mixins import (
 from .analyses import (
     ANALYSIS_TYPES,
     analyses_of,
-    analysis_counts,
     annotate_analyses,
     with_raw_data_missing,
     without_analyses,
@@ -127,12 +129,6 @@ class FieldPhotoTabularInline(
         "caption",
         "taken_at",
     ]
-
-
-class SampleCustodyInline(CustodyHistoryInline):
-    """Custody history of a sample (#360)."""
-
-    fk_name = "sample"
 
 
 class CoreSectionCustodyInline(CustodyHistoryInline):
@@ -280,7 +276,9 @@ class DrillingMethodAdmin(HideAuditFieldsOnAddMixin, ModelAdmin):
     change_form_show_cancel_button = True
     list_fullwidth = True
     list_display = ["name_en", "name_ger", "abbreviation", "liner_possible"]
-    list_filter = ["liner_possible"]
+    list_filter = [("liner_possible", BooleanRadioFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = ["name_en", "name_ger", "abbreviation"]
     readonly_fields = AUDIT_READONLY_FIELDS
 
@@ -1491,6 +1489,7 @@ class SampleAdmin(
         "depth_mid",
         "current_storage",
         "custody_status",
+        "custody_history",
         *AUDIT_READONLY_FIELDS,
     ]
     search_fields = ["identifier", "location__identifier"]
@@ -1521,11 +1520,6 @@ class SampleAdmin(
         "custody_status",
         "analyses",
     ]
-    inlines = [SampleCustodyInline]
-    # One tile per analysis type above the form (#219).
-    change_form_before_template = (
-        "admin/field_data/sample/analysis_summary.html"
-    )
     actions = [
         "add_tags_to_selected",
         "remove_tags_from_selected",
@@ -1577,7 +1571,10 @@ class SampleAdmin(
 
     @display(description="Analyses")
     def analyses(self, obj: Sample) -> SafeString | str:
-        """One label per analysis type; orange where raw data are missing."""
+        """One label per analysis type; orange where raw data are missing.
+
+        Each label opens the sample's tab of that type (#219).
+        """
         present = analyses_of(obj)
         if not present:
             return "-"
@@ -1590,6 +1587,13 @@ class SampleAdmin(
                         "unfold/helpers/label.html",
                         {
                             "text": analysis.label,
+                            "href": reverse(
+                                "admin:field_data_sample_"
+                                + apps.get_model(
+                                    analysis.model
+                                )._meta.model_name,
+                                args=[obj.pk],
+                            ),
                             "size": "md",
                             "type": "warning" if raw_missing else "",
                             "label_title": (
@@ -1683,7 +1687,6 @@ class SampleAdmin(
                     ("project", "location"),
                     ("processor", "date"),
                     "parent",
-                    ("current_storage", "custody_status"),
                     ("created_by", "created_at"),
                     ("updated_by", "modified_at"),
                 ),
@@ -1709,7 +1712,33 @@ class SampleAdmin(
                 "fields": ("tags",),
             },
         ),
+        (
+            # Not an inline tab: the sample's page has a tab bar of its own,
+            # and Unfold drops inline tabs there (#219).
+            "Custody",
+            {
+                "classes": ["tab"],
+                "fields": (
+                    ("current_storage", "custody_status"),
+                    "custody_history",
+                ),
+            },
+        ),
     )
+
+    @admin.display(description="History")
+    def custody_history(self, obj: Sample) -> str:
+        """Where the sample was taken, newest first."""
+        return custody_history_table(CustodyEvent.objects.filter(sample=obj))
+
+    def get_fieldsets(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest, obj: Sample | None = None
+    ) -> list[Any]:
+        """Leave out the Custody tab while adding: a new sample has none."""
+        fieldsets = list(super().get_fieldsets(request, obj))
+        if obj is None:
+            return [fs for fs in fieldsets if fs[0] != "Custody"]
+        return fieldsets
 
     def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
@@ -1938,39 +1967,6 @@ class SampleAdmin(
         ("cosmogenicnuclidedating", "analysis.models.CosmogenicNuclideDating"),
     ]
 
-    def render_change_form(  # type: ignore[override]  # noqa: PLR0913, PLR0917  # Django's signature; narrowed request param, see AuthenticatedHttpRequest (prototype/mixins.py)
-        self,
-        request: AuthenticatedHttpRequest,
-        context: dict[str, Any],
-        add: bool = False,  # noqa: FBT002  # Django signature
-        change: bool = False,  # noqa: FBT002  # Django signature
-        form_url: str = "",
-        obj: Sample | None = None,
-    ) -> HttpResponse:
-        """Add the counts per analysis type of an existing sample (#219).
-
-        Each entry links to the sample's tab of that type, where its
-        measurements are listed and the first one can be added.
-        """
-        if obj is not None and obj.pk is not None:
-            context["analysis_summary"] = [
-                {
-                    "label": analysis.label,
-                    "name": analysis.name,
-                    "count": count,
-                    "raw_missing": raw_missing,
-                    "url": reverse(
-                        "admin:field_data_sample_"
-                        + apps.get_model(analysis.model)._meta.model_name,
-                        args=[obj.pk],
-                    ),
-                }
-                for analysis, count, raw_missing in analysis_counts(obj.pk)
-            ]
-        return super().render_change_form(
-            request, context, add, change, form_url, obj
-        )
-
     def get_urls(self) -> list[Any]:
         """Register custom analysis sub-view URLs for each registered analysis model."""
         from importlib import import_module
@@ -2082,6 +2078,13 @@ class SampleAdmin(
             cl = response.context_data.get("cl")  # pyright: ignore[reportAttributeAccessIssue]
             if cl is not None:
                 cl.preserved_filters = pf
+                # "x results (y total)": y counts the sample's rows, not
+                # every row of the type (#219).
+                cl.full_result_count = (
+                    analysis_admin.get_queryset(request)
+                    .filter(sample_id=sample_pk)
+                    .count()
+                )
 
         return response
 

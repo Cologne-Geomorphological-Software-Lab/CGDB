@@ -647,8 +647,7 @@ _PI_QUERIES = 30
 
 
 class TemplateClassesTest(TestCase):
-    """Every CSS class on the start page and the sample's analysis summary
-    (#219) exists in the served stylesheets.
+    """Every CSS class on the start page exists in the served stylesheets.
 
     Unfold ships a compiled Tailwind bundle; a class it does not contain has
     no effect unless static/css/styles.css defines it.
@@ -665,8 +664,6 @@ class TemplateClassesTest(TestCase):
                 "*.html"
             ),
             Path(settings.BASE_DIR) / "templates/admin/index.html",
-            Path(settings.BASE_DIR)
-            / "templates/admin/field_data/sample/analysis_summary.html",
             Path(settings.BASE_DIR) / "prototype/dashboard.py",
         ]
         def defined(name: str) -> bool:

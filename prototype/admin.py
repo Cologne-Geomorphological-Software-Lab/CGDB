@@ -12,8 +12,10 @@ from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group, Permission, User
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import (
+    BooleanRadioFilter,
     ChoicesDropdownFilter,
     RangeDateFilter,
+    RelatedDropdownFilter,
 )
 from unfold.decorators import display
 
@@ -169,7 +171,9 @@ class ResearchGroupAdmin(
     list_fullwidth = True
     list_display = ["label", "head_of_group", "created_at"]
     search_fields = ["label"]
-    list_filter = ["created_at"]
+    list_filter = [("created_at", RangeDateFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     readonly_fields = AUDIT_READONLY_FIELDS
 
 
@@ -231,7 +235,12 @@ class ResearcherAdmin(
         "orcid",
         "user__username",
     ]
-    list_filter = ["academic_rank", "position"]
+    list_filter = [
+        ("academic_rank", ChoicesDropdownFilter),
+        ("position", ChoicesDropdownFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     # Not "user": its autocomplete view needs view permission on User,
     # which the roles do not grant.
     autocomplete_fields = ["organisation"]
@@ -308,7 +317,9 @@ class OrganisationAdmin(
     change_form_show_cancel_button = True
     list_fullwidth = True
     list_display = ["name", "kind", "country"]
-    list_filter = ["kind"]
+    list_filter = [("kind", ChoicesDropdownFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = ["name", "country"]
     readonly_fields = AUDIT_READONLY_FIELDS
 
@@ -486,6 +497,14 @@ class UserAdmin(DjangoUserAdmin, ModelAdmin):
         "is_active",
     ]
     search_fields = ["username", "first_name", "last_name", "email"]
+    list_filter = [
+        ("is_staff", BooleanRadioFilter),
+        ("is_superuser", BooleanRadioFilter),
+        ("is_active", BooleanRadioFilter),
+        ("groups", RelatedDropdownFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     readonly_fields = ["date_joined", "last_login"]
     autocomplete_fields = ["groups"]
     filter_horizontal = ["user_permissions"]

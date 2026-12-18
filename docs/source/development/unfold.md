@@ -9,14 +9,20 @@ CGDB replaces five of Unfold's templates. An override is a copy of Unfold's file
 | Template in `templates/` | Change against Unfold |
 |---|---|
 | `admin/change_list_results.html` | The empty list passes the preserved filters on, so its add button keeps them, e.g. the sample of an analysis list. |
-| `unfold/helpers/header_title.html` | The first breadcrumb of an analysis page leads to the samples, because analyses have no app page. |
+| `unfold/helpers/header_title.html` | The breadcrumbs pass through `analysis_breadcrumbs` (`prototype/templatetags/sample_tabs.py`): an analysis page starts at the samples, because analyses have no app page, and a sample's analysis page names the sample. |
 | `unfold/helpers/add_link.html` | The add button shows its text, "Add sample", instead of a bare "+", and is left out on the add form itself. |
-| `unfold/helpers/tab_items.html` | On a page with its own tab bar, such as a sample, the page's tab is marked only while no inline tab is open, e.g. "Custody history". |
+| `unfold/helpers/tab_items.html` | A tab with an `analysis` key shows the sample's number of measurements of that type (`analysis_tab_count`). |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
+
+A model with a tab bar in `UNFOLD["TABS"]` loses the tabs of its inlines. The sample therefore shows its custody history as a read-only field in the fieldset tab "Custody", not as an inline.
 
 `static/css/styles.css` also changes two of Unfold's colour variables in dark mode: `--color-primary-500` and `--color-primary-400` take the values of the lighter palette shades 300 and 200, because Unfold colours active and hovered text with them. `prototype/tests/test_dark_mode_contrast.py` checks that these values match the palette in `prototype/unfold_settings.py` and that their contrast against the dark background is at least 4.5:1. If the palette changes, change the values in the CSS as well.
 
 `prototype/tests/test_unfold_overrides.py` fails when the installed Unfold has a different minor version than the one the overrides were checked against, and when a file in `templates/` replaces an Unfold template that is not in this table.
+
+## Filters
+
+Every list shows its filters above the list and applies them with a button: `list_filter_sheet = False` and `list_filter_submit = True`. Each filter is one of Unfold's classes from `unfold.contrib.filters.admin`, such as `ChoicesDropdownFilter`, `RelatedDropdownFilter`, `BooleanRadioFilter` or `RangeDateFilter`, or `VisibleRelatedDropdownFilter` from `prototype/filters.py`, which offers only the records the user may view. A field name on its own gives Django's list of links, which looks different.
 
 ## Steps
 

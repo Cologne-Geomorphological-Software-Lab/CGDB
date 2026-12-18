@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from typing import TYPE_CHECKING, Any, cast
 
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
 _UNSET = object()
 
 
-def _sample_pk_from_request(request: HttpRequest) -> str | None:
+def sample_pk_from_request(request: HttpRequest) -> str | None:
     """Extract the current sample PK from the request URL context.
 
     Covers four cases:
@@ -47,7 +48,35 @@ def _has_sample_context(request: HttpRequest) -> bool:
     form's entries were lost on the way (#271). Unfold hides tab items whose
     permission callback returns False.
     """
-    return _sample_pk_from_request(request) is not None
+    return sample_pk_from_request(request) is not None
+
+
+def sample_analysis_counts(
+    request: HttpRequest,
+) -> dict[str, tuple[int, bool]]:
+    """Rows and "raw data missing" per analysis type of the request's sample.
+
+    Keyed by AnalysisType.key, for the numbers on the sample's tabs (#219);
+    empty without a sample. One query, cached on the request like the
+    sample's primary key.
+    """
+    cached = getattr(request, "cgdb_analysis_counts", None)
+    if cached is not None:
+        return cast("dict[str, tuple[int, bool]]", cached)
+
+    from field_data.analyses import analysis_counts
+    from field_data.models import Sample
+
+    pk = sample_pk_from_request(request)
+    result: dict[str, tuple[int, bool]] = {}
+    if pk is not None:
+        with contextlib.suppress(Sample.DoesNotExist):
+            result = {
+                analysis.key: (count, raw_missing)
+                for analysis, count, raw_missing in analysis_counts(int(pk))
+            }
+    cast("Any", request).cgdb_analysis_counts = result
+    return result
 
 
 def _compute_sample_pk(request: HttpRequest) -> str | None:
@@ -89,14 +118,14 @@ def _compute_sample_pk(request: HttpRequest) -> str | None:
 
 
 def _sample_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse("admin:field_data_sample_change", args=[pk])
     return reverse("admin:field_data_sample_changelist")
 
 
 def _generic_measurement_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse(
             "admin:field_data_sample_genericmeasurement",
@@ -106,14 +135,14 @@ def _generic_measurement_link(request: HttpRequest) -> str:
 
 
 def _grainsize_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse("admin:field_data_sample_grainsize", args=[pk])
     return reverse("admin:analysis_grainsize_changelist")
 
 
 def _luminescence_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse(
             "admin:field_data_sample_luminescencedating",
@@ -123,7 +152,7 @@ def _luminescence_link(request: HttpRequest) -> str:
 
 
 def _radiocarbon_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse(
             "admin:field_data_sample_radiocarbondating",
@@ -133,14 +162,14 @@ def _radiocarbon_link(request: HttpRequest) -> str:
 
 
 def _counting_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse("admin:field_data_sample_counting", args=[pk])
     return reverse("admin:analysis_counting_changelist")
 
 
 def _microxrf_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse(
             "admin:field_data_sample_microxrfmeasurement",
@@ -150,7 +179,7 @@ def _microxrf_link(request: HttpRequest) -> str:
 
 
 def _cosmogenic_link(request: HttpRequest) -> str:
-    pk = _sample_pk_from_request(request)
+    pk = sample_pk_from_request(request)
     if pk:
         return reverse(
             "admin:field_data_sample_cosmogenicnuclidedating",
@@ -588,6 +617,8 @@ UNFOLD = {
                     "detail": True,
                 },
             ],
+            # "analysis" names an AnalysisType.key: its tab shows the sample's
+            # number of rows of that type (#219), see tab_items.html.
             "items": [
                 {
                     "title": _("Sample"),
@@ -602,15 +633,8 @@ UNFOLD = {
                     ),
                 },
                 {
-                    # A model with this tab bar loses the tabs of its
-                    # inlines, so the custody inline needs an item (#406).
-                    "title": _("Custody history"),
-                    "link": _sample_link,
-                    "inline": "custody_events",
-                    "permission": _has_sample_context,
-                },
-                {
                     "title": _("Generic measurements"),
+                    "analysis": "generic",
                     "link": _generic_measurement_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -619,12 +643,14 @@ UNFOLD = {
                 },
                 {
                     "title": _("Grain size"),
+                    "analysis": "grainsize",
                     "link": _grainsize_link,
                     "permission": _has_sample_context,
                     "active": lambda request: "/grainsize/" in request.path,
                 },
                 {
                     "title": _("Luminescence dating"),
+                    "analysis": "luminescence",
                     "link": _luminescence_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -633,6 +659,7 @@ UNFOLD = {
                 },
                 {
                     "title": _("Radiocarbon dating"),
+                    "analysis": "radiocarbon",
                     "link": _radiocarbon_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -641,12 +668,14 @@ UNFOLD = {
                 },
                 {
                     "title": _("Pollen"),
+                    "analysis": "counting",
                     "link": _counting_link,
                     "permission": _has_sample_context,
                     "active": lambda request: "/counting/" in request.path,
                 },
                 {
                     "title": _("MicroXRF"),
+                    "analysis": "microxrf",
                     "link": _microxrf_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (
@@ -655,6 +684,7 @@ UNFOLD = {
                 },
                 {
                     "title": _("Cosmogenic nuclides"),
+                    "analysis": "cosmogenic",
                     "link": _cosmogenic_link,
                     "permission": _has_sample_context,
                     "active": lambda request: (

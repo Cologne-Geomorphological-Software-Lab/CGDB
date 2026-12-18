@@ -51,7 +51,7 @@ Core sections are the kept parts of a borehole's core. They belong to the boreho
 
 ## Custody history
 
-Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The page of a sample, core section or container lists its events, newest first, in the tab "Custody history"; the list of all events is under Laboratory › Custody events.
+Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The page of a sample lists its events, newest first, in the tab "Custody" together with its current storage and custody status; the page of a core section or container lists them in the tab "Custody history". The list of all events is under Laboratory › Custody events.
 
 Where a sample or core section is now, and its custody status, follow from the event with the latest date, not from the one entered last. A backdated event therefore does not overwrite a newer one. Events cannot be changed or deleted. To correct a mistake, record a new event. Once an object has been consumed, disposed or split, a further event needs a reason in its note.
 
@@ -134,7 +134,7 @@ A sample has three separate states, each shown as a column with a filter in the 
 
 The "Analyses" column lists the analysis types a sample has, such as GS for grain size or OSL for luminescence. A label is orange when at least one of its measurements has no raw data attached; the filter "Raw data missing" lists those samples.
 
-On the sample's page a row of tiles above the form shows each analysis type with its number of measurements. A tile opens the sample's tab of that type, where the measurements are listed and new ones are added. Types without measurements are grey; a warning sign in orange marks a type with measurements that have no raw data.
+A label in the column opens the sample's tab of that type. On the sample's page, each analysis tab shows the sample's number of measurements of its type; the number is orange with a warning sign while some of them have no raw data, and the tab's title is subdued while there are none. A tab lists the sample's measurements of its type and adds new ones; the list of all measurements of a type, opened from "Measurements by type" on the start page, shows each row's sample and filters by project.
 
 ## Start page
 

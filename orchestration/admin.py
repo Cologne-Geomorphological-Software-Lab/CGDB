@@ -16,6 +16,10 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
+from unfold.contrib.filters.admin import (
+    AllValuesCheckboxFilter,
+    ChoicesDropdownFilter,
+)
 from unfold.decorators import display
 
 from prototype.mixins import (
@@ -251,7 +255,12 @@ class MaintenanceRunAdmin(
         "download_link",
         *AUDIT_READONLY_FIELDS,
     ]
-    list_filter = ["job_type", "status"]
+    list_filter = [
+        ("job_type", ChoicesDropdownFilter),
+        ("status", ChoicesDropdownFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     actions = ["trigger_maintenance_job"]
     inlines = [IntegrityIssueInline]
 
@@ -501,7 +510,12 @@ class DuckDBTableConfigAdmin(
 
     list_fullwidth = True
     list_display = ["app_label", "model_name", "role"]
-    list_filter = ["role", "app_label"]
+    list_filter = [
+        ("role", ChoicesDropdownFilter),
+        ("app_label", AllValuesCheckboxFilter),
+    ]
+    list_filter_sheet = False
+    list_filter_submit = True
     list_editable = ["role"]
     search_fields = ["app_label", "model_name"]
     ordering = ["app_label", "model_name"]

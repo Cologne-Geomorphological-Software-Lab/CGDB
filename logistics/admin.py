@@ -18,7 +18,10 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
-from unfold.contrib.filters.admin import ChoicesDropdownFilter
+from unfold.contrib.filters.admin import (
+    BooleanRadioFilter,
+    ChoicesDropdownFilter,
+)
 from unfold.decorators import display
 
 from field_data.models import CoreSection, Sample
@@ -70,7 +73,10 @@ class StorageLocationAdmin(
     change_form_show_cancel_button = True
     list_fullwidth = True
     list_display = ["code", "path", "kind", "conditions", "active"]
-    list_filter = [("kind", ChoicesDropdownFilter), "active"]
+    list_filter = [
+        ("kind", ChoicesDropdownFilter),
+        ("active", BooleanRadioFilter),
+    ]
     list_filter_sheet = False
     list_filter_submit = True
     search_fields = ["code", "label"]

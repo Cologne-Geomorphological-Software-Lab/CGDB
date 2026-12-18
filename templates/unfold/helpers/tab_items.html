@@ -1,18 +1,29 @@
 {% comment %}
-Unfold 0.112 unfold/helpers/tab_items.html with one change: an active
-item without "inline" stays marked only while no inline tab is open,
-so "Sample" is not marked next to "Custody history" (#406). See
-docs/source/development/unfold.md before upgrading Unfold.
+Unfold 0.112 unfold/helpers/tab_items.html with one change: a tab with
+an "analysis" key shows the sample's number of rows of that type, in
+orange with a warning sign while some have no raw data, and its title
+subdued while there are none (#219). See docs/source/development/unfold.md
+before upgrading Unfold.
 {% endcomment %}
-{% load i18n %}
+{% load i18n sample_tabs %}
 
 {% if inlines_list or tabs_list or datasets_list %}
     <div class="flex flex-row grow">
         <nav id="tabs-items" class="bg-base-100 flex flex-row font-medium gap-1 p-1 rounded-default text-important md:w-auto *:flex *:flex-row *:gap-1 *:font-medium *:whitespace-nowrap *:items-center *:px-2.5 *:py-[5px] *:rounded-default *:hover:bg-base-700/[.06] dark:bg-white/[.06] *:dark:hover:bg-white/[.06] [&>.active]:bg-white [&>.active]:shadow-xs [&>.active]:dark:bg-base-700 [&>.active]:hover:bg-white [&>.active]:dark:hover:bg-base-700">
             {% for item in tabs_list %}
                 {% if item.has_permission %}
-                    <a href="{% if item.link_callback %}{{ item.link_callback }}{% else %}{{ item.link }}{% endif %}{% if item.inline %}#{{ item.inline|slugify }}{% endif %}" class="{% if item.active and not item.inline %}active{% endif %}" {% if item.active and not item.inline %}x-bind:class="{'active': activeTab == 'general'}"{% endif %} {% if item.inline %}x-on:click="activeTab = '{{ item.inline|slugify }}'" x-bind:class="{'active': activeTab == '{{ item.inline|slugify }}'}"{% endif %}>
+                    {% analysis_tab_count item.analysis as count %}
+                    <a href="{% if item.link_callback %}{{ item.link_callback }}{% else %}{{ item.link }}{% endif %}{% if item.inline %}#{{ item.inline|slugify }}{% endif %}" class="{% if item.active and not item.inline %}active{% endif %}{% if count and not count.0 %} text-font-subtle-light dark:text-font-subtle-dark{% endif %}" {% if item.inline %}x-on:click="activeTab = '{{ item.inline|slugify }}'" x-bind:class="{'active': activeTab == '{{ item.inline|slugify }}'}"{% endif %}>
                         {{ item.title }}
+
+                        {% if count %}
+                            {% if count.1 %}
+                                {% trans "raw data missing" as raw_missing %}
+                                {% include "unfold/helpers/label.html" with text=count.0 variant="warning" icon="warning" size="md" label_title=raw_missing %}
+                            {% else %}
+                                {% include "unfold/helpers/label.html" with text=count.0 size="md" %}
+                            {% endif %}
+                        {% endif %}
                     </a>
                 {% endif %}
             {% endfor %}

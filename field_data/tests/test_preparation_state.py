@@ -2,7 +2,7 @@
 
 Covers the field and its independence from custody events, the data
 migration, the bulk action, the analyses column and filter of the
-sample changelist, and the analysis summary on the sample's page (#219).
+sample changelist, and the analysis tabs of a sample (#219).
 """
 
 from __future__ import annotations
@@ -13,7 +13,9 @@ from typing import ClassVar
 from django.apps import apps
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.db import connection
+from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
@@ -32,6 +34,7 @@ from laboratory.models import Device
 from logistics.models import CustodyEvent, StorageLocation
 from logistics.services import record_custody_event
 from prototype.models import Project, Researcher
+from prototype.templatetags.sample_tabs import analysis_breadcrumbs
 from prototype.tests.roles import give_role
 
 _MIGRATION = import_module(
@@ -221,8 +224,8 @@ class AnalysesColumnTest(_Setup):
         self.assertEqual(list(response.context["cl"].result_list), [prepared])
 
 
-class AnalysisSummaryTest(_Setup):
-    """The sample's page counts its rows per analysis type (#219)."""
+class SampleAnalysisPagesTest(_Setup):
+    """A sample's analyses: counts on its tabs, links, breadcrumbs (#219)."""
 
     def test_counts_and_missing_raw_data(self) -> None:
         sample = self.sample()
@@ -240,25 +243,135 @@ class AnalysisSummaryTest(_Setup):
         )
         self.assertEqual(len(counts), 7)
 
-    def test_change_page_links_each_type_to_its_tab(self) -> None:
+    def tab(self, sample: Sample, model_name: str) -> str:
+        return reverse(f"admin:field_data_sample_{model_name}", args=[sample.pk])
+
+    def test_tabs_show_counts(self) -> None:
+        """A number per analysis tab, orange with a sign if raw data miss."""
+        sample = self.sample()
+        GrainSize.objects.create(sample=sample, method="L")
+        LuminescenceDating.objects.create(
+            sample=sample, raw_data=self.raw_measurement()
+        )
+        self.client.force_login(self.member)
+        page = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
+        ).content.decode()
+        self.assertRegex(
+            page,
+            rf'href="{self.tab(sample, "grainsize")}"[^>]*>\s*Grain size'
+            r'\s*<span class="[^"]*bg-orange-100[^"]*"\s+'
+            r'title="raw data missing">\s*<span[^>]*>warning</span>\s*1\s*<',
+        )
+        self.assertRegex(
+            page,
+            rf'href="{self.tab(sample, "luminescencedating")}"[^>]*>'
+            r'\s*Luminescence dating\s*<span class="[^"]*bg-base-500/8[^"]*"'
+            r"\s*>\s*1\s*<",
+        )
+        self.assertRegex(
+            page,
+            rf'href="{self.tab(sample, "radiocarbondating")}" '
+            r'class="[^"]*text-font-subtle-light',
+        )
+
+    def test_list_labels_open_the_sample_tab(self) -> None:
         sample = self.sample()
         GrainSize.objects.create(sample=sample, method="L")
         self.client.force_login(self.member)
         response = self.client.get(
-            reverse("admin:field_data_sample_change", args=[sample.pk])
-        )
-        summary = response.context["analysis_summary"]
-        self.assertEqual(
-            [(e["label"], e["count"]) for e in summary][:2],
-            [("GS", 1), ("OSL", 0)],
+            reverse("admin:field_data_sample_changelist")
         )
         self.assertContains(
-            response,
-            reverse("admin:field_data_sample_grainsize", args=[sample.pk]),
+            response, f'<a href="{self.tab(sample, "grainsize")}"'
         )
-        self.assertContains(response, 'aria-label="Analyses"')
 
-    def test_no_summary_when_adding(self) -> None:
+    def test_tab_counts_only_the_sample(self) -> None:
+        """The total next to a filtered result is the sample's rows (#219)."""
+        sample = self.sample()
+        GrainSize.objects.create(sample=sample, method="L")
+        GrainSize.objects.create(sample=self.sample("other"), method="L")
         self.client.force_login(self.member)
-        response = self.client.get(reverse("admin:field_data_sample_add"))
-        self.assertNotContains(response, 'aria-label="Analyses"')
+        response = self.client.get(self.tab(sample, "grainsize"))
+        self.assertEqual(response.context["cl"].full_result_count, 1)
+
+    def test_breadcrumbs_name_the_sample(self) -> None:
+        sample = self.sample("BREAD-1")
+        request = RequestFactory().get(self.tab(sample, "grainsize"))
+        parts = [
+            {"link": reverse("admin:app_list", args=["analysis"]), "title": "Analysis"},
+            {"link": reverse("admin:analysis_grainsize_changelist"), "title": "Grain size analyses"},
+        ]
+        crumbs = analysis_breadcrumbs({"request": request}, parts)
+        self.assertEqual(
+            [(str(c["title"]), c["link"]) for c in crumbs],
+            [
+                ("Field data", reverse("admin:app_list", args=["field_data"])),
+                ("Samples", reverse("admin:field_data_sample_changelist")),
+                (
+                    "BREAD-1",
+                    reverse("admin:field_data_sample_change", args=[sample.pk]),
+                ),
+                ("Grain size analyses", self.tab(sample, "grainsize")),
+            ],
+        )
+        self.client.force_login(self.member)
+        self.assertContains(
+            self.client.get(self.tab(sample, "grainsize")), "BREAD-1"
+        )
+
+    def test_breadcrumbs_without_a_sample(self) -> None:
+        """A list of all analyses starts at the samples."""
+        url = reverse("admin:analysis_grainsize_changelist")
+        parts = [
+            {"link": reverse("admin:app_list", args=["analysis"]), "title": "Analysis"},
+            {"link": url, "title": "Grain size analyses"},
+        ]
+        crumbs = analysis_breadcrumbs(
+            {"request": RequestFactory().get(url)}, parts
+        )
+        self.assertEqual(
+            [c["link"] for c in crumbs],
+            [reverse("admin:field_data_sample_changelist"), url],
+        )
+
+    def test_list_of_all_rows_names_and_filters_the_sample(self) -> None:
+        """Sample column, project filter and sample search (#219)."""
+        sample = self.sample()
+        GrainSize.objects.create(sample=sample, method="L")
+        other = Project.objects.create(title="Other", label="OTH01")
+        assign_perm("view_project", self.member, other)
+        GrainSize.objects.create(
+            sample=Sample.objects.create(identifier="X", project=other),
+            method="L",
+        )
+        self.client.force_login(self.member)
+        url = reverse("admin:analysis_grainsize_changelist")
+        cl = self.client.get(url).context["cl"]
+        self.assertIn("sample", cl.list_display)
+        self.assertIn("sample__identifier", cl.search_fields)
+        cl = self.client.get(
+            url, {"sample__project__id__exact": str(self.project.pk)}
+        ).context["cl"]
+        self.assertEqual([row.sample for row in cl.result_list], [sample])
+
+    def test_sample_column_costs_no_query_per_row(self) -> None:
+        sample = self.sample()
+        self.client.force_login(self.member)
+        url = reverse("admin:analysis_grainsize_changelist")
+        GrainSize.objects.create(sample=sample, method="L")
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(url)
+        for identifier in ("B", "C", "D"):
+            GrainSize.objects.create(sample=self.sample(identifier), method="L")
+        with CaptureQueriesContext(connection) as four:
+            self.client.get(url)
+        self.assertEqual(len(four), len(one))
+
+    def test_sample_tab_has_no_filters_or_search(self) -> None:
+        sample = self.sample()
+        self.client.force_login(self.member)
+        cl = self.client.get(self.tab(sample, "radiocarbondating")).context["cl"]
+        self.assertFalse(cl.has_filters)
+        self.assertEqual(list(cl.search_fields), [])
+        self.assertNotIn("sample", cl.list_display)

@@ -11,6 +11,7 @@ from __future__ import annotations
 from django.contrib.gis import admin
 from import_export.admin import ImportExportMixin
 from unfold.admin import ModelAdmin
+from unfold.contrib.filters.admin import AllValuesCheckboxFilter
 
 from prototype.imports import ImportFeedbackMixin
 from prototype.mixins import (
@@ -47,7 +48,9 @@ class LandformAdmin(ImportFeedbackMixin, ImportExportMixin, GeoDataModelAdmin):
         "continent",
         "created_at",
     )
-    list_filter = ("continent",)
+    list_filter = [("continent", AllValuesCheckboxFilter)]
+    list_filter_sheet = False
+    list_filter_submit = True
     search_fields = (
         "name_str",
         "brid_nam",

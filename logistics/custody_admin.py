@@ -1,19 +1,21 @@
 """Admin parts for custody events, shared by field_data and logistics.
 
 The sample, core section and storage location admins mix these in: the
-read-only history tab, the storage filter and the actions that record
-custody events (#360). Every action writes through
+read-only history (a tab, or a table for the sample's Custody tab), the
+storage filter and the actions that record custody events (#360). Every action writes through
 logistics.services.record_custody_event().
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.utils import display_for_field
 from django.core.exceptions import ValidationError
+from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from unfold.admin import TabularInline
@@ -30,7 +32,7 @@ from .models import CustodyEvent, StorageLocation
 from .services import record_custody_event
 
 if TYPE_CHECKING:
-    from django.db.models import Model, QuerySet
+    from django.db.models import Field, Model, QuerySet
     from django.http import HttpRequest, HttpResponse
 
     from prototype.mixins import AuthenticatedHttpRequest
@@ -47,6 +49,11 @@ def storage_choices() -> QuerySet[StorageLocation]:
     )
 
 
+# The history's columns and order, in the inline and in the sample's table.
+_HISTORY_FIELDS = ("at", "kind", "to_storage", "organisation", "by", "note")
+_HISTORY_ORDER = ("-at", "-id")
+
+
 class CustodyHistoryInline(TabularInline):
     """Read-only custody history; subclasses set fk_name."""
 
@@ -55,16 +62,9 @@ class CustodyHistoryInline(TabularInline):
     extra = 0
     verbose_name = "custody event"
     verbose_name_plural = "custody history"
-    fields = ["at", "kind", "to_storage", "organisation", "by", "note"]
-    readonly_fields = [
-        "at",
-        "kind",
-        "to_storage",
-        "organisation",
-        "by",
-        "note",
-    ]
-    ordering = ["-at", "-id"]
+    fields = _HISTORY_FIELDS
+    readonly_fields = _HISTORY_FIELDS
+    ordering = _HISTORY_ORDER
 
     def has_add_permission(
         self,
@@ -89,6 +89,40 @@ class CustodyHistoryInline(TabularInline):
     ) -> bool:
         """Append-only: a correction is a new event."""
         return False
+
+
+def custody_history_table(events: QuerySet[CustodyEvent]) -> str:
+    """The read-only custody history as a table, newest first.
+
+    The sample's page has a tab bar of its own, and Unfold drops inline tabs
+    there, so the sample shows its history in a fieldset tab (#219) with the
+    columns of CustodyHistoryInline.
+    """
+    # Concrete fields of the event, never reverse relations.
+    fields = [
+        cast("Field[Any, Any]", CustodyEvent._meta.get_field(name))
+        for name in _HISTORY_FIELDS
+    ]
+    rows = events.select_related(
+        "to_storage__parent__parent__parent", "organisation", "by"
+    ).order_by(*_HISTORY_ORDER)
+    return render_to_string(
+        "unfold/components/table.html",
+        {
+            "table": {
+                "headers": [field.verbose_name for field in fields],
+                "rows": [
+                    [
+                        display_for_field(getattr(event, name), field, "-")
+                        for name, field in zip(
+                            _HISTORY_FIELDS, fields, strict=True
+                        )
+                    ]
+                    for event in rows
+                ],
+            }
+        },
+    )
 
 
 class StorageLocationFilter(DropdownFilter):

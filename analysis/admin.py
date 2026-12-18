@@ -74,6 +74,8 @@ from .resources import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from django.db.models import ForeignKey, ManyToManyField, Model, QuerySet
     from django.forms import ModelChoiceField, ModelMultipleChoiceField
     from django.http import HttpResponse
@@ -127,7 +129,14 @@ class SampleContextMixin(_SampleContextBase):
       via the standard /admin/analysis/... paths.
     - get_changeform_initial_data: pre-fills the sample FK.
     - response_add / response_change: after saving, return to the Sample form.
+    - get_list_display / get_list_filter / get_search_fields: the list of
+      all rows names each row's sample and filters by project and sample;
+      a sample's tab lists only its few rows, without filters or search
+      (#219).
     """
+
+    list_filter_sheet = False
+    list_filter_submit = True
 
     def _is_sample_scoped(self, request: AuthenticatedHttpRequest) -> bool:
         url_name = (
@@ -135,6 +144,34 @@ class SampleContextMixin(_SampleContextBase):
             or ""
         )
         return url_name.startswith("field_data_sample_")
+
+    def get_list_display(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest
+    ) -> Sequence[Any]:
+        """The type's columns, after the sample outside a sample's tab."""
+        columns = list(super().get_list_display(request))
+        if self._is_sample_scoped(request):
+            return columns
+        return ["sample", *columns]
+
+    def get_list_filter(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest
+    ) -> Sequence[Any]:
+        """By project, then the type's own filters; none on a sample's tab."""
+        if self._is_sample_scoped(request):
+            return []
+        return [
+            ("sample__project", VisibleRelatedDropdownFilter),
+            *super().get_list_filter(request),
+        ]
+
+    def get_search_fields(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest
+    ) -> Sequence[str]:
+        """The sample's identifier, then the type's own fields; none on a tab."""
+        if self._is_sample_scoped(request):
+            return []
+        return ["sample__identifier", *super().get_search_fields(request)]
 
     def _sample_pk_from_add_request(
         self, request: AuthenticatedHttpRequest
@@ -698,8 +735,6 @@ class LuminescenceDatingAdmin(
     ]
     # The dashboard links here for ages pending review (#218).
     list_filter = [("data_quality", ChoicesDropdownFilter)]
-    list_filter_sheet = False
-    list_filter_submit = True
 
     raw_id_fields = ["sample", "raw_data"]
 
@@ -850,8 +885,6 @@ class RadiocarbonDatingAdmin(
     list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
     # The dashboard links here for ages pending review (#218).
     list_filter = [("data_quality", ChoicesDropdownFilter)]
-    list_filter_sheet = False
-    list_filter_submit = True
     ordering = ["-id"]
 
 
@@ -875,7 +908,7 @@ class CosmogenicNuclideDatingAdmin(
         "colored_approach",
         "colored_exposure_age",
     ]
-    search_fields = ["lab_id", "sample__identifier"]
+    search_fields = ["lab_id"]
     ordering = ["-id"]
 
     autocomplete_fields = ["sample", "raw_data"]

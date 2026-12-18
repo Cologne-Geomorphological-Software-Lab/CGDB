@@ -396,8 +396,12 @@ class AdminActionTest(_AdminSetup):
         self.run_action("mark_disposed", [sample])
         self.assertFalse(CustodyEvent.objects.exists())
 
-    def test_history_tab_on_the_sample_page(self) -> None:
-        """The sample's tab bar opens the history, newest first (#406)."""
+    def test_history_in_the_custody_tab_of_the_sample(self) -> None:
+        """The Custody tab holds storage, status and history, newest first.
+
+        A fieldset tab next to Properties and Tags, not an inline tab of
+        the sample's tab bar (#219, before #406).
+        """
         sample = self.sample()
         now = timezone.now()
         record_custody_event(
@@ -414,25 +418,25 @@ class AdminActionTest(_AdminSetup):
             at=now,
             note="Box was full",
         )
-        change_url = reverse("admin:field_data_sample_change", args=[sample.pk])
         self.client.force_login(self.reader)
-        response = self.client.get(change_url)
-        self.assertContains(response, f'href="{change_url}#custody_events"')
-        self.assertContains(
-            response, "x-on:click=\"activeTab = 'custody_events'\""
+        response = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
         )
+        tabs = [
+            fieldset.name
+            for fieldset in response.context["adminform"]
+            if "tab" in fieldset.classes
+        ]
+        self.assertEqual(tabs, ["Sample", "Properties", "Tags", "Custody"])
+        self.assertNotContains(response, "#custody_events")
         page = response.content.decode()
         self.assertLess(page.index("Box was full"), page.index("First shelf"))
 
-    def test_history_tab_on_a_measurement_page(self) -> None:
-        """The tab leads from a measurement list to the sample's history."""
-        sample = self.sample()
-        self.client.force_login(self.reader)
-        response = self.client.get(
-            reverse("admin:field_data_sample_grainsize", args=[sample.pk])
-        )
-        change_url = reverse("admin:field_data_sample_change", args=[sample.pk])
-        self.assertContains(response, f'href="{change_url}#custody_events"')
+    def test_no_custody_tab_while_adding(self) -> None:
+        self.client.force_login(self.member)
+        response = self.client.get(reverse("admin:field_data_sample_add"))
+        names = [fieldset.name for fieldset in response.context["adminform"]]
+        self.assertNotIn("Custody", names)
 
     def test_storage_filter_includes_children(self) -> None:
         in_box = self.sample("A")

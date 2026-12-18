@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from django.contrib.admin import RelatedFieldListFilter
 from unfold.contrib.filters.admin import RelatedDropdownFilter
 
 if TYPE_CHECKING:
-    from django.contrib.admin import ModelAdmin
+    from django.contrib.admin import ModelAdmin, RelatedFieldListFilter
     from django.db.models import ForeignKey
     from django.http import HttpRequest
 
@@ -41,10 +40,6 @@ class _VisibleChoicesFilterMixin(_FilterBase):
             limit_choices_to={"pk__in": visible},
         )
         return cast("list[tuple[str, str]]", choices)
-
-
-class VisibleRelatedFilter(_VisibleChoicesFilterMixin, RelatedFieldListFilter):
-    """Django's related filter, limited to records the user can view."""
 
 
 class VisibleRelatedDropdownFilter(
