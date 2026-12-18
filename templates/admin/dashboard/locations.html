@@ -1,0 +1,10 @@
+{% load i18n unfold %}
+{# Locations by type (#404), only where there is more than one type to compare. #}
+{% if location_types.segments|length > 1 %}
+    <section aria-labelledby="dashboard-locations">
+        {% component "unfold/components/card.html" %}
+            <h2 id="dashboard-locations" class="font-semibold mb-3 text-font-important-light dark:text-font-important-dark">{% trans "Locations by type" %}</h2>
+            {% include "admin/dashboard/share_bar.html" with bar=location_types %}
+        {% endcomponent %}
+    </section>
+{% endif %}

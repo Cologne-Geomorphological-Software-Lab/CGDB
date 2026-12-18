@@ -1,0 +1,29 @@
+{% load i18n unfold %}
+{# New samples per month (#404), from the first of the last twelve months with data. Each bar is split by the stage its samples reached, in the colours of the project bars; the current month is paler because it is not over. The exact numbers are in each bar's hover text. Left out while fewer than three months have data (prototype.dashboard.MIN_CHART_MONTHS). #}
+{% if samples_per_month %}
+    <section aria-labelledby="dashboard-samples-per-month">
+        {% component "unfold/components/card.html" %}
+            <h2 id="dashboard-samples-per-month" class="font-semibold mb-4 text-font-important-light dark:text-font-important-dark">{% trans "New samples per month" %}</h2>
+            <div class="flex flex-row gap-1 md:gap-2" style="height: 10rem">
+                {% for month in samples_per_month.months %}
+                    <div class="flex flex-1 flex-col justify-end gap-1 min-w-0{% if month.current %} opacity-50{% endif %}" title="{{ month.title }}">
+                        {% if month.total %}
+                            <span class="tabular-nums text-center text-[11px] text-font-subtle-light dark:text-font-subtle-dark">{{ month.total }}</span>
+                            <div class="flex flex-col-reverse gap-0.5 max-w-8 mx-auto overflow-hidden rounded-sm w-full" style="height: {{ month.height }}rem">
+                                {% for segment in month.segments %}
+                                    {% if segment.count %}<div class="{{ segment.colour }}" style="flex: {{ segment.count }} 1 0"></div>{% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="border-t border-base-200 flex flex-row gap-1 mb-4 pt-1 md:gap-2 dark:border-base-800" aria-hidden="true">
+                {% for month in samples_per_month.months %}
+                    <span class="flex-1 min-w-0 text-center text-[11px] text-font-subtle-light truncate dark:text-font-subtle-dark">{{ month.label }}</span>
+                {% endfor %}
+            </div>
+            {% include "admin/dashboard/legend.html" with bar=samples_per_month.legend %}
+        {% endcomponent %}
+    </section>
+{% endif %}

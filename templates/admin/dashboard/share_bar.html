@@ -1,0 +1,10 @@
+{# A segmented share bar with its legend (#404). Each segment is as wide as its count (flex-grow), so a small base shows no percentages. Empty segments are left out; with nothing to show the bar is an empty track. The colours come from prototype.dashboard.SEGMENT_COLOURS. #}
+<div class="flex flex-col gap-2">
+    <div class="flex flex-row gap-0.5 h-2" aria-hidden="true">
+        {% for segment in bar.segments %}
+            {% if segment.count %}<div class="h-2 rounded-full {{ segment.colour }}" style="flex: {{ segment.count }} 1 0"></div>{% endif %}
+        {% endfor %}
+        {% if not bar.total %}<div class="bg-base-100 grow h-2 rounded-full dark:bg-base-800"></div>{% endif %}
+    </div>
+    {% include "admin/dashboard/legend.html" %}
+</div>

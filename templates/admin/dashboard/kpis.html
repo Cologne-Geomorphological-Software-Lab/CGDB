@@ -1,0 +1,25 @@
+{% load i18n unfold %}
+{# Totals (#404): each tile shows the total, the records new in the last RECENT_DAYS days against the same span before, and new records per month over twelve months. The last segment of the line is dashed because the current month is not over. #}
+<section aria-label="{% trans 'Totals' %}" class="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+    {% for tile in tiles %}
+        {% component "unfold/components/card.html" with href=tile.url size="md" %}
+            <div class="flex flex-col gap-2">
+                <span class="flex flex-row items-center gap-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+                    {{ tile.title }}
+                    {% if tile.url %}<span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>{% endif %}
+                </span>
+                <div class="flex flex-row flex-wrap items-center gap-3">
+                    <span class="font-semibold leading-none tabular-nums text-3xl text-font-important-light tracking-tight dark:text-font-important-dark">{{ tile.metric }}</span>
+                    <svg viewBox="0 0 110 24" preserveAspectRatio="none" class="h-8 ml-auto shrink-0 text-primary-500 w-24 dark:text-primary-400" aria-hidden="true">
+                        <title>{% trans "New per month, last 12 months; the current month is dashed" %}</title>
+                        <polyline points="{{ tile.spark.points }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+                        <path d="{{ tile.spark.last }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></path>
+                    </svg>
+                </div>
+                <span class="tabular-nums text-font-subtle-light text-xs dark:text-font-subtle-dark" title="{% blocktrans %}New in the last {{ recent_days }} days, against the {{ recent_days }} days before{% endblocktrans %}">
+                    <strong class="font-semibold text-font-important-light dark:text-font-important-dark">{{ tile.recent }}</strong> {% trans "vs" %} {{ tile.previous }}
+                </span>
+            </div>
+        {% endcomponent %}
+    {% endfor %}
+</section>

@@ -1,0 +1,50 @@
+{% load i18n unfold %}
+{# To do (#218, #366, #404): one queue of what waits for the user, built by prototype.dashboard.todo_queue. A count opens the list of the records it counts, an order opens the order. Warm colour only on faults: overdue orders, failed maintenance, integrity findings. On a phone the parts of a row wrap instead of being cut off. #}
+<section aria-labelledby="dashboard-todo">
+    {% component "unfold/components/card.html" %}
+        <div class="flex flex-row items-center gap-4 mb-3">
+            <h2 id="dashboard-todo" class="font-semibold text-font-important-light dark:text-font-important-dark">{% trans "To do" %}</h2>
+            {% if orders_url %}
+                <a href="{{ orders_url }}" class="ml-auto text-primary-600 text-sm underline dark:text-primary-500">{% trans "All open orders" %}</a>
+            {% endif %}
+        </div>
+        {% if todo %}
+            <ul class="flex flex-col -mb-3 -mx-2">
+                {% for row in todo %}
+                    <li class="border-t border-base-200 dark:border-base-800">
+                        {% if row.kind == "order" %}
+                            <a href="{{ row.url }}" class="flex flex-row flex-wrap items-center gap-3 px-2 py-2.5 rounded-default hover:bg-base-50 dark:hover:bg-base-800">
+                                <span class="material-symbols-outlined min-w-10 text-font-subtle-light dark:text-font-subtle-dark" aria-hidden="true">local_shipping</span>
+                                <span class="flex flex-col grow min-w-0">
+                                    <span class="font-semibold text-font-important-light dark:text-font-important-dark">{% trans "Order" %} {{ row.label }}</span>
+                                    <span class="text-font-subtle-light text-xs truncate dark:text-font-subtle-dark">{{ row.meta }}</span>
+                                </span>
+                                {% if row.overdue %}
+                                    <span class="bg-orange-100 font-semibold px-1.5 py-0.5 rounded-default tabular-nums text-orange-700 text-xs dark:bg-orange-500/20 dark:text-orange-400">{% trans "Overdue" %} {{ row.due }}</span>
+                                {% elif row.due %}
+                                    <span class="tabular-nums text-font-subtle-light text-xs dark:text-font-subtle-dark">{% trans "Due" %} {{ row.due }}</span>
+                                {% endif %}
+                                <span class="tabular-nums text-sm whitespace-nowrap">{{ row.progress }}</span>
+                                <span class="material-symbols-outlined shrink-0 text-base text-primary-600 dark:text-primary-500" aria-hidden="true">arrow_forward</span>
+                            </a>
+                        {% else %}
+                            <a href="{{ row.url }}" class="flex flex-row items-center gap-3 px-2 py-2.5 rounded-default hover:bg-base-50 dark:hover:bg-base-800">
+                                {% if row.warn %}
+                                    <span class="font-semibold min-w-10 tabular-nums text-lg text-orange-700 dark:text-orange-400">{{ row.count }}</span>
+                                {% else %}
+                                    <span class="font-semibold min-w-10 tabular-nums text-lg text-font-important-light dark:text-font-important-dark">{{ row.count }}</span>
+                                {% endif %}
+                                <span class="grow min-w-0">{{ row.label }}</span>
+                                <span class="material-symbols-outlined shrink-0 text-base text-primary-600 dark:text-primary-500" aria-hidden="true">arrow_forward</span>
+                            </a>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            {% component "unfold/components/text.html" %}
+                {% trans "Nothing needs attention." %}
+            {% endcomponent %}
+        {% endif %}
+    {% endcomponent %}
+</section>

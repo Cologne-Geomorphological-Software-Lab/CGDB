@@ -1,7 +1,7 @@
 """Tests for names, titles and formats shown in the admin (#212, #252, #274).
 
 Covers the product name in page titles, readable app and model names,
-ISO dates, the dashboard tiles' footer, the map page title, and add forms
+ISO dates, the map page title, and add forms
 without ID and audit fields.
 """
 
@@ -17,7 +17,6 @@ from django.utils import formats
 
 from field_data.models import Country, Location
 from prototype.models import Project
-from prototype.dashboard import _footer
 
 
 class _AdminSetup(TestCase):
@@ -92,17 +91,6 @@ class FormatTest(TestCase):
         self.assertEqual(
             formats.date_format(moment, "DATETIME_FORMAT"), "2026-11-04 10:51"
         )
-
-
-class FooterTest(TestCase):
-    """The dashboard tiles count new records."""
-
-    def test_footer_counts(self) -> None:
-        self.assertIn("+24 new", _footer(24))
-        self.assertIn("last 30 days", _footer(24))
-
-    def test_footer_without_new_records(self) -> None:
-        self.assertIn("None new", _footer(0))
 
 
 class AddFormTest(_AdminSetup):

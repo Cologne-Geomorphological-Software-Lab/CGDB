@@ -21,11 +21,22 @@
     {% include "unfold/helpers/messages.html" %}
 
     {% component "unfold/components/container.html" %}
-        <div class="flex flex-col gap-8 mb-12">
-            {% include "admin/dashboard/attention.html" %}
-            {% include "admin/dashboard/orders.html" %}
-            {% include "admin/dashboard/progress.html" %}
-            {% include "admin/dashboard/overview.html" %}
+        {# Layout "list and detail" (#404): totals on top; the to-do queue and the samples per month on the left; projects, measurements and locations by type beside them. One column on narrow screens, in the order to do, projects, measurements, locations, samples per month. The page keeps Unfold's container width like every other admin page, so on very wide screens it does not grow past it; a deliberate exception to filling the width. #}
+        <div class="flex flex-col gap-6 mb-12">
+            {% include "admin/dashboard/kpis.html" %}
+            <div class="grid gap-6 items-start lg:grid-cols-5 lg:grid-rows-[auto_1fr]">
+                <div class="lg:col-span-3">
+                    {% include "admin/dashboard/todo.html" %}
+                </div>
+                <div class="flex flex-col gap-6 lg:col-span-2 lg:row-span-2">
+                    {% include "admin/dashboard/progress.html" %}
+                    {% include "admin/dashboard/measurements.html" %}
+                    {% include "admin/dashboard/locations.html" %}
+                </div>
+                <div class="lg:col-span-3">
+                    {% include "admin/dashboard/samples_per_month.html" %}
+                </div>
+            </div>
         </div>
     {% endcomponent %}
 {% endblock %}

@@ -136,15 +136,25 @@ The "Analyses" column lists the analysis types a sample has, such as GS for grai
 
 ## Start page
 
-The admin start page shows first what is waiting for the user. Each count opens the list of the records it counts, so the number on the start page and the length of the list agree.
+The admin start page answers what is waiting for the user and where their projects stand. Each count opens the list of the records it counts, so the number on the start page and the length of the list agree.
 
-- "Needs attention" shows only counts above zero:
-  - every user: samples without analysis, and luminescence and radiocarbon ages whose data quality is "pending review", in the projects they can see;
-  - the user's own samples that are still drafts;
+- The totals of projects, locations, samples and measurements come first. Under each, "+4 vs 6" compares the records new in the last 30 days with the 30 days before; the hover text says so. A small line shows the new records per month over the last twelve months, the current month dashed because it is not over. Samples and measurements include those of the user's open orders.
+- "To do" is one list of what waits, in this order:
+  - overdue orders;
+  - for superusers: the maintenance runs that failed in the last 30 days and the findings of the last integrity check;
   - for the role "Principal Investigator": reviewed samples in the projects they are members of, waiting for acceptance;
-  - for superusers: the findings of the last integrity check and the maintenance runs that failed in the last 30 days.
-- "My orders" needs a researcher linked to the user account. It lists the open orders whose responsible researcher or assignee that researcher is, with due date, progress and, for outgoing orders, how many samples are at the external lab. Overdue orders come first. Principal investigators also see the open orders that hold samples of their projects, with the assignees. Student assistants with access through an order find their work here.
-- "Project progress" shows the active projects the user is a member of, at most five, those with the most samples not yet accepted first. For each it shows how many samples are measured, reviewed and accepted. Rejected and archived samples are left out. Superusers see only the projects they are a member of here; the link "All N active projects" opens the full list.
-- "Overview" has the totals of projects, locations, samples and measurements with the new records of the last 30 days (samples and measurements include those of the user's open orders), the new samples and measurements per month, and the locations by type and by data source.
+  - luminescence and radiocarbon ages whose data quality is "pending review", in the projects the user can see;
+  - the user's own samples that are still drafts;
+  - samples without analysis;
+  - the other open orders, by due date.
+
+  Only counts above zero appear. Overdue orders and maintenance faults are orange; the rest of the list is not, because it is routine work.
+- Orders need a researcher linked to the user account. The list shows the open orders whose responsible researcher or assignee that researcher is, with their direction, due date and progress; for outgoing orders the progress also says how many samples are at the external lab. Principal investigators also see the open orders that hold samples of their projects, with the assignees. Student assistants with access through an order find their work here.
+- "Projects" shows the active projects the user is a member of, at most five, those with the most samples not yet accepted first. For each it shows one bar in which every sample counts once, at the furthest stage it reached: accepted, reviewed, measured (a draft with an analysis) or open. A sample can be accepted without an analysis, for example literature or legacy data, so the stages are not steps that every sample passes. Rejected and archived samples are left out. Superusers see only the projects they are a member of here; the link "All N active" opens the full list.
+- "Measurements by type" lists the analysis types with measurements, most first, each with its share of all measurements; a row opens the list of that type.
+- "Locations by type" shows the share of each location type, only if there is more than one; beyond four types the rarest are summed as "Other".
+- "New samples per month" shows one bar per month, from the first of the last twelve months with samples to the current one, which is paler because it is not over. Each bar is split by the stage its samples reached, as in the project bars; rejected and archived samples are left out. The chart is left out while fewer than three months have samples.
+
+On a phone the blocks stand in one column: totals, to do, projects, measurements, locations, samples per month.
 
 A viewer sees counts and totals only for the projects they are a member of; the draft and acceptance counts stay empty for them.

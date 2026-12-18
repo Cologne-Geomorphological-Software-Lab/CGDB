@@ -10,6 +10,21 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Changed
+
+- The start page is laid out anew (#404). The totals come first; each
+  compares the records new in the last 30 days with the 30 days before and
+  shows the new records per month over twelve months as a small line. "To
+  do" joins "Needs attention" and "My orders" into one list: overdue orders
+  and maintenance faults first and in orange, then the counts, then the
+  other open orders. "Projects" shows one segmented bar per project in
+  which each sample counts once, as accepted, reviewed, measured or open,
+  because a sample can be accepted without an analysis. "New samples per
+  month" replaces the line chart with bars split by the same stages.
+  "Measurements by type" lists the analysis types, most first, and
+  "Locations by type" the share of each type; the split by data source is
+  gone. On a phone the rows wrap instead of being cut off.
+
 ### Fixed
 
 - The custody history of a sample can be opened: its page and its

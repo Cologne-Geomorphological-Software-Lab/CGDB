@@ -1,0 +1,12 @@
+{# Legend of a share bar or of the samples-per-month chart (#404): swatch, label and count of each part above zero. #}
+<ul class="flex flex-row flex-wrap gap-3 tabular-nums text-font-subtle-light text-xs dark:text-font-subtle-dark">
+    {% for segment in bar.segments %}
+        {% if segment.count %}
+            <li class="flex flex-row items-center gap-1">
+                <span class="h-2 rounded-full shrink-0 w-2 {{ segment.colour }}" aria-hidden="true"></span>
+                {{ segment.label }}
+                <span class="font-semibold text-font-important-light dark:text-font-important-dark">{{ segment.count }}</span>
+            </li>
+        {% endif %}
+    {% endfor %}
+</ul>

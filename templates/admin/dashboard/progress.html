@@ -1,40 +1,23 @@
 {% load i18n unfold %}
-{# Project progress (#218): the user's active projects with the most samples not yet accepted. On narrow screens the stages move under the project. #}
+{# Projects (#218, #404): the user's active projects with the most samples not yet accepted, at most PROGRESS_ROWS. Each sample counts once, at the furthest stage it reached, because the stages do not nest. #}
 {% if progress %}
-    <section aria-labelledby="dashboard-progress" class="flex flex-col gap-4">
-        <div class="flex flex-row items-center gap-4">
-            <div>
-                <h2 id="dashboard-progress" class="font-semibold text-font-important-light text-lg dark:text-font-important-dark">{% trans "Project progress" %}</h2>
-                {% if progress.hidden %}
-                    <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">{% trans "Projects with the most samples not yet accepted." %}</p>
-                {% endif %}
-            </div>
-            <a href="{{ progress.all_url }}" class="ml-auto shrink-0 text-primary-600 text-sm underline dark:text-primary-500">
-                {% blocktrans count counter=progress.count %}All {{ counter }} active project{% plural %}All {{ counter }} active projects{% endblocktrans %}
-            </a>
-        </div>
+    <section aria-labelledby="dashboard-progress">
         {% component "unfold/components/card.html" %}
-            <ul class="flex flex-col -my-3">
+            <div class="flex flex-row items-center gap-4 mb-3">
+                <h2 id="dashboard-progress" class="font-semibold text-font-important-light dark:text-font-important-dark" {% if progress.hidden %}title="{% trans 'Projects with the most samples not yet accepted' %}"{% endif %}>{% trans "Projects" %}</h2>
+                <a href="{{ progress.all_url }}" class="ml-auto shrink-0 text-primary-600 text-sm underline dark:text-primary-500">
+                    {% blocktrans with counter=progress.count %}All {{ counter }} active{% endblocktrans %}
+                </a>
+            </div>
+            <ul class="flex flex-col -mb-3">
                 {% for project in progress.rows %}
-                    <li class="border-b border-base-200 flex flex-col gap-3 py-3 last:border-b-0 md:flex-row md:items-center dark:border-base-800">
-                        <div class="min-w-0 md:w-1/4">
-                            <a href="{{ project.url }}" class="font-semibold text-primary-600 underline dark:text-primary-500">{{ project.label }}</a>
-                            <span class="block text-font-subtle-light text-xs truncate dark:text-font-subtle-dark">
-                                {{ project.title }} ·
-                                {% blocktrans count counter=project.total %}{{ counter }} sample{% plural %}{{ counter }} samples{% endblocktrans %}
-                            </span>
+                    <li class="border-t border-base-200 flex flex-col gap-2 py-3 dark:border-base-800">
+                        <div class="flex flex-row items-center gap-2 min-w-0">
+                            <a href="{{ project.url }}" class="font-semibold shrink-0 text-primary-600 underline dark:text-primary-500">{{ project.label }}</a>
+                            <span class="grow min-w-0 text-font-subtle-light text-xs truncate dark:text-font-subtle-dark">{{ project.title }}</span>
+                            <span class="shrink-0 tabular-nums text-sm" title="{% trans 'Samples' %}">{{ project.total }}</span>
                         </div>
-                        <div class="grid grid-cols-3 gap-4 grow">
-                            {% for stage in project.stages %}
-                                <div class="min-w-0">
-                                    <span class="block text-font-subtle-light text-xs dark:text-font-subtle-dark">{{ stage.title }}</span>
-                                    <span class="block tabular-nums text-sm">{{ stage.text }}</span>
-                                    <div class="bg-base-100 h-1.5 mt-1 overflow-hidden rounded-default dark:bg-base-800" aria-hidden="true">
-                                        <div class="bg-primary-600 h-1.5 rounded-default dark:bg-primary-500" style="width: {{ stage.value }}%"></div>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
+                        {% include "admin/dashboard/share_bar.html" with bar=project.bar %}
                     </li>
                 {% endfor %}
             </ul>
