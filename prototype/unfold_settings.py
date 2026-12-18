@@ -602,6 +602,14 @@ UNFOLD = {
                     ),
                 },
                 {
+                    # A model with this tab bar loses the tabs of its
+                    # inlines, so the custody inline needs an item (#406).
+                    "title": _("Custody history"),
+                    "link": _sample_link,
+                    "inline": "custody_events",
+                    "permission": _has_sample_context,
+                },
+                {
                     "title": _("Generic measurements"),
                     "link": _generic_measurement_link,
                     "permission": _has_sample_context,

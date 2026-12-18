@@ -397,19 +397,42 @@ class AdminActionTest(_AdminSetup):
         self.assertFalse(CustodyEvent.objects.exists())
 
     def test_history_tab_on_the_sample_page(self) -> None:
+        """The sample's tab bar opens the history, newest first (#406)."""
         sample = self.sample()
+        now = timezone.now()
         record_custody_event(
             sample=sample,
             kind=CustodyEvent.STORED,
             to_storage=self.box,
+            at=now - timedelta(days=1),
             note="First shelf space",
         )
+        record_custody_event(
+            sample=sample,
+            kind=CustodyEvent.MOVED,
+            to_storage=self.shelf,
+            at=now,
+            note="Box was full",
+        )
+        change_url = reverse("admin:field_data_sample_change", args=[sample.pk])
+        self.client.force_login(self.reader)
+        response = self.client.get(change_url)
+        self.assertContains(response, f'href="{change_url}#custody_events"')
+        self.assertContains(
+            response, "x-on:click=\"activeTab = 'custody_events'\""
+        )
+        page = response.content.decode()
+        self.assertLess(page.index("Box was full"), page.index("First shelf"))
+
+    def test_history_tab_on_a_measurement_page(self) -> None:
+        """The tab leads from a measurement list to the sample's history."""
+        sample = self.sample()
         self.client.force_login(self.reader)
         response = self.client.get(
-            reverse("admin:field_data_sample_change", args=[sample.pk])
+            reverse("admin:field_data_sample_grainsize", args=[sample.pk])
         )
-        self.assertContains(response, "Custody history")
-        self.assertContains(response, "First shelf space")
+        change_url = reverse("admin:field_data_sample_change", args=[sample.pk])
+        self.assertContains(response, f'href="{change_url}#custody_events"')
 
     def test_storage_filter_includes_children(self) -> None:
         in_box = self.sample("A")

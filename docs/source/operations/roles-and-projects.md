@@ -51,7 +51,7 @@ Core sections are the kept parts of a borehole's core. They belong to the boreho
 
 ## Custody history
 
-Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The list of all events is under Laboratory › Custody events.
+Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The page of a sample, core section or container lists its events, newest first, in the tab "Custody history"; the list of all events is under Laboratory › Custody events.
 
 Where a sample or core section is now, and its custody status, follow from the event with the latest date, not from the one entered last. A backdated event therefore does not overwrite a newer one. Events cannot be changed or deleted. To correct a mistake, record a new event. Once an object has been consumed, disposed or split, a further event needs a reason in its note.
 

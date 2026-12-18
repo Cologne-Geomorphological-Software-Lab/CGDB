@@ -1,4 +1,4 @@
-"""CGDB's copies of Unfold templates and the labelled add button (#213, #274).
+"""CGDB's copies of Unfold templates (#213, #274, #406).
 
 The overrides in templates/ are copies of Unfold's files from one minor
 version. These tests fail when Unfold moves to another minor version or
@@ -28,6 +28,7 @@ OVERRIDES = {
     "admin/index.html",
     "unfold/helpers/add_link.html",
     "unfold/helpers/header_title.html",
+    "unfold/helpers/tab_items.html",
 }
 
 _OWN = Path(settings.BASE_DIR) / "templates"
@@ -96,3 +97,22 @@ class AddButtonTest(TestCase):
         response = self.client.get(reverse("admin:field_data_sample_add"))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'class="addlink')
+
+
+class TabItemsTest(TestCase):
+    """The page's own tab gives up its mark to an open inline tab (#406)."""
+
+    def test_sample_tab_is_marked_only_on_the_general_tab(self) -> None:
+        admin_user = User.objects.create_superuser("tab_items", password="pw")
+        project = Project.objects.create(
+            title="Tab items", label="TAB01", status="ACTIVE"
+        )
+        sample = Sample.objects.create(identifier="TAB_1", project=project)
+        change_url = reverse("admin:field_data_sample_change", args=[sample.pk])
+        self.client.force_login(admin_user)
+        response = self.client.get(change_url)
+        self.assertRegex(
+            response.content.decode(),
+            rf'href="{change_url}" class="active"'
+            r"\s+x-bind:class=\"\{'active': activeTab == 'general'\}\"",
+        )
