@@ -16,3 +16,19 @@
 
 /* The action bar puts white text on primary-500 and keeps the dark shade. */
 .dark .dark\:bg-primary-500 { background-color: oklch(46.0% 0.090 230); }
+
+/* Faults in the start page's to-do queue (#404): the one warm colour on the
+   page. Unfold's bundle has only the dark variant. orange-700 keeps 4.5:1
+   against white. */
+.text-orange-700 { color: var(--color-orange-700); }
+
+/* Start page (#404): the right column spans the rows of the to-do queue
+   and the samples-per-month chart, so on a phone, where the grid is one
+   column, the projects come right after the queue. 64rem is Unfold's lg
+   breakpoint. */
+@media (width >= 64rem) {
+  .lg\:row-span-2 { grid-row: span 2 / span 2; }
+  /* The first row fits the queue; the second takes what the right column
+     adds, so no gap opens between the queue and the chart. */
+  .lg\:grid-rows-\[auto_1fr\] { grid-template-rows: auto 1fr; }
+}

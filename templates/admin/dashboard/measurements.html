@@ -1,0 +1,25 @@
+{% load i18n unfold %}
+{# Measurements by analysis type (#404), most first. The slim bar under each row is the type's share of all measurements; the row opens the type's list. #}
+{% if measurement_types %}
+    <section aria-labelledby="dashboard-measurements">
+        {% component "unfold/components/card.html" %}
+            <h2 id="dashboard-measurements" class="font-semibold mb-3 text-font-important-light dark:text-font-important-dark">{% trans "Measurements by type" %}</h2>
+            <ul class="flex flex-col -mb-3 -mx-2">
+                {% for type in measurement_types %}
+                    <li class="border-t border-base-200 dark:border-base-800">
+                        <a href="{{ type.url }}" class="flex flex-col gap-1.5 px-2 py-2 rounded-default hover:bg-base-50 dark:hover:bg-base-800">
+                            <span class="flex flex-row items-center gap-2">
+                                <span class="font-semibold min-w-10 text-font-important-light text-xs dark:text-font-important-dark">{{ type.label }}</span>
+                                <span class="grow min-w-0 text-sm truncate">{{ type.name }}</span>
+                                <span class="font-semibold tabular-nums text-font-important-light text-sm dark:text-font-important-dark">{{ type.count }}</span>
+                            </span>
+                            <span class="bg-base-100 block h-1 overflow-hidden rounded-full dark:bg-base-800" aria-hidden="true">
+                                <span class="bg-primary-400 block h-1 rounded-full dark:bg-primary-300" style="width: {{ type.share }}%"></span>
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endcomponent %}
+    </section>
+{% endif %}

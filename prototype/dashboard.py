@@ -1,14 +1,15 @@
-"""The admin start page: what needs doing, my orders, progress, overview.
+"""The admin start page: totals, the to-do queue, projects, locations.
 
 Unfold calls dashboard_callback() for templates/admin/index.html. The page
-answers "what do I have to do?" first (#218, #366) and shows totals
-below. Each count links to the changelist that lists the same records, so
-every query here uses the visibility rules of that changelist.
+answers "what waits for me, and where do my projects stand?" (#218, #366,
+#404): a strip of totals, one queue of what to do (counts and open
+orders), and the progress of the user's projects beside it. Each count
+links to the changelist that lists the same records, so every query here
+uses the visibility rules of that changelist.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
@@ -20,13 +21,13 @@ from django.db.models import Count, F, Q, QuerySet
 from django.db.models.functions import TruncMonth
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html
 from django.utils.timezone import make_aware
 from guardian.shortcuts import get_objects_for_user
 
 from analysis.models import LuminescenceDating, RadiocarbonDating
 from field_data.analyses import (
     ANALYSIS_TYPES,
+    AnalysisType,
     annotate_analyses,
     without_analyses,
 )
@@ -46,15 +47,33 @@ from prototype.models import Project, Researcher
 if TYPE_CHECKING:
     from django.db.models import Model
     from django.http import HttpRequest
-    from django.utils.safestring import SafeString
 
-# Tiles count what was added in this many days; failed maintenance runs
-# older than this no longer need attention.
+# Tiles count what was added in this many days against the same span
+# before; failed maintenance runs older than this no longer need attention.
 RECENT_DAYS = 30
-# Rows per order table.
+# Orders per group (own, of the PI's projects) in the queue.
 MAX_ROWS = 10
 # Projects in the progress block; the rest are a link away.
 PROGRESS_ROWS = 5
+# Location types in the share bar; the rest are summed as "Other".
+SHARE_SEGMENTS = 4
+# The samples-per-month chart needs this many months with data; on a new or
+# quiet installation it would otherwise be one bar in a wide empty box.
+MIN_CHART_MONTHS = 3
+# Height of the tallest bar of that chart in rem; the template's plot area
+# is one rem taller for the count above the bar.
+BAR_REM = 9
+
+# Colours of the segments of a share bar, strongest first: dark on a light
+# page, light on a dark one. One hue, so the bars stay quiet; the order of
+# the segments says which is which. Kept here, not in the templates, so
+# TemplateClassesTest can check them.
+SEGMENT_COLOURS = (
+    "bg-primary-700 dark:bg-primary-100",
+    "bg-primary-400 dark:bg-primary-300",
+    "bg-primary-200 dark:bg-primary-500",
+    "bg-base-300 dark:bg-base-700",
+)
 
 _LOCATION_TYPE_LABELS = {
     "sampling_location": "Sampling location",
@@ -69,12 +88,13 @@ _LOCATION_TYPE_LABELS = {
 
 
 def dashboard_callback(request: HttpRequest | None, context: dict) -> dict:
-    """Add the four blocks of the start page to *context*."""
+    """Add the blocks of the start page to *context*."""
     user = getattr(request, "user", None)
+    orders = my_orders(user)
     context.update(
         {
-            "attention": attention_items(user),
-            "orders": my_orders(user),
+            "todo": todo_queue(attention_items(user), orders),
+            "orders_url": orders["all_url"],
             "progress": project_progress(user),
             **overview(user),
         }
@@ -128,24 +148,35 @@ def _in_projects(project_ids: QuerySet | None, prefix: str = "") -> Q:
 
 
 # ---------------------------------------------------------------------------
-# Needs attention (#218)
+# To do: counts that need attention (#218) and open orders (#366)
 # ---------------------------------------------------------------------------
 
 
 def attention_items(user: object) -> list[dict[str, Any]]:
     """Counts of records that wait for *user*, each with its changelist link.
 
-    Only counts above zero are returned. Samples are those of the sample
-    changelist (prototype.access.accessible_samples).
+    Only counts above zero are returned, in the order of the queue: failed
+    maintenance first, then the decisions others wait for (acceptance,
+    ages to review), then the user's own drafts and samples without
+    analysis. "warn" marks a fault rather than routine work. Samples are
+    those of the sample changelist (prototype.access.accessible_samples).
     """
     if getattr(user, "pk", None) is None:
         return []
-    items: list[dict[str, Any]] = []
+    items: list[dict[str, Any]] = (
+        _maintenance_items() if is_superuser(user) else []
+    )
 
     def add(label: str, count: int, url: str) -> None:
         if count:
             items.append(
-                {"label": label, "count": count, "url": url, "action": "list"}
+                {
+                    "kind": "count",
+                    "label": label,
+                    "count": count,
+                    "url": url,
+                    "warn": False,
+                }
             )
 
     aggregates = {
@@ -164,23 +195,9 @@ def attention_items(user: object) -> list[dict[str, Any]]:
     )
     sample_list = "field_data_sample"
     add(
-        "Your draft samples",
-        counts["drafts"],
-        _changelist(
-            sample_list,
-            status__exact="draft",
-            created_by__id__exact=getattr(user, "pk", ""),
-        ),
-    )
-    add(
         "Reviewed samples waiting for acceptance",
         counts.get("reviewed", 0),
         _changelist(sample_list, status__exact="reviewed"),
-    )
-    add(
-        "Samples without analysis",
-        counts["unanalysed"],
-        _changelist(sample_list, analysis="none"),
     )
     for model, label in (
         (LuminescenceDating, "Luminescence ages pending review"),
@@ -197,14 +214,44 @@ def attention_items(user: object) -> list[dict[str, Any]]:
                 data_quality__exact="pending",
             ),
         )
-    if is_superuser(user):
-        items.extend(_maintenance_items())
+    add(
+        "Your draft samples",
+        counts["drafts"],
+        _changelist(
+            sample_list,
+            status__exact="draft",
+            created_by__id__exact=getattr(user, "pk", ""),
+        ),
+    )
+    add(
+        "Samples without analysis",
+        counts["unanalysed"],
+        _changelist(sample_list, analysis="none"),
+    )
     return items
 
 
 def _maintenance_items() -> list[dict[str, Any]]:
-    """Findings of the last integrity check and recently failed runs."""
+    """Recently failed runs and findings of the last integrity check."""
     items = []
+    since = timezone.localdate() - timedelta(days=RECENT_DAYS)
+    failed = MaintenanceRun.objects.filter(
+        status="failed", created_at__date__gte=since
+    ).count()
+    if failed:
+        items.append(
+            {
+                "kind": "count",
+                "label": f"Failed maintenance runs in the last {RECENT_DAYS} days",
+                "count": failed,
+                "url": _changelist(
+                    "orchestration_maintenancerun",
+                    status__exact="failed",
+                    created_at__date__gte=since.isoformat(),
+                ),
+                "warn": True,
+            }
+        )
     last_check = (
         MaintenanceRun.objects.filter(job_type="integrity", status="success")
         .annotate(n=Count("issues"))
@@ -214,6 +261,7 @@ def _maintenance_items() -> list[dict[str, Any]]:
     if last_check is not None and last_check.n:  # pyright: ignore[reportAttributeAccessIssue]  # annotated count
         items.append(
             {
+                "kind": "count",
                 "label": "Findings of the last integrity check",
                 "count": last_check.n,  # pyright: ignore[reportAttributeAccessIssue]  # annotated count
                 "url": reverse(
@@ -221,32 +269,10 @@ def _maintenance_items() -> list[dict[str, Any]]:
                     args=[last_check.pk],
                 ),
                 # The findings are on the run's page, not in a list.
-                "action": "run",
-            }
-        )
-    since = timezone.localdate() - timedelta(days=RECENT_DAYS)
-    failed = MaintenanceRun.objects.filter(
-        status="failed", created_at__date__gte=since
-    ).count()
-    if failed:
-        items.append(
-            {
-                "label": f"Failed maintenance runs in the last {RECENT_DAYS} days",
-                "count": failed,
-                "url": _changelist(
-                    "orchestration_maintenancerun",
-                    status__exact="failed",
-                    created_at__date__gte=since.isoformat(),
-                ),
-                "action": "list",
+                "warn": True,
             }
         )
     return items
-
-
-# ---------------------------------------------------------------------------
-# My orders (#366)
-# ---------------------------------------------------------------------------
 
 
 def _open_orders() -> QuerySet[Order]:
@@ -270,94 +296,63 @@ def _open_orders() -> QuerySet[Order]:
     )
 
 
-def _order_link(order: Order) -> SafeString:
-    url = reverse("admin:logistics_order_change", args=[order.pk])
-    return format_html(
-        '<a href="{}" class="text-primary-600 dark:text-primary-500 underline">'
-        "{}</a>",
-        url,
-        order.reference,
-    )
-
-
-def _due(order: Order, today: date) -> SafeString | str:
-    if order.due_date is None:
-        return "–"
-    if order.due_date < today:
-        return format_html(
-            '{} <span class="bg-red-100 text-red-700 dark:bg-red-500/20'
-            " dark:text-red-400 font-semibold px-1.5 py-0.5 rounded-default"
-            ' text-xs">Overdue</span>',
-            order.due_date.isoformat(),
-        )
-    return order.due_date.isoformat()
-
-
 def _progress(order: Order) -> str:
-    return f"{order.finished} of {order.total} done"  # pyright: ignore[reportAttributeAccessIssue]  # annotated counts
+    """Done items of all, for outgoing orders also the samples at the lab."""
+    text = f"{order.finished}/{order.total} done"  # pyright: ignore[reportAttributeAccessIssue]  # annotated counts
+    if order.direction == Order.OUTGOING_EXTERNAL and order.external:  # pyright: ignore[reportAttributeAccessIssue]  # annotated count
+        text += f" · {order.external} at external lab"  # pyright: ignore[reportAttributeAccessIssue]  # annotated count
+    return text
 
 
-def _own_orders_table(mine: QuerySet, today: date) -> dict[str, Any] | None:
-    """Table of the open orders in *mine*; None if there are none."""
-    orders = list(_open_orders().filter(pk__in=mine)[:MAX_ROWS])
-    if not orders:
-        return None
+def _order_row(order: Order, meta: str, today: date) -> dict[str, Any]:
+    """One order of the queue; *meta* is the grey text beside its reference."""
     return {
-        "headers": [
-            "Order",
-            "Direction",
-            "Due",
-            "Progress",
-            "At external lab",
-        ],
-        "rows": [
-            [
-                _order_link(order),
-                order.get_direction_display(),  # pyright: ignore[reportAttributeAccessIssue]  # Django choices accessor
-                _due(order, today),
-                _progress(order),
-                order.external  # pyright: ignore[reportAttributeAccessIssue]  # annotated count
-                if order.direction == Order.OUTGOING_EXTERNAL
-                else "–",
-            ]
-            for order in orders
-        ],
+        "kind": "order",
+        "label": order.reference,
+        "url": reverse("admin:logistics_order_change", args=[order.pk]),
+        "meta": meta,
+        "due": order.due_date.isoformat() if order.due_date else "",
+        "overdue": order.due_date is not None and order.due_date < today,
+        "progress": _progress(order),
     }
 
 
-def _pi_orders_table(
-    user: object, mine: QuerySet, today: date
-) -> dict[str, Any] | None:
-    """Table of other open orders with samples of the projects *user* leads.
+def _own_orders(mine: QuerySet, today: date) -> list[dict[str, Any]]:
+    """The open orders in *mine*, with their direction beside them."""
+    return [
+        _order_row(order, order.get_direction_display(), today)  # pyright: ignore[reportAttributeAccessIssue]  # Django choices accessor
+        for order in _open_orders().filter(pk__in=mine)[:MAX_ROWS]
+    ]
 
-    None for users without the PI role, and for superusers, who would get
-    every open order here and have the order list for that.
+
+def _pi_orders(
+    user: object, mine: QuerySet, today: date
+) -> list[dict[str, Any]]:
+    """Other open orders with samples of the projects *user* leads.
+
+    Empty for users without the PI role, and for superusers, who would get
+    every open order here and have the order list for that. The assignees
+    stand beside each order.
     """
     if not _has_pi_role(user) or is_superuser(user):
-        return None
+        return []
     with_my_samples = OrderItem.objects.filter(
         _in_projects(_pi_project_ids(user), "sample__")
     ).values("order_id")
-    orders = list(
+    orders = (
         _open_orders()
         .filter(pk__in=with_my_samples)
         .exclude(pk__in=mine)
         .prefetch_related("assignees")[:MAX_ROWS]
     )
-    if not orders:
-        return None
-    return {
-        "headers": ["Order", "Assignees", "Due", "Progress"],
-        "rows": [
-            [
-                _order_link(order),
-                "; ".join(str(r) for r in order.assignees.all()) or "–",
-                _due(order, today),
-                _progress(order),
-            ]
-            for order in orders
-        ],
-    }
+    return [
+        _order_row(
+            order,
+            "; ".join(str(r) for r in order.assignees.all()) or "–",
+            today,
+        )
+        for order in orders
+    ]
 
 
 def my_orders(user: object) -> dict[str, Any]:
@@ -365,7 +360,7 @@ def my_orders(user: object) -> dict[str, Any]:
 
     "own" lists the orders whose responsible person or assignee is the
     user's researcher, "pi" the other open orders with samples of projects
-    the user leads. Both are None without a researcher.
+    the user leads. Both are empty without a researcher.
     """
     user_pk = getattr(user, "pk", None)
     researcher = (
@@ -374,13 +369,13 @@ def my_orders(user: object) -> dict[str, Any]:
         else None
     )
     if researcher is None:
-        return {"own": None, "pi": None, "all_url": ""}
+        return {"own": [], "pi": [], "all_url": ""}
     today = timezone.localdate()
     mine = Order.objects.filter(
         Q(responsible=researcher) | Q(assignees=researcher)
     ).values("pk")
-    own = _own_orders_table(mine, today)
-    pi = _pi_orders_table(user, mine, today)
+    own = _own_orders(mine, today)
+    pi = _pi_orders(user, mine, today)
     return {
         "own": own,
         "pi": pi,
@@ -390,24 +385,77 @@ def my_orders(user: object) -> dict[str, Any]:
     }
 
 
+def _split(
+    rows: list[dict[str, Any]], key: str
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The rows where *key* is true, and the others, each in their order."""
+    return [r for r in rows if r[key]], [r for r in rows if not r[key]]
+
+
+def todo_queue(
+    attention: list[dict[str, Any]], orders: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """One list of what waits: faults first, then the rest by urgency.
+
+    Overdue orders and maintenance faults lead, then the counts in the
+    order of attention_items(), then the remaining orders by due date,
+    those without one last. "kind" tells the template whether a row is a
+    count or an order.
+    """
+    overdue, later = _split(
+        sorted(
+            orders["own"] + orders["pi"],
+            key=lambda row: (not row["due"], row["due"], row["label"]),
+        ),
+        "overdue",
+    )
+    faults, work = _split(attention, "warn")
+    return overdue + faults + work + later
+
+
 # ---------------------------------------------------------------------------
-# Project progress (#218)
+# Projects (#218, #404)
 # ---------------------------------------------------------------------------
 
-_STAGES = (
-    ("measured", "Measured"),
-    ("reviewed", "Reviewed"),
-    ("accepted", "Accepted"),
-)
 
+def _segments(parts: list[tuple[str, int]]) -> dict[str, Any]:
+    """A share bar: label, count and colour of each part, and their total.
 
-def _stage(title: str, count: int, total: int) -> dict[str, Any]:
-    """One stage of a project: "Measured", "12 of 40" and the bar width."""
+    The template sizes each segment by its count (flex-grow), so no
+    percentages are computed; on a small base they would claim a precision
+    the data does not have.
+    """
     return {
-        "title": title,
-        "text": f"{count} of {total}",
-        "value": round(count / total * 100) if total else 0,
+        "segments": [
+            {"label": label, "count": count, "colour": colour}
+            for (label, count), colour in zip(
+                parts, SEGMENT_COLOURS, strict=False
+            )
+        ],
+        "total": sum(count for _, count in parts),
     }
+
+
+def _stages(row: dict[str, int]) -> dict[str, Any]:
+    """The four stages of one project, furthest first.
+
+    Each sample counts once, at the furthest stage it reached. The stages
+    do not nest: a sample can be accepted without an analysis (literature,
+    legacy data), so cumulative counts read as a contradiction (#404).
+    """
+    accepted, reviewed, measured = (
+        row["accepted"],
+        row["reviewed"],
+        row["measured"],
+    )
+    return _segments(
+        [
+            ("Accepted", accepted),
+            ("Reviewed", reviewed),
+            ("Measured", measured),
+            ("Open", row["total"] - accepted - reviewed - measured),
+        ]
+    )
 
 
 def project_progress(user: object) -> dict[str, Any] | None:
@@ -417,9 +465,9 @@ def project_progress(user: object) -> dict[str, Any] | None:
     superuser sees every project, and a row for each would bury the ones
     they work on. Projects with the most samples not yet accepted come
     first, at most PROGRESS_ROWS of them; "hidden" counts the rest. Rejected
-    and archived samples are left out. "Reviewed" includes the accepted
-    ones, so each stage reads as "got at least this far". None if the
-    user is a member of no active project.
+    and archived samples are left out. Each sample is in one stage:
+    accepted, reviewed, measured (a draft with an analysis) or open. None
+    if the user is a member of no active project.
     """
     if getattr(user, "pk", None) is None:
         return None
@@ -439,10 +487,10 @@ def project_progress(user: object) -> dict[str, Any] | None:
         .values("project_id")
         .annotate(
             total=Count("pk"),
-            measured=Count("pk", filter=~without_analyses()),
-            reviewed=Count(
-                "pk", filter=Q(status__in=["reviewed", "accepted"])
+            measured=Count(
+                "pk", filter=Q(status="draft") & ~without_analyses()
             ),
+            reviewed=Count("pk", filter=Q(status="reviewed")),
             accepted=Count("pk", filter=Q(status="accepted")),
         )
         .order_by()
@@ -467,10 +515,7 @@ def project_progress(user: object) -> dict[str, Any] | None:
                     "field_data_sample", project__id__exact=project.pk
                 ),
                 "total": row["total"],
-                "stages": [
-                    _stage(title, row[key], row["total"])
-                    for key, title in _STAGES
-                ],
+                "bar": _stages(row),
             }
         )
     return {
@@ -482,7 +527,7 @@ def project_progress(user: object) -> dict[str, Any] | None:
 
 
 # ---------------------------------------------------------------------------
-# Overview: totals, one activity chart, location types, data source
+# Overview: totals, samples per month, measurements and locations by type
 # ---------------------------------------------------------------------------
 
 
@@ -525,33 +570,47 @@ def _scoped_sample_qs(user: object, project_ids: QuerySet | None) -> QuerySet:
     return qs
 
 
-def _footer(count: int) -> SafeString:
-    """The "+24 new in the last 30 days" line under a tile.
+def _totals(queryset: QuerySet, now: datetime) -> tuple[int, int, int]:
+    """Total, new in the last RECENT_DAYS, new in the RECENT_DAYS before.
 
-    An absolute count, not a percentage of the total: "+100.0" without a
-    unit read as a count (#212).
+    One query. The previous span is the baseline the new count is read
+    against.
     """
-    if count == 0:
-        return format_html(
-            '<span class="text-font-subtle-light dark:text-font-subtle-dark">'
-            "None new in the last {} days</span>",
-            RECENT_DAYS,
-        )
-    return format_html(
-        '<span class="text-font-subtle-light dark:text-font-subtle-dark">'
-        '<strong class="text-font-important-light dark:text-font-important-dark'
-        ' font-semibold">+{} new</strong> in the last {} days</span>',
-        intcomma(count),
-        RECENT_DAYS,
-    )
-
-
-def _total_and_recent(queryset: QuerySet, since: datetime) -> tuple[int, int]:
-    """Return (total count, count created since *since*) in one query."""
+    since = now - timedelta(days=RECENT_DAYS)
     result = queryset.aggregate(
-        total=Count("id"), recent=Count("id", filter=Q(created_at__gte=since))
+        total=Count("id"),
+        recent=Count("id", filter=Q(created_at__gte=since)),
+        previous=Count(
+            "id",
+            filter=Q(
+                created_at__gte=since - timedelta(days=RECENT_DAYS),
+                created_at__lt=since,
+            ),
+        ),
     )
-    return result["total"], result["recent"]
+    return result["total"], result["recent"], result["previous"]
+
+
+def _months() -> list[tuple[int, int]]:
+    """(year, month) of the last 12 months, oldest first."""
+    today = timezone.now()
+    return [
+        (
+            (today - relativedelta(months=i)).year,
+            (today - relativedelta(months=i)).month,
+        )
+        for i in range(11, -1, -1)
+    ]
+
+
+def _since(months: list[tuple[int, int]]) -> datetime:
+    """The start of the first of *months*."""
+    year, month = months[0]
+    return make_aware(datetime(year, month, 1))  # noqa: DTZ001  # made aware right away
+
+
+def _month_label(year: int, month: int, fmt: str = "%b %Y") -> str:
+    return datetime(year, month, 1).strftime(fmt)  # noqa: DTZ001  # only formats the month
 
 
 def monthly_counts(querysets: list[QuerySet]) -> list[tuple[str, int]]:
@@ -560,19 +619,11 @@ def monthly_counts(querysets: list[QuerySet]) -> list[tuple[str, int]]:
     One TruncMonth-grouped query per queryset, not one per month. Labels
     read "Mar 2026".
     """
-    today = timezone.now()
-    months = [
-        (
-            (today - relativedelta(months=i)).year,
-            (today - relativedelta(months=i)).month,
-        )
-        for i in range(11, -1, -1)
-    ]
+    months = _months()
     counts = dict.fromkeys(months, 0)
-    start = make_aware(datetime(months[0][0], months[0][1], 1))  # noqa: DTZ001  # made aware right away
     for queryset in querysets:
         rows = (
-            queryset.filter(created_at__gte=start)
+            queryset.filter(created_at__gte=_since(months))
             .annotate(month=TruncMonth("created_at"))
             .values("month")
             .annotate(n=Count("id"))
@@ -582,106 +633,178 @@ def monthly_counts(querysets: list[QuerySet]) -> list[tuple[str, int]]:
             key = (row["month"].year, row["month"].month)
             if key in counts:
                 counts[key] += row["n"]
-    return [
-        (datetime(year, month, 1).strftime("%b %Y"), counts[(year, month)])  # noqa: DTZ001  # only formats the month
-        for year, month in months
-    ]
+    return [(_month_label(*key), counts[key]) for key in months]
 
 
-def _tiles(
-    project_ids: QuerySet | None,
-    location_qs: QuerySet,
-    sample_qs: QuerySet,
-    measurement_qs: list[QuerySet],
-) -> list[dict[str, Any]]:
-    """The four totals with the records of the last RECENT_DAYS and a link."""
-    since = timezone.now() - timedelta(days=RECENT_DAYS)
-    measured = [_total_and_recent(qs, since) for qs in measurement_qs]
-    totals = [
-        (
-            "Projects",
-            _total_and_recent(
-                _scope(Project.objects.all(), "id", project_ids), since
-            ),
-            _changelist("prototype_project"),
-        ),
-        (
-            "Locations",
-            _total_and_recent(location_qs, since),
-            _changelist("field_data_location"),
-        ),
-        (
-            "Samples",
-            _total_and_recent(sample_qs, since),
-            _changelist("field_data_sample"),
-        ),
-        (
-            "Measurements",
-            (sum(t for t, _ in measured), sum(r for _, r in measured)),
-            "",
-        ),
+def _sparkline(counts: list[int]) -> dict[str, str]:
+    """SVG coordinates of a line through *counts* in a 110 x 24 box.
+
+    "points" runs through the finished months, "last" is the segment to
+    the current month, which the template draws dashed because the month
+    is not over. All zero is a flat line at the bottom: no new records is a
+    value, not a gap.
+    """
+    top = max(counts) or 1
+    points = [
+        (i * 10, round(22 - n / top * 20, 1)) for i, n in enumerate(counts)
     ]
+    (x1, y1), (x2, y2) = points[-2:]
+    return {
+        "points": " ".join(f"{x},{y}" for x, y in points[:-1]),
+        "last": f"M{x1},{y1} L{x2},{y2}",
+    }
+
+
+# One tile: title, (total, recent, previous), the querysets of its monthly
+# line, and the changelist it opens ("" for none).
+_Tile = tuple[str, tuple[int, int, int], list[QuerySet], str]
+
+
+def _tiles(totals: list[_Tile]) -> list[dict[str, Any]]:
+    """The tiles: each total with its recent count, history and list."""
     return [
         {
             "title": title,
             "metric": intcomma(total),
-            "footer": _footer(recent),
-            "url": url,
+            "recent": f"+{intcomma(recent)}" if recent else "0",
+            "previous": intcomma(previous),
+            "spark": _sparkline([n for _, n in monthly_counts(querysets)]),
+            "url": _changelist(admin_name) if admin_name else "",
         }
-        for title, (total, recent), url in totals
+        for title, (total, recent, previous), querysets, admin_name in totals
     ]
 
 
-def _activity_chart(
-    sample_qs: QuerySet, measurement_qs: list[QuerySet]
-) -> str:
-    """Chart.js data: new samples and measurements in each of 12 months."""
-    samples = monthly_counts([sample_qs])
-    measurements = monthly_counts(measurement_qs)
-    return json.dumps(
-        {
-            "labels": [label for label, _ in samples],
-            "datasets": [
-                {
-                    "label": "Samples",
-                    "data": [n for _, n in samples],
-                    "borderColor": "var(--color-primary-500)",
-                },
-                {
-                    "label": "Measurements",
-                    "data": [n for _, n in measurements],
-                    "borderColor": "var(--color-primary-300)",
-                    # Dashed, so the lines differ in more than colour.
-                    "borderDash": [6, 4],
-                },
-            ],
-        }
-    )
+def _location_types(location_qs: QuerySet) -> dict[str, Any]:
+    """Share bar segments of the location types, most frequent first.
 
-
-def _location_types(location_qs: QuerySet) -> list[dict[str, Any]]:
-    """Locations per type, as bars relative to the most frequent type."""
-    by_type = list(
+    More than SHARE_SEGMENTS types keep the first ones and sum the rest as
+    "Other", so every segment has its own colour. The type "other" goes
+    into that sum, so "Other" is not shown twice.
+    """
+    rows = list(
         location_qs.values("location_type")
         .annotate(n=Count("id"))
-        .order_by("-n")
+        .order_by("-n", "location_type")
     )
-    largest = max((row["n"] for row in by_type), default=1)
+    if len(rows) > SHARE_SEGMENTS:
+        named = [r for r in rows if r["location_type"] != "other"]
+        named = named[: SHARE_SEGMENTS - 1]
+        rest = sum(r["n"] for r in rows) - sum(r["n"] for r in named)
+        rows = [*named, {"location_type": "other", "n": rest}]
+    return _segments(
+        [
+            (
+                _LOCATION_TYPE_LABELS.get(row["location_type"])
+                or str(row["location_type"]).replace("_", " ").capitalize(),
+                row["n"],
+            )
+            for row in rows
+        ]
+    )
+
+
+def _measurement_types(
+    measured: list[tuple[int, int, int]],
+) -> list[dict[str, Any]]:
+    """The analysis types with measurements, most first, with their list.
+
+    *measured* holds the totals of each type in the order of
+    ANALYSIS_TYPES. "share" is the bar width in percent of all
+    measurements, a string so the template does not localise it.
+    """
+    rows: list[tuple[AnalysisType, int]] = sorted(
+        (
+            (analysis, total)
+            for analysis, (total, _, _) in zip(
+                ANALYSIS_TYPES, measured, strict=True
+            )
+            if total
+        ),
+        key=lambda row: (-row[1], row[0].name),
+    )
+    whole = sum(total for _, total in rows)
     return [
         {
-            "title": _LOCATION_TYPE_LABELS.get(
-                row["location_type"],
-                row["location_type"].replace("_", " ").capitalize(),
+            "label": analysis.label,
+            "name": analysis.name,
+            "count": intcomma(total),
+            "share": f"{total / whole * 100:.1f}",
+            "url": _changelist(
+                "analysis_" + apps.get_model(analysis.model)._meta.model_name
             ),
-            "description": intcomma(row["n"]),
-            "value": round(row["n"] / largest * 100),
         }
-        for row in by_type
+        for analysis, total in rows
     ]
+
+
+def _month_bar(
+    key: tuple[int, int], row: dict[str, int], top: int, current: bool
+) -> dict[str, Any]:
+    """One bar of the samples-per-month chart."""
+    stages = _stages(row)
+    label = _month_label(*key)
+    if current:
+        label += " (so far)"
+    parts = ", ".join(
+        f"{s['label']} {s['count']}" for s in stages["segments"] if s["count"]
+    )
+    return {
+        "label": _month_label(*key, fmt="%b"),
+        "title": f"{label}: {row['total']}" + (f" ({parts})" if parts else ""),
+        "total": row["total"],
+        "height": f"{row['total'] / top * BAR_REM:.2f}",
+        "current": current,
+        "segments": stages["segments"],
+    }
+
+
+def samples_per_month(sample_qs: QuerySet) -> dict[str, Any] | None:
+    """New samples per month by the stage they reached, for a bar chart.
+
+    The months run from the first of the last 12 with data to the current
+    one, which the template draws paler because it is not over. Rejected
+    and archived samples are left out, as in the project bars. None while
+    fewer than MIN_CHART_MONTHS months have data.
+    """
+    months = _months()
+    rows = {
+        (row["month"].year, row["month"].month): row
+        for row in annotate_analyses(
+            sample_qs.exclude(status__in=["rejected", "archived"]).filter(
+                created_at__gte=_since(months)
+            )
+        )
+        .annotate(month=TruncMonth("created_at"))
+        .values("month")
+        .annotate(
+            total=Count("pk"),
+            measured=Count(
+                "pk", filter=Q(status="draft") & ~without_analyses()
+            ),
+            reviewed=Count("pk", filter=Q(status="reviewed")),
+            accepted=Count("pk", filter=Q(status="accepted")),
+        )
+        .order_by()
+    }
+    with_data = [i for i, key in enumerate(months) if key in rows]
+    if len(with_data) < MIN_CHART_MONTHS:
+        return None
+    empty = {"total": 0, "measured": 0, "reviewed": 0, "accepted": 0}
+    shown = months[with_data[0] :]
+    top = max(row["total"] for row in rows.values())
+    sums = {field: sum(row[field] for row in rows.values()) for field in empty}
+    return {
+        "months": [
+            _month_bar(key, rows.get(key, empty), top, key == months[-1])
+            for key in shown
+        ],
+        "legend": _stages(sums),
+    }
 
 
 def overview(user: object) -> dict[str, Any]:
-    """Totals with links, the activity chart, location types and data source.
+    """Totals, samples per month, measurements and locations by type.
 
     Scoped to the projects *user* may view; superusers and user=None see
     everything. Literature data has no project and is visible to all.
@@ -700,20 +823,39 @@ def overview(user: object) -> dict[str, Any]:
         else scope_to_accessible_samples(user, model._default_manager.all())
         for model in _measurement_models()
     ]
-    internal = _scope(
-        Location.objects.filter(data_source="internal"), "project", project_ids
-    )
-    return {
-        "tiles": _tiles(project_ids, location_qs, sample_qs, measurement_qs),
-        "activity_chart": _activity_chart(sample_qs, measurement_qs),
-        "location_types": _location_types(location_qs),
-        # Literature locations are visible to everyone, so their count is
-        # not scoped; internal ones are.
-        "data_source": [
-            ("Internal", internal.count()),
+    now = timezone.now()
+    project_qs = _scope(Project.objects.all(), "id", project_ids)
+    measured = [_totals(qs, now) for qs in measurement_qs]
+    tiles: list[_Tile] = [
+        (
+            "Projects",
+            _totals(project_qs, now),
+            [project_qs],
+            "prototype_project",
+        ),
+        (
+            "Locations",
+            _totals(location_qs, now),
+            [location_qs],
+            "field_data_location",
+        ),
+        ("Samples", _totals(sample_qs, now), [sample_qs], "field_data_sample"),
+        # Measurements have no single list.
+        (
+            "Measurements",
             (
-                "Literature",
-                Location.objects.filter(data_source="literature").count(),
+                sum(t for t, _, _ in measured),
+                sum(r for _, r, _ in measured),
+                sum(p for _, _, p in measured),
             ),
-        ],
+            measurement_qs,
+            "",
+        ),
+    ]
+    return {
+        "tiles": _tiles(tiles),
+        "samples_per_month": samples_per_month(sample_qs),
+        "measurement_types": _measurement_types(measured),
+        "location_types": _location_types(location_qs),
+        "recent_days": RECENT_DAYS,
     }
