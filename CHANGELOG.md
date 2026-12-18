@@ -10,6 +10,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Fixed
+
+- The custody history of a sample can be opened: its page and its
+  measurement pages have the tab "Custody history" (#406).
+
 ## [2.1.0] - 2026-12-13 "Arica"
 
 ### Security

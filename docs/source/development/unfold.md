@@ -4,13 +4,14 @@ The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Un
 
 ## Template overrides
 
-CGDB replaces four of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
+CGDB replaces five of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
 
 | Template in `templates/` | Change against Unfold |
 |---|---|
 | `admin/change_list_results.html` | The empty list passes the preserved filters on, so its add button keeps them, e.g. the sample of an analysis list. |
 | `unfold/helpers/header_title.html` | The first breadcrumb of an analysis page leads to the samples, because analyses have no app page. |
 | `unfold/helpers/add_link.html` | The add button shows its text, "Add sample", instead of a bare "+", and is left out on the add form itself. |
+| `unfold/helpers/tab_items.html` | On a page with its own tab bar, such as a sample, the page's tab is marked only while no inline tab is open, e.g. "Custody history". |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
 
 `static/css/styles.css` also changes two of Unfold's colour variables in dark mode: `--color-primary-500` and `--color-primary-400` take the values of the lighter palette shades 300 and 200, because Unfold colours active and hovered text with them. `prototype/tests/test_dark_mode_contrast.py` checks that these values match the palette in `prototype/unfold_settings.py` and that their contrast against the dark background is at least 4.5:1. If the palette changes, change the values in the CSS as well.

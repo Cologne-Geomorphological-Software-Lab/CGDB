@@ -50,7 +50,7 @@ class SampleTabsTest(TestCase):
 
     def test_no_tabs_without_a_sample(self):
         items = self._tabs_for(reverse("admin:field_data_sample_add"))
-        self.assertEqual(len(items), 8)
+        self.assertEqual(len(items), 9)
         self.assertFalse(any(item["has_permission"] for item in items))
 
     def test_no_tabs_on_a_global_measurement_list(self):
