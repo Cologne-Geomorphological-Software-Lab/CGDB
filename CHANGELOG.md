@@ -12,6 +12,16 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Added
 
+- Measurement fields check their values on entry and in the table import
+  (#417): shares in percent lie between 0 and 100, errors and other values
+  that cannot be negative are at least 0, and the cosmogenic shielding
+  factors lie between 0 and 1. A grain size row imported with fractions but
+  without measured data is rejected when they add up to more than 1 % away
+  from 100 %. The integrity check reports stored values outside these
+  limits.
+- The grain size chart shows the cumulative distribution as a second curve
+  in its own colour, against a right axis from 0 to 100 %; hovering a bin
+  shows its share and the cumulative share (#417).
 - Each analysis tab of a sample shows its number of measurements (#219): in
   orange with a warning sign while some have no raw data, with a subdued
   title while there are none. The labels in the "Analyses" column of the
@@ -27,12 +37,19 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   with their errors, the value of a generic measurement, and the pollen
   spectrum of a counting (#409). A grain size analysis shows clay, silt,
   sand and gravel, its distribution as a chart beside the eight DIN EN ISO
-  14688-1 fractions, and its statistics as one table, standard and Folk &
-  Ward side by side. Shares are shown to 0.1 % and ages to 0.001 ka,
+  14688-1 fractions, and its statistics, standard and Folk & Ward, as one
+  table. Shares are shown to 0.1 % and ages to 0.001 ka,
   rounded half up; stored values keep their precision.
 
 ### Changed
 
+- The statistics of a grain size analysis are no longer form fields: they
+  come from the imported `.$av` file and are shown in the table above the
+  form (#417).
+- A sample's analysis tab opens the measurement directly when there is
+  only one; with several, its list shows their key figures (#417).
+- The "Field reference" link says that it opens a new tab and shows when it
+  has the keyboard focus (#417).
 - The start page is laid out anew (#404). The totals come first; each
   compares the records new in the last 30 days with the 30 days before and
   shows the new records per month over twelve months as a small line. "To
@@ -63,9 +80,8 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   (#409).
 - The grain size distribution is drawn above the form as a chart that
   follows light and dark mode and shows each bin's share on hover, instead
-  of an image in the tab "Plot". The tabs "Plot" and "Fractions" are gone,
-  and "Statistics — Standard" and "Statistics — Folk & Ward" are one tab
-  "Statistics" (#409).
+  of an image in the tab "Plot". The tabs "Plot", "Fractions",
+  "Statistics — Standard" and "Statistics — Folk & Ward" are gone (#409).
 - Numbers in lists keep their digits aligned from row to row, and values
   with an error use the site's number format (#409).
 

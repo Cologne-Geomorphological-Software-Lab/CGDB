@@ -1,8 +1,10 @@
 {% load i18n docs_links %}
-{# What the fields of this form mean, in the published documentation (#409). #}
+{# What the fields of this form mean, in the published documentation (#409). It opens in a new tab, which the icon and the hidden text say (#417). #}
 <div class="flex justify-end mb-2">
-    <a href="{% field_reference_url opts %}" target="_blank" rel="noopener" class="flex flex-row gap-1 items-center text-primary-600 text-sm dark:text-primary-500">
+    <a href="{% field_reference_url opts %}" target="_blank" rel="noopener" class="flex flex-row gap-1 items-center rounded-default text-primary-600 text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-500">
         <span class="material-symbols-outlined text-base" aria-hidden="true">help</span>
         {% trans "Field reference" %}
+        <span class="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>
+        <span class="sr-only">{% trans "(opens in a new tab)" %}</span>
     </a>
 </div>

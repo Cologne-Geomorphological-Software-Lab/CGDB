@@ -16,6 +16,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.formats import date_format
+from django.utils.html import format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from import_export import resources
@@ -55,7 +56,7 @@ from .display import (
     format_number,
     format_with_error,
     fraction_bars,
-    statistics_rows,
+    statistics_table,
     texture_figures,
 )
 from .models import (
@@ -157,11 +158,42 @@ class SampleContextMixin(_SampleContextBase):
     def get_list_display(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
     ) -> Sequence[Any]:
-        """The type's columns, after the sample outside a sample's tab."""
+        """The type's columns, after the sample outside a sample's tab.
+
+        On a sample's tab the first column, which links to the record, is
+        followed by the key figures (#417).
+        """
         columns = list(super().get_list_display(request))
         if self._is_sample_scoped(request):
-            return columns
+            return [columns[0], "key_figures"]
         return ["sample", *columns]
+
+    def measurement_figures(self, obj: Model) -> list[Figure]:
+        """The key figures of a record, for the list on a sample's tab."""
+        figures: list[Figure] = self.measurement_summary(obj).get(
+            "figures", []
+        )
+        return figures
+
+    @admin.display(description="Results")
+    def key_figures(self, obj: Model) -> str:
+        """The record's key figures in one cell (#417)."""
+        figures = self.measurement_figures(obj)
+        if not figures:
+            return "—"
+        return format_html_join(
+            " ",
+            '<span class="mr-3 whitespace-nowrap"><span class="text-font-subtle-light dark:text-font-subtle-dark">{}</span> <span class="font-semibold tabular-nums">{}</span></span>',
+            (
+                (
+                    f"{figure.label} [{figure.unit}]"
+                    if figure.unit
+                    else figure.label,
+                    figure.value,
+                )
+                for figure in figures
+            ),
+        )
 
     def get_list_filter(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
@@ -1355,7 +1387,12 @@ class GrainSizeAdmin(
     NestedProjectPermissionMixin,
     ModelAdmin,
 ):
-    """Admin for GrainSize with file import; fractions and distribution are shown above the form."""
+    """Admin for GrainSize with file import.
+
+    Fractions, distribution and statistics are shown above the form, not
+    entered: the statistics come from the imported .$av file or, with #195,
+    from SedStat (#417).
+    """
 
     resource_classes = [GrainSizeResource]
     change_form_show_cancel_button = True
@@ -1372,20 +1409,6 @@ class GrainSizeAdmin(
         "classes_summary",
         "measured_data_summary",
         "colored_sample_concentration",
-    ]
-
-    _STAT_FIELDS = [
-        "mean",
-        "mode",
-        "median",
-        "std",
-        "skew",
-        "kurtosis",
-        "fwmean",
-        "fwmedian",
-        "fwsd",
-        "fwskew",
-        "fwkurt",
     ]
 
     fieldsets = (
@@ -1412,31 +1435,7 @@ class GrainSizeAdmin(
                 ),
             },
         ),
-        (
-            # Shown as one table above the form; entered here (#409).
-            "Statistics",
-            {
-                "classes": ["tab"],
-                "fields": (
-                    ("mean", "median", "mode"),
-                    ("std", "skew", "kurtosis"),
-                    ("fwmean", "fwmedian"),
-                    ("fwsd", "fwskew", "fwkurt"),
-                ),
-            },
-        ),
     )
-
-    def get_readonly_fields(
-        self,
-        request: AuthenticatedHttpRequest,
-        obj: GrainSize | None = None,
-    ) -> list:
-        """Make statistics fields read-only when grain size was imported from a file."""
-        readonly = list(super().get_readonly_fields(request, obj))
-        if obj and obj.source == "file":
-            readonly += [f for f in self._STAT_FIELDS if f not in readonly]
-        return readonly
 
     @display(
         label={"L": "success", "C": "info", "S": "warning"},
@@ -1526,10 +1525,20 @@ class GrainSizeAdmin(
         obj.fwkurt = grain_size_instance.fwkurt
         obj.sample_concentration = grain_size_instance.sample_concentration
 
+    def measurement_figures(self, obj: Model) -> list[Figure]:
+        """Clay, silt, sand and gravel, without the chart and tables."""
+        analysis = cast("GrainSize", obj)
+        return texture_figures(analysis) if analysis.clay is not None else []
+
     def measurement_summary(self, obj: Model) -> dict[str, Any]:
         """Texture classes, the distribution beside its fractions, statistics."""
         analysis = cast("GrainSize", obj)
-        summary: dict[str, Any] = {"statistics": statistics_rows(analysis)}
+        # The statistics card is always there, with "—" for values not
+        # stored (#417).
+        summary: dict[str, Any] = {
+            "statistics": statistics_table(analysis),
+            "statistics_card": True,
+        }
         if analysis.clay is not None:
             summary |= {
                 "figures": texture_figures(analysis),

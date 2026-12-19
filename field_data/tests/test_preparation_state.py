@@ -289,11 +289,13 @@ class SampleAnalysisPagesTest(_Setup):
     def test_tab_counts_only_the_sample(self) -> None:
         """The total next to a filtered result is the sample's rows (#219)."""
         sample = self.sample()
+        # Two rows: with one, the tab opens the record instead (#417).
         GrainSize.objects.create(sample=sample, method="L")
+        GrainSize.objects.create(sample=sample, method="S")
         GrainSize.objects.create(sample=self.sample("other"), method="L")
         self.client.force_login(self.member)
         response = self.client.get(self.tab(sample, "grainsize"))
-        self.assertEqual(response.context["cl"].full_result_count, 1)
+        self.assertEqual(response.context["cl"].full_result_count, 2)
 
     def test_breadcrumbs_name_the_sample(self) -> None:
         sample = self.sample("BREAD-1")

@@ -36,3 +36,16 @@
 /* List columns (#409): digits of equal width, so values line up from row to
    row. Only digits change; text keeps its proportional widths. */
 #result_list td { font-variant-numeric: tabular-nums; }
+
+/* Links of CGDB's own templates (#417): Unfold's bundle has no underline on
+   hover and no focus-visible outline. */
+.hover\:underline:hover { text-decoration-line: underline; }
+.focus-visible\:outline-2:focus-visible { outline-style: solid; outline-width: 2px; }
+.focus-visible\:outline-offset-2:focus-visible { outline-offset: 2px; }
+.focus-visible\:outline-primary-600:focus-visible { outline-color: var(--color-primary-600); }
+
+/* The two curves of the grain size chart (#417): a pair that passes the
+   dataviz palette checks on the light and the dark surface. Unfold defines
+   the colours but not these classes. */
+.text-blue-600 { color: var(--color-blue-600); }
+.text-green-600 { color: var(--color-green-600); }
