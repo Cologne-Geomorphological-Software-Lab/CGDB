@@ -715,7 +715,7 @@ class LocationAdmin(
             and request.GET.get("field_name") == "location"
         ):
             queryset = queryset.filter(project_id=int(project))
-        return queryset, may_have_duplicates
+        return _ordered(queryset, "identifier", "pk"), may_have_duplicates
 
     @display(
         label={"internal": "success", "literature": "info"},
@@ -1059,6 +1059,16 @@ REFUSED_LOCATION = (
 )
 
 
+def _ordered(queryset: QuerySet[Any], *fields: str) -> QuerySet[Any]:
+    """Order an unordered autocomplete queryset by *fields*.
+
+    The autocomplete pages through the queryset, 20 hits a page; unordered,
+    a hit could appear on two pages or on none (#428). A change list orders
+    its queryset itself afterwards, so its order stays as it was.
+    """
+    return queryset if queryset.ordered else queryset.order_by(*fields)
+
+
 def _sample_autocomplete_source(
     request: AuthenticatedHttpRequest,
     admin_site: admin.AdminSite,
@@ -1228,7 +1238,10 @@ class LayerAdmin(
         sample = _sample_autocomplete_source(request, self.admin_site, "layer")
         if sample is not None and sample.location_id is not None:  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
             queryset = queryset.filter(location_id=sample.location_id)  # pyright: ignore[reportAttributeAccessIssue]  # see above
-        return queryset, may_have_duplicates
+        return (
+            _ordered(queryset, "location__identifier", "identifier", "pk"),
+            may_have_duplicates,
+        )
 
 
 class CoreSectionAdmin(
@@ -1842,7 +1855,7 @@ class SampleAdmin(
             queryset = queryset.exclude(
                 pk__in={sample.pk, *_descendant_ids(sample)}
             )
-        return queryset, may_have_duplicates
+        return _ordered(queryset, "identifier", "pk"), may_have_duplicates
 
     @admin.action(description="Move with subsamples", permissions=["change"])
     def move_with_subsamples(
