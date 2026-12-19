@@ -59,6 +59,50 @@ One raw data file can hold several samples, for example a run with many samples.
 .. automodule:: analysis.models
 ```
 
+## Field reference
+
+What each field of a sample and of the seven measurement types means, as the forms show it. The tables are generated from the models: the label with its unit, the help text and, for fields with a fixed list, the choices. The "Field reference" link on a form leads to its table.
+
+### Sample
+
+```{model-fields} field_data.Sample
+```
+
+### Grain size
+
+```{model-fields} analysis.GrainSize
+```
+
+### Luminescence dating
+
+```{model-fields} analysis.LuminescenceDating
+```
+
+### Radiocarbon dating
+
+```{model-fields} analysis.RadiocarbonDating
+```
+
+### Cosmogenic nuclide dating
+
+```{model-fields} analysis.CosmogenicNuclideDating
+```
+
+### Micro-XRF
+
+```{model-fields} analysis.MicroXRFMeasurement
+```
+
+### Pollen counting
+
+```{model-fields} analysis.Counting
+```
+
+### Generic measurement
+
+```{model-fields} analysis.GenericMeasurement
+```
+
 ## Laboratory (`laboratory`)
 
 ```{eval-rst}
