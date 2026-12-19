@@ -9,54 +9,55 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: detect-private-key
+  # The local hooks run the same commands as the lint job in
+  # .github/workflows/tests.yml, through uv, so that they work on every
+  # platform and use the tool versions from uv.lock.
   - repo: local
     hooks:
       - id: ruff
         name: ruff
-        entry: ruff check --fix
-        language: python
-        additional_dependencies: [ruff==0.17.6]  # pin to match .venv/pyproject.toml — an unpinned hook silently picks up new ruff releases (and any new rules they enable under select = ["ALL"]), independent of what the project actually uses
+        entry: uv run ruff check --fix
+        language: system
         types: [python]
 
       - id: ruff-format
         name: ruff-format
-        entry: ruff format
-        language: python
-        additional_dependencies: [ruff==0.17.6]  # pin to match .venv/pyproject.toml — an unpinned hook silently picks up new ruff releases (and any new rules they enable under select = ["ALL"]), independent of what the project actually uses
+        entry: uv run ruff format
+        language: system
         types: [python]
 
       - id: mypy
         name: mypy
-        entry: scripts/run-mypy.cmd
-        language: script
+        entry: uv run mypy .
+        language: system
         pass_filenames: false
 
       - id: basedpyright
         name: basedpyright
-        entry: scripts/run-basedpyright.cmd
-        language: script
+        entry: uv run basedpyright analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
+        language: system
         pass_filenames: false
 
       - id: bandit
         name: bandit (security)
-        entry: scripts/run-bandit.cmd
-        language: script
+        entry: uv run bandit -q -c pyproject.toml -r analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
+        language: system
         pass_filenames: false
 
       - id: vulture
         name: vulture (dead code)
-        entry: scripts/run-vulture.cmd
-        language: script
+        entry: uv run vulture analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data vulture_whitelist.py --min-confidence 80
+        language: system
         pass_filenames: false
 
       - id: xenon
         name: xenon (complexity gate)
-        entry: scripts/run-xenon.cmd
-        language: script
+        entry: uv run xenon --max-absolute B --max-modules B --max-average A -e "*/migrations/*" analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
+        language: system
         pass_filenames: false
 
       - id: pylint-duplicate-code
         name: pylint (duplicate code)
-        entry: scripts/run-pylint-duplicate.cmd
-        language: script
+        entry: uv run pylint analysis bibliography field_data geodata laboratory logistics orchestration prototype raster_data
+        language: system
         pass_filenames: false
