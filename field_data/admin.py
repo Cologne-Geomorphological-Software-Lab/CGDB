@@ -16,7 +16,7 @@ from django.contrib.gis import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import path, reverse
 from django.utils import timezone
@@ -2057,11 +2057,29 @@ class SampleAdmin(
         sample_pk: int,
         model_class: type,
     ) -> HttpResponse:
-        """Render an analysis model's changelist filtered for sample_pk."""
+        """Render an analysis model's changelist filtered for sample_pk.
+
+        With exactly one record of the type, open that record instead: a
+        list of one row adds a click and nothing else (#417). Only a plain
+        GET; actions, sorting and paging keep the list.
+        """
         self._get_accessible_sample(request, sample_pk)
         analysis_admin: DjangoModelAdmin[Any] = (
             self.admin_site.get_model_admin(model_class)
         )
+        if request.method == "GET" and not request.GET:
+            pks = list(
+                analysis_admin.get_queryset(request)
+                .filter(sample_id=sample_pk)
+                .values_list("pk", flat=True)[:2]
+            )
+            if len(pks) == 1:
+                return redirect(
+                    "admin:field_data_sample_"
+                    f"{analysis_admin.model._meta.model_name}_change",
+                    sample_pk,
+                    pks[0],
+                )
 
         # Inject the sample filter — changelist reads this from GET params
         mutable_get = request.GET.copy()

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from decimal import ROUND_HALF_UP, Decimal
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
 from django.template.loader import render_to_string
@@ -122,7 +122,7 @@ def texture_figures(analysis: GrainSize) -> list[Figure]:
     return figures
 
 
-# Rows of the statistics table: the label, then the field of the standard
+# Columns of the statistics table: the label, then the field of the standard
 # statistic and of the Folk & Ward one, as the instrument file names them
 # (av_parser.STATS_KEY_MAP); Folk & Ward has no mode.
 _STATISTICS = (
@@ -135,22 +135,26 @@ _STATISTICS = (
 )
 
 
-def statistics_rows(analysis: GrainSize) -> list[tuple[str, str, str]]:
-    """Each statistic as stored, standard and Folk & Ward side by side.
+class StatisticsTable(NamedTuple):
+    """The statistics laid across: one column per statistic, one row per method."""
 
-    Empty when no statistic is stored.
-    """
-    rows = [
-        (
-            label,
-            format_number(getattr(analysis, standard)),
-            format_number(getattr(analysis, folk_ward)) if folk_ward else "—",
-        )
-        for label, standard, folk_ward in _STATISTICS
+    labels: list[str]
+    rows: list[tuple[str, list[str]]]
+
+
+def statistics_table(analysis: GrainSize) -> StatisticsTable:
+    """Standard and Folk & Ward statistics as stored; "—" where none is."""
+    labels = [label for label, _, _ in _STATISTICS]
+    standard = [
+        format_number(getattr(analysis, field)) for _, field, _ in _STATISTICS
     ]
-    if all(standard == folk_ward == "—" for _, standard, folk_ward in rows):
-        return []
-    return rows
+    folk_ward = [
+        format_number(getattr(analysis, field)) if field else "—"
+        for _, _, field in _STATISTICS
+    ]
+    return StatisticsTable(
+        labels, [("Standard", standard), ("Folk & Ward", folk_ward)]
+    )
 
 
 def count_bars(counts: Sequence[tuple[str, int]]) -> list[Bar]:
@@ -167,11 +171,17 @@ def count_bars(counts: Sequence[tuple[str, int]]) -> list[Bar]:
     ]
 
 
-# Plot area of the distribution chart, in SVG user units.
-_WIDTH, _HEIGHT = 720, 240
-_LEFT, _RIGHT, _TOP, _BOTTOM = 48, 12, 12, 36
+# The distribution chart: the share of each bin (left axis) and the
+# cumulative share (right axis, 0-100 %) on one log µm axis, in two colours,
+# as the users asked (#417). Each axis title starts with a stroke in the
+# colour of its curve; the text keeps the text colour. Sizes in SVG user
+# units.
+_WIDTH = 720
+_LEFT, _RIGHT, _TOP, _BOTTOM = 60, 60, 12, 36
+_PLOT_HEIGHT = 240
+_HEIGHT = _TOP + _PLOT_HEIGHT + _BOTTOM
 _PLOT_WIDTH = _WIDTH - _LEFT - _RIGHT
-_PLOT_HEIGHT = _HEIGHT - _TOP - _BOTTOM
+_BASELINE = _TOP + _PLOT_HEIGHT
 
 
 class _LogAxis(NamedTuple):
@@ -201,7 +211,9 @@ def _shares(
 
 
 def _hover_bins(
-    xs: list[float], points: list[tuple[float, float]]
+    xs: list[float],
+    points: list[tuple[float, float]],
+    cumulative: list[float],
 ) -> list[dict[str, str]]:
     """One target per bin, reaching halfway to its neighbours."""
     edges = [_LEFT, *((a + b) / 2 for a, b in pairwise(xs)), _WIDTH - _RIGHT]
@@ -209,29 +221,38 @@ def _hover_bins(
         {
             "x": f"{start:.1f}",
             "width": f"{end - start:.1f}",
-            "title": f"{format_number(diameter)} µm: {format_number(share, 2)} %",
+            "title": (
+                f"{format_number(diameter)} µm: {format_number(share, 2)} %, "
+                f"cumulative {format_number(total, 2)} %"
+            ),
         }
-        for (start, end), (diameter, share) in zip(
-            pairwise(edges), points, strict=True
+        for (start, end), (diameter, share), total in zip(
+            pairwise(edges), points, cumulative, strict=True
         )
     ]
+
+
+def _polyline(xs: list[float], ys: list[float]) -> str:
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys, strict=True))
 
 
 def distribution_svg(
     classes: Sequence[float], measured: Sequence[float]
 ) -> SafeString:
-    """The grain size distribution as an inline SVG line on a log axis.
+    """The grain size distribution as an inline SVG on a log µm axis.
 
-    The y value of a bin is its share of the sum of all bins in percent,
-    the scale the fractions are computed on. Each bin has a hover target
-    with its diameter and share; the ISO 14688-1 bounds are drawn as lines.
+    Each bin's share of the sum of all bins in percent, the scale the
+    fractions are computed on, against the left axis; the running sum of
+    these shares from the finest bin against the right axis, with the points
+    joined by straight lines. Each bin has a hover target with its diameter,
+    share and cumulative share; the ISO 14688-1 bounds are drawn as lines.
     """
     points = _shares(classes, measured)
     diameters = [diameter for diameter, _ in points]
     axis = _LogAxis(math.log10(min(diameters)), math.log10(max(diameters)))
     top_share = max(share for _, share in points) or 1.0
+    cumulative = list(accumulate(share for _, share in points))
     xs = [axis.x(diameter) for diameter in diameters]
-    ys = [_TOP + _PLOT_HEIGHT * (1 - share / top_share) for _, share in points]
     return render_to_string(
         "admin/analysis/grain_size_distribution.html",
         {
@@ -239,11 +260,21 @@ def distribution_svg(
             "height": _HEIGHT,
             "left": _LEFT,
             "plot_right": _WIDTH - _RIGHT,
-            "baseline": _TOP + _PLOT_HEIGHT,
             "top": _TOP,
+            "baseline": _BASELINE,
+            "middle": _BASELINE - _PLOT_HEIGHT // 2,
+            "right_title": _WIDTH - 14,
             "plot_height": _PLOT_HEIGHT,
-            "line": " ".join(
-                f"{cx:.1f},{cy:.1f}" for cx, cy in zip(xs, ys, strict=True)
+            "share_line": _polyline(
+                xs,
+                [_BASELINE - s / top_share * _PLOT_HEIGHT for _, s in points],
+            ),
+            "cumulative_line": _polyline(
+                xs,
+                [
+                    _BASELINE - total / 100 * _PLOT_HEIGHT
+                    for total in cumulative
+                ],
             ),
             "y_max": format_number(top_share, PERCENT_PLACES),
             "bounds": [
@@ -251,6 +282,6 @@ def distribution_svg(
                 for bound in _ISO_BOUNDS_UM
                 if axis.covers(bound)
             ],
-            "bins": _hover_bins(xs, points),
+            "bins": _hover_bins(xs, points, cumulative),
         },
     )

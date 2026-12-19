@@ -13,7 +13,7 @@ from analysis.display import (
     format_number,
     format_with_error,
     fraction_bars,
-    statistics_rows,
+    statistics_table,
     texture_figures,
 )
 from analysis.models import GrainSize, RadiocarbonDating
@@ -93,13 +93,22 @@ class GrainSizeDisplayTest(SimpleTestCase):
 class StatisticsTest(SimpleTestCase):
     """Standard and Folk & Ward statistics side by side."""
 
-    def test_rows_pair_the_two_sets(self) -> None:
-        rows = statistics_rows(GrainSize(mean=15.0, fwmean=15.1, mode=12.0))
-        self.assertEqual(rows[0], ("Mean", "15.0", "15.1"))
-        self.assertEqual(rows[2], ("Mode", "12.0", "—"))
+    def test_one_column_per_statistic(self) -> None:
+        table = statistics_table(GrainSize(mean=15.0, fwmean=15.1, mode=12.0))
+        self.assertEqual(table.labels[:3], ["Mean", "Median", "Mode"])
+        standard, folk_ward = table.rows
+        self.assertEqual(
+            standard, ("Standard", ["15.0", "—", "12.0", "—", "—", "—"])
+        )
+        self.assertEqual(folk_ward[1][0], "15.1")
+        # Folk & Ward has no mode.
+        self.assertEqual(folk_ward[1][2], "—")
 
-    def test_no_rows_without_statistics(self) -> None:
-        self.assertEqual(statistics_rows(GrainSize()), [])
+    def test_missing_statistics_show_a_dash(self) -> None:
+        table = statistics_table(GrainSize())
+        self.assertEqual(
+            {value for _, values in table.rows for value in values}, {"—"}
+        )
 
 
 class ChartTest(SimpleTestCase):
@@ -108,7 +117,8 @@ class ChartTest(SimpleTestCase):
     def test_distribution_has_a_hover_target_per_bin(self) -> None:
         svg = distribution_svg([1.0, 10.0, 100.0], [1.0, 2.0, 1.0])
         self.assertEqual(svg.count("<rect "), 3)
-        self.assertIn("10.0 µm: 50.00 %", svg)
+        self.assertIn("10.0 µm: 50.00 %, cumulative 75.00 %", svg)
+        self.assertEqual(svg.count("<polyline "), 2)
         self.assertIn('role="img"', svg)
         # Bounds outside the measured range are left out.
         self.assertIn(">6.3<", svg)
@@ -150,8 +160,8 @@ class MeasurementHeaderTest(_Setup):
         )
         self.assertContains(response, "Fractions (DIN EN ISO 14688-1)")
         self.assertContains(response, 'aria-labelledby="gsd-title gsd-desc"')
-        # No statistics stored: no table.
-        self.assertNotContains(response, 'aria-label="Statistics"')
+        # No statistics stored: the card stays, with dashes.
+        self.assertContains(response, 'aria-label="Statistics"')
 
     def test_grain_size_statistics_table(self) -> None:
         sample = self.sample()
@@ -167,6 +177,24 @@ class MeasurementHeaderTest(_Setup):
         )
         self.assertContains(response, 'aria-label="Statistics"')
         self.assertContains(response, "15.1")
+
+    def test_statistics_are_not_form_fields(self) -> None:
+        """They come from the .$av file or, later, SedStat (#417)."""
+        sample = self.sample()
+        analysis = GrainSize.objects.create(
+            sample=sample, method="L", mean=15.0
+        )
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse(
+                "admin:field_data_sample_grainsize_change",
+                args=[sample.pk, analysis.pk],
+            )
+        )
+        fields = response.context["adminform"].form.fields
+        self.assertNotIn("mean", fields)
+        self.assertNotIn("fwkurt", fields)
+        self.assertContains(response, 'aria-label="Statistics"')
 
     def test_fields_of_a_line_sit_side_by_side(self) -> None:
         """The fieldset_row.html override puts ("age", "age_error") in one grid."""
@@ -211,3 +239,67 @@ class MeasurementHeaderTest(_Setup):
             reverse("admin:field_data_sample_grainsize_add", args=[sample.pk])
         )
         self.assertNotIn("measurement_summary", response.context)
+
+
+class SampleTabTest(_Setup):
+    """A sample's tab opens a single record, or lists several with figures (#417)."""
+
+    def tab(self, sample: object) -> str:
+        return reverse("admin:field_data_sample_grainsize", args=[sample.pk])  # type: ignore[attr-defined]
+
+    def test_one_record_opens_directly(self) -> None:
+        sample = self.sample()
+        analysis = GrainSize.objects.create(sample=sample, method="L")
+        self.client.force_login(self.member)
+        response = self.client.get(self.tab(sample))
+        self.assertRedirects(
+            response,
+            reverse(
+                "admin:field_data_sample_grainsize_change",
+                args=[sample.pk, analysis.pk],
+            ),
+        )
+
+    def test_several_records_listed_with_figures(self) -> None:
+        sample = self.sample()
+        for _ in range(2):
+            GrainSize.objects.create(
+                sample=sample,
+                method="L",
+                classes=[1.0, 10.0, 100.0],
+                measured_data=[1.0, 2.0, 1.0],
+            )
+        self.client.force_login(self.member)
+        response = self.client.get(self.tab(sample))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context["cl"].list_display)[-1], "key_figures"
+        )
+        self.assertContains(response, "Silt [%]")
+        self.assertContains(response, "50.0")
+
+    def test_sorting_keeps_the_list(self) -> None:
+        sample = self.sample()
+        GrainSize.objects.create(sample=sample, method="L")
+        self.client.force_login(self.member)
+        response = self.client.get(self.tab(sample), {"o": "1"})
+        self.assertEqual(response.status_code, 200)
+
+    def test_list_of_all_records_keeps_its_columns(self) -> None:
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse("admin:analysis_grainsize_changelist")
+        )
+        self.assertNotIn("key_figures", response.context["cl"].list_display)
+
+
+class ReferenceLinkTest(_Setup):
+    """The link says it opens a tab (#417)."""
+
+    def test_reference_link_says_it_opens_a_new_tab(self) -> None:
+        sample = self.sample()
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
+        )
+        self.assertContains(response, "(opens in a new tab)")

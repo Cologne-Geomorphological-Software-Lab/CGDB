@@ -3,7 +3,8 @@
 {% include "admin/includes/field_reference_link.html" %}
 {% with summary=measurement_summary %}
     {% if summary.figures %}
-        <section aria-label="{% trans 'Results' %}" class="grid grid-cols-2 gap-3 mb-4 md:grid-cols-4 lg:grid-cols-6">
+        {# The tiles fill the width: as many columns as tiles, up to six. #}
+        <section aria-label="{% trans 'Results' %}" class="grid grid-cols-2 gap-3 mb-4 {% with n=summary.figures|length %}{% if n == 2 %}md:grid-cols-2{% elif n == 3 %}md:grid-cols-3{% elif n == 4 %}md:grid-cols-4{% else %}md:grid-cols-4 lg:grid-cols-6{% endif %}{% endwith %}">
             {% for figure in summary.figures %}
                 <div class="border border-base-200 flex flex-col gap-1 min-w-0 px-4 py-3 rounded-default bg-white dark:bg-base-900 dark:border-base-800">
                     <span class="text-font-subtle-light text-xs truncate dark:text-font-subtle-dark">{{ figure.label }}{% if figure.unit %} [{{ figure.unit }}]{% endif %}</span>
@@ -12,8 +13,9 @@
             {% endfor %}
         </section>
     {% endif %}
-    {% if summary.chart or summary.bars %}
-        <div class="grid gap-4 mb-4{% if summary.chart and summary.bars %} lg:grid-cols-3{% endif %}">
+    {% if summary.chart or summary.bars or summary.statistics_card %}
+        {# Chart and bar list side by side, the statistics across the full width below (#417). #}
+        <div class="grid gap-4 mb-6{% if summary.bars and summary.chart %} lg:grid-cols-3{% endif %}">
             {% if summary.chart %}
                 <section aria-label="{{ summary.chart_title }}" class="border border-base-200 flex flex-col gap-2 min-w-0 px-4 py-3 rounded-default bg-white lg:col-span-2 dark:bg-base-900 dark:border-base-800">
                     <h2 class="font-semibold text-font-important-light text-sm dark:text-font-important-dark">{{ summary.chart_title }}</h2>
@@ -35,29 +37,33 @@
                     {% endfor %}
                 </section>
             {% endif %}
+            {% if summary.statistics_card %}
+                <section aria-label="{% trans 'Statistics' %}" class="border border-base-200 min-w-0 px-4 py-3 rounded-default bg-white{% if summary.bars and summary.chart %} lg:col-span-3{% endif %} dark:bg-base-900 dark:border-base-800">
+                    <h2 class="font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark">{% trans "Statistics" %}</h2>
+                    <div class="overflow-x-auto">
+                        <table class="text-sm w-full">
+                            <thead>
+                                <tr class="text-font-subtle-light dark:text-font-subtle-dark">
+                                    <th scope="col" class="font-normal pb-2 text-left"><span class="sr-only">{% trans "Method" %}</span></th>
+                                    {% for label in summary.statistics.labels %}
+                                        <th scope="col" class="font-normal pb-2 pl-4 text-right whitespace-nowrap">{{ label }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for method, values in summary.statistics.rows %}
+                                    <tr class="border-base-200 border-t dark:border-base-800">
+                                        <th scope="row" class="font-normal pt-2 text-font-default-light text-left whitespace-nowrap dark:text-font-default-dark">{{ method }}</th>
+                                        {% for value in values %}
+                                            <td class="pl-4 pt-2 tabular-nums text-font-important-light text-right dark:text-font-important-dark">{{ value }}</td>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            {% endif %}
         </div>
-    {% endif %}
-    {% if summary.statistics %}
-        <section aria-label="{% trans 'Statistics' %}" class="border border-base-200 max-w-3xl mb-6 px-4 py-3 rounded-default bg-white dark:bg-base-900 dark:border-base-800">
-            <h2 class="font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark">{% trans "Statistics" %}</h2>
-            <table class="text-sm w-full">
-                <thead>
-                    <tr class="text-font-subtle-light dark:text-font-subtle-dark">
-                        <th scope="col" class="font-normal pb-2 text-left">{% trans "Statistic" %}</th>
-                        <th scope="col" class="font-normal pb-2 text-right">{% trans "Standard" %}</th>
-                        <th scope="col" class="font-normal pb-2 text-right">{% trans "Folk & Ward" %}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for label, standard, folk_ward in summary.statistics %}
-                        <tr class="border-base-200 border-t dark:border-base-800">
-                            <th scope="row" class="font-normal pt-2 text-font-default-light text-left dark:text-font-default-dark">{{ label }}</th>
-                            <td class="pt-2 tabular-nums text-font-important-light text-right dark:text-font-important-dark">{{ standard }}</td>
-                            <td class="pt-2 tabular-nums text-font-important-light text-right dark:text-font-important-dark">{{ folk_ward }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </section>
     {% endif %}
 {% endwith %}

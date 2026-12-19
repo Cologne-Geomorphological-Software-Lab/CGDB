@@ -1,8 +1,8 @@
 {% load i18n %}
-{# Grain size distribution (#409): share of each bin on a log axis, with the ISO 14688-1 fraction bounds. Built by analysis.display.distribution_svg(). #}
+{# Grain size distribution (#409): the share of each bin against the left axis and the cumulative share against the right axis, in two colours (#417), on one log µm axis with the ISO 14688-1 fraction bounds. Each axis title starts with a stroke in the colour of its curve; titles and numbers keep the text colour. Built by analysis.display.distribution_svg(). #}
 <svg viewBox="0 0 {{ width }} {{ height }}" class="block w-full" role="img" aria-labelledby="gsd-title gsd-desc">
     <title id="gsd-title">{% trans "Grain size distribution" %}</title>
-    <desc id="gsd-desc">{% blocktrans %}Share of each size bin in percent, on a logarithmic axis of grain size in µm. Vertical lines mark the fraction bounds of DIN EN ISO 14688-1.{% endblocktrans %}</desc>
+    <desc id="gsd-desc">{% blocktrans %}The share of each size bin in percent against the left axis, and the cumulative share from the finest bin against the right axis, 0 to 100 percent, on a logarithmic axis of grain size in µm. Vertical lines mark the fraction bounds of DIN EN ISO 14688-1.{% endblocktrans %}</desc>
     <g class="text-base-300 dark:text-base-700" stroke="currentColor" stroke-width="1">
         <line x1="{{ left }}" y1="{{ baseline }}" x2="{{ plot_right }}" y2="{{ baseline }}"></line>
         {% for bound in bounds %}
@@ -10,14 +10,20 @@
         {% endfor %}
     </g>
     <g class="text-font-subtle-light dark:text-font-subtle-dark" fill="currentColor" font-size="11">
+        <text x="{{ left|add:-6 }}" y="{{ top|add:4 }}" text-anchor="end">{{ y_max }}</text>
+        <text x="{{ left|add:-6 }}" y="{{ baseline }}" text-anchor="end">0</text>
+        <text x="{{ plot_right|add:6 }}" y="{{ top|add:4 }}">100</text>
+        <text x="{{ plot_right|add:6 }}" y="{{ middle|add:4 }}">50</text>
+        <text x="{{ plot_right|add:6 }}" y="{{ baseline }}">0</text>
+        <text transform="translate(14 {{ middle }}) rotate(-90)" text-anchor="middle"><tspan class="text-blue-600" fill="currentColor">━</tspan> {% trans "Share per bin [%]" %}</text>
+        <text transform="translate({{ right_title }} {{ middle }}) rotate(90)" text-anchor="middle"><tspan class="text-green-600" fill="currentColor">━</tspan> {% trans "Cumulative [%]" %}</text>
         {% for bound in bounds %}
             <text x="{{ bound.x }}" y="{{ baseline|add:14 }}" text-anchor="middle">{{ bound.label }}</text>
         {% endfor %}
         <text x="{{ plot_right }}" y="{{ height|add:-4 }}" text-anchor="end">{% trans "Grain size [µm]" %}</text>
-        <text x="{{ left|add:-6 }}" y="{{ top|add:4 }}" text-anchor="end">{{ y_max }} %</text>
-        <text x="{{ left|add:-6 }}" y="{{ baseline }}" text-anchor="end">0</text>
     </g>
-    <polyline class="text-primary-600 dark:text-primary-500" points="{{ line }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+    <polyline class="text-blue-600" points="{{ share_line }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+    <polyline class="text-green-600" points="{{ cumulative_line }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
     <g fill="currentColor" fill-opacity="0" class="text-base-500">
         {% for bin in bins %}
             <rect x="{{ bin.x }}" y="{{ top }}" width="{{ bin.width }}" height="{{ plot_height }}"><title>{{ bin.title }}</title></rect>
