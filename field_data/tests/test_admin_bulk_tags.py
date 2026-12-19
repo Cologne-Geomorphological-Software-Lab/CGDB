@@ -9,18 +9,21 @@ rewrite (add/remove/idempotency/query-count), not just that the action
 still "looks the same" from the outside.
 """
 
+import warnings
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
+from django.contrib.admin import ActionLocation
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from field_data.admin import LocationAdmin
-from field_data.models import Location, Tag
+from field_data.models import Location, Sample, Tag
 from prototype.models import Project
 
 if TYPE_CHECKING:
@@ -137,3 +140,56 @@ class BulkTagActionTests(TestCase):
             Location.objects.filter(
                 pk__in=[loc.pk for loc in locations]
             ).delete()
+
+
+class BulkTagActionLocationTests(TestCase):
+    """get_actions() takes Django 6.1's action_location (#427)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.superuser = User.objects.create_superuser(
+            username="bulktag_location", password="pw", email="bl@test.com"
+        )
+        project = Project.objects.create(
+            title="Action Location Project", label="ALP01", status="ACTIVE"
+        )
+        cls.location = Location.objects.create(
+            identifier="AL_LOC", data_source="internal", project=project
+        )
+        cls.sample = Sample.objects.create(
+            identifier="AL_S", project=project, location=cls.location
+        )
+
+    def test_admin_pages_raise_no_get_actions_deprecation(self):
+        self.client.force_login(self.superuser)
+        urls = [
+            reverse("admin:field_data_location_changelist"),
+            reverse("admin:field_data_location_change", args=[self.location.pk]),
+            reverse("admin:field_data_sample_changelist"),
+            reverse("admin:field_data_sample_change", args=[self.sample.pk]),
+        ]
+        for url in urls:
+            with self.subTest(url=url), warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                messages = [
+                    str(w.message)
+                    for w in caught
+                    if "'action_location' parameter is deprecated" in str(w.message)
+                ]
+                self.assertEqual(messages, [])
+
+    def test_tag_actions_stay_on_the_change_list(self):
+        request = RequestFactory().get("/")
+        request.user = self.superuser
+        admin = LocationAdmin(Location, AdminSite())
+        auth_request = cast("AuthenticatedHttpRequest", request)
+        self.assertIn(
+            "add_tags_to_selected",
+            admin.get_actions(auth_request, ActionLocation.CHANGE_LIST),
+        )
+        self.assertNotIn(
+            "add_tags_to_selected",
+            admin.get_actions(auth_request, ActionLocation.CHANGE_FORM),
+        )

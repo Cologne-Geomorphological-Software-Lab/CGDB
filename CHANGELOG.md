@@ -89,6 +89,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The bulk tag actions of locations and samples take Django 6.1's
+  `action_location`, so the admin no longer warns that the old
+  `get_actions()` signature is deprecated (#427).
 - The local pre-commit hooks run through `uv run` and work on Linux and
   macOS, not only on Windows. They run the same commands as the CI lint
   job; the mypy hook checks the whole project instead of two files, and
