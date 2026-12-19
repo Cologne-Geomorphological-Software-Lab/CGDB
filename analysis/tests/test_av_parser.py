@@ -1,46 +1,46 @@
-"""Tests for analysis.mps_parser — pure functions, no Django/DB dependency."""
+"""Tests for analysis.av_parser — pure functions, no Django/DB dependency."""
 
 from __future__ import annotations
 
-from analysis.mps_parser import STATS_KEY_MAP, parse_block_line, parse_mps_lines
-from analysis.tests._mps_fixtures import MINIMAL_AV
+from analysis.av_parser import STATS_KEY_MAP, parse_av_lines, parse_block_line
+from analysis.tests._av_fixtures import MINIMAL_AV
 
 MINIMAL_LINES = MINIMAL_AV.splitlines()
 
 
-def test_parse_mps_lines_extracts_classes_and_measured_data() -> None:
+def test_parse_av_lines_extracts_classes_and_measured_data() -> None:
     """[#Bindiam]/[#Binheight] blocks become classes/measured_data lists."""
-    result = parse_mps_lines(MINIMAL_LINES)
+    result = parse_av_lines(MINIMAL_LINES)
     assert result["classes"] == [10.0, 20.0]
     assert result["measured_data"] == [50.0, 50.0]
 
 
-def test_parse_mps_lines_extracts_concentration() -> None:
+def test_parse_av_lines_extracts_concentration() -> None:
     """Obs= lines inside Size0/Size1/Size2 blocks feed concentration."""
-    result = parse_mps_lines(MINIMAL_LINES)
+    result = parse_av_lines(MINIMAL_LINES)
     assert result["concentration"] == [150.5]
 
 
-def test_parse_mps_lines_extracts_stats_block() -> None:
+def test_parse_av_lines_extracts_stats_block() -> None:
     """[SizeStats] key=value lines map to their model field names."""
-    result = parse_mps_lines(MINIMAL_LINES)
-    for mps_key, field_name in STATS_KEY_MAP.items():
-        assert result[field_name] is not None, f"missing {mps_key} -> {field_name}"
+    result = parse_av_lines(MINIMAL_LINES)
+    for av_key, field_name in STATS_KEY_MAP.items():
+        assert result[field_name] is not None, f"missing {av_key} -> {field_name}"
     assert result["mean"] == 15.0
     assert result["fwkurt"] == 2.9
 
 
-def test_parse_mps_lines_ignores_unrecognized_blocks() -> None:
+def test_parse_av_lines_ignores_unrecognized_blocks() -> None:
     """Lines outside any known block are silently ignored, not an error."""
     lines = ["[SomeOtherBlock]", "garbage line", "[#Bindiam]", "5.0"]
-    result = parse_mps_lines(lines)
+    result = parse_av_lines(lines)
     assert result["classes"] == [5.0]
 
 
-def test_parse_mps_lines_skips_unparseable_numeric_values() -> None:
+def test_parse_av_lines_skips_unparseable_numeric_values() -> None:
     """A non-numeric value in a #Bindiam/#Binheight block is dropped, not raised."""
     lines = ["[#Bindiam]", "not-a-number", "10.0"]
-    result = parse_mps_lines(lines)
+    result = parse_av_lines(lines)
     assert result["classes"] == [10.0]
 
 

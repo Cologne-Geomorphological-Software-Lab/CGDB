@@ -145,7 +145,7 @@ CodeQL runs through GitHub's default setup, configured in the repository setting
 | `analysis` | `analysis/tests/test_luminescence.py` | `LuminescenceDating` str, validators, fields, FK protection |
 | `analysis` | `analysis/tests/test_grainsize_fromfile.py` | `GrainSize.from_file()` parser (happy path, errors, integration) |
 | `analysis` | `analysis/tests/test_grainsize.py` | `GrainSize._reclassify()` (unit tests, no DB) |
-| `analysis` | `analysis/tests/test_mps_parser.py` | The `.mps` file parsing functions in `analysis/mps_parser.py` (no DB, no Django) |
+| `analysis` | `analysis/tests/test_av_parser.py` | The Beckman Coulter `.$av` file parsing functions in `analysis/av_parser.py` (no DB, no Django) |
 | `analysis` | `analysis/tests/test_other_models.py` | `RadiocarbonDating`, `Counting`, `Pollen`, `PollenCount`, `GenericMeasurement`, and `GrainSize.save()` reclassification |
 | `analysis` | `analysis/tests/test_models.py` | `Algorithm`, `RawMeasurement` |
 | `analysis` | `analysis/tests/test_api.py` | Sample-scoped, catalog and nested-path permission patterns (`GrainSizeViewSet`, `AlgorithmViewSet`, `PollenCountViewSet`) |

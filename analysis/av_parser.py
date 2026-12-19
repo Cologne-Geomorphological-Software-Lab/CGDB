@@ -1,4 +1,4 @@
-"""Pure parser for .mps instrument files (latin-1, [BlockName] sections) — no Django/ORM dependency."""
+"""Pure parser for Beckman Coulter .$av files (latin-1, [BlockName] sections) — no Django/ORM dependency."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-# Maps .mps file stat key -> model field name
+# Maps .$av file stat key -> model field name
 STATS_KEY_MAP: dict[str, str] = {
     "Mean": "mean",
     "Mode": "mode",
@@ -55,8 +55,8 @@ def parse_block_line(line: str, block: str | None, state: dict) -> None:
         _parse_stats_line(line, state["stats"])
 
 
-def parse_mps_lines(lines: Sequence[str]) -> dict:
-    """Parse .mps file lines into a structured data dict."""
+def parse_av_lines(lines: Sequence[str]) -> dict:
+    """Parse .$av file lines into a structured data dict."""
     state: dict = {
         "classes": [],
         "measured_data": [],
@@ -86,7 +86,7 @@ def mean_concentration(parsed: dict) -> float:
     Raises:
         ValueError: The file has no ``Obs`` values in its ``[Size0..2]``
             blocks. Arbitrary text parses to exactly this, so it doubles as
-            the check that an upload is a Sympatec export at all.
+            the check that an upload is a Beckman Coulter .$av file at all.
     """
     concentration = parsed["concentration"]
     if not concentration:
@@ -95,7 +95,7 @@ def mean_concentration(parsed: dict) -> float:
     return sum(concentration) / len(concentration)
 
 
-def read_mps_file(file_path: str | Path) -> dict:
-    """Read and parse a .mps instrument file into a structured data dict."""
+def read_av_file(file_path: str | Path) -> dict:
+    """Read and parse a .$av file into a structured data dict."""
     with Path(file_path).open(encoding="latin-1", errors="ignore") as file:
-        return parse_mps_lines(file.readlines())
+        return parse_av_lines(file.readlines())

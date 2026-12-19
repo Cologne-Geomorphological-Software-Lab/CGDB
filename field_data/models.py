@@ -1601,7 +1601,10 @@ class Sample(BaseModel):
         ),
     )
 
-    identifier = models.CharField(max_length=40)
+    identifier = models.CharField(
+        max_length=40,
+        help_text="Name of the sample, unique within its project.",
+    )
     igsn = models.CharField(
         max_length=100,
         blank=True,
@@ -1613,14 +1616,20 @@ class Sample(BaseModel):
         on_delete=models.RESTRICT,
         blank=True,
         null=True,
+        help_text="Decides who may see and change the sample. A sample needs a project or a location.",
     )
 
-    date = models.DateField(blank=True, null=True)
+    date = models.DateField(
+        blank=True,
+        null=True,
+        help_text="Day the sample was taken.",
+    )
     location = models.ForeignKey(
         Location,
         on_delete=models.RESTRICT,
         blank=True,
         null=True,
+        help_text="Where the sample was taken. Fields left empty are filled from the parent sample, then the layer or core section, then the location.",
     )
 
     processor = models.ForeignKey(
@@ -1628,6 +1637,7 @@ class Sample(BaseModel):
         on_delete=models.RESTRICT,
         blank=True,
         null=True,
+        help_text="Person who processed the sample.",
     )
     parent = models.ForeignKey(
         "self",
@@ -1635,12 +1645,14 @@ class Sample(BaseModel):
         blank=True,
         related_name="children",
         on_delete=models.RESTRICT,
+        help_text="The sample this one was split from. A subsample keeps its parent's location, project and layer, and its core section or a half split from it.",
     )
 
     description = models.CharField(
         max_length=40,
         blank=True,
         null=True,
+        help_text="Short free text, up to 40 characters.",
     )
     material = models.CharField(
         max_length=40,
@@ -1652,6 +1664,7 @@ class Sample(BaseModel):
         on_delete=models.RESTRICT,
         blank=True,
         null=True,
+        help_text="Layer of the location the sample was taken from.",
     )
     core_section = models.ForeignKey(
         CoreSection,
@@ -1704,6 +1717,7 @@ class Sample(BaseModel):
         blank=True,
         null=True,
         on_delete=models.RESTRICT,
+        help_text="Kind of sample, from the list of sample types.",
     )
     tags = models.ManyToManyField(
         Tag,

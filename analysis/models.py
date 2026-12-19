@@ -13,10 +13,10 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from analysis.mps_parser import (
+from analysis.av_parser import (
     STATS_KEY_MAP,
     mean_concentration,
-    read_mps_file,
+    read_av_file,
 )
 from bibliography.models import Reference
 from field_data.models import Sample
@@ -238,6 +238,7 @@ class Counting(BaseModel):
         related_name="analysis_counting_raw_data",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
     COUNTING_CHOICES = [
         (
@@ -249,7 +250,11 @@ class Counting(BaseModel):
             "Absolute numbers",
         ),
     ]
-    type = models.CharField(choices=COUNTING_CHOICES, max_length=50)
+    type = models.CharField(
+        choices=COUNTING_CHOICES,
+        max_length=50,
+        help_text="Whether the counts below are absolute numbers or percentages.",
+    )
 
     class Meta(BaseModel.Meta):
         """Django metadata for Counting."""
@@ -448,7 +453,7 @@ class LuminescenceDating(BaseModel):
 
     laboratory_id = models.CharField(
         max_length=15,
-        verbose_name="Laboratory ID",
+        verbose_name="Lab ID",
         blank=True,
     )
     sample = models.ForeignKey(
@@ -462,11 +467,13 @@ class LuminescenceDating(BaseModel):
         related_name="analysis_luminescence_datings",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
     sample_id_cll = models.CharField(
         max_length=15,
         blank=True,
         verbose_name="Sample ID CLL",
+        help_text="Sample ID in the Cologne Luminescence Laboratory (CLL).",
     )
 
     CHOICES_MINERAL = [
@@ -496,7 +503,6 @@ class LuminescenceDating(BaseModel):
         max_digits=10,
         decimal_places=3,
         verbose_name="Age [ka]",
-        help_text="ka",
         blank=True,
         null=True,
     )
@@ -505,7 +511,6 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="Age error (1σ) [ka]",
-        help_text="ka, 1σ",
         blank=True,
         null=True,
     )
@@ -513,19 +518,18 @@ class LuminescenceDating(BaseModel):
     signal = models.CharField(
         max_length=30,
         blank=True,
-        help_text="BSL/IRSL/pIRSL/TL/…",
+        help_text="e.g. BSL, IRSL, pIRSL or TL.",
     )
     protocol = models.CharField(
         max_length=30,
         blank=True,
-        help_text="SAR/MAAD/…",
+        help_text="e.g. SAR or MAAD.",
     )
 
     palaeodose_value = models.DecimalField(
         max_digits=10,
         decimal_places=4,
         verbose_name="Palaeodose [Gy]",
-        help_text="Gy",
         blank=True,
         null=True,
     )
@@ -534,7 +538,6 @@ class LuminescenceDating(BaseModel):
         max_digits=10,
         decimal_places=4,
         verbose_name="Palaeodose error (1σ) [Gy]",
-        help_text="Gy, 1σ",
         blank=True,
         null=True,
     )
@@ -543,7 +546,6 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="Dose rate [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -552,7 +554,6 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="Dose rate error (1σ) [Gy/ka]",
-        help_text="Gy/ka, 1σ",
         blank=True,
         null=True,
     )
@@ -579,16 +580,23 @@ class LuminescenceDating(BaseModel):
         choices=CHOICES_THESIS,
         default="None",
         blank=True,
+        help_text="Type of thesis.",
     )
 
-    comments = models.TextField(blank=True)
+    comments = models.TextField(
+        blank=True,
+    )
 
     data_quality = models.CharField(
         max_length=15,
         choices=QUALITY_CHOICES,
         default="pending",
+        help_text="Review of this result. Separate from the review status of the sample.",
     )
-    quality_note = models.TextField(blank=True)
+    quality_note = models.TextField(
+        blank=True,
+        help_text="Why the data quality was set this way.",
+    )
 
     grain_size_min = models.IntegerField(
         verbose_name="Min. grain size [µm]",
@@ -610,22 +618,22 @@ class LuminescenceDating(BaseModel):
     aliquot_number_used_for_palaeodose = models.IntegerField(
         blank=True,
         null=True,
+        verbose_name="aliquot number used for palaeodose",
     )
 
     od_percent = models.DecimalField(
         max_digits=7,
         decimal_places=3,
         verbose_name="OD [%]",
-        help_text="%",
         blank=True,
         null=True,
+        help_text="Overdispersion.",
     )
 
     od_percent_error = models.DecimalField(
         max_digits=7,
         decimal_places=3,
         verbose_name="OD error (1σ) [%]",
-        help_text="%",
         blank=True,
         null=True,
     )
@@ -634,16 +642,15 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="OD [Gy]",
-        help_text="Gy",
         blank=True,
         null=True,
+        help_text="Overdispersion.",
     )
 
     od_gy_error = models.DecimalField(
         max_digits=7,
         decimal_places=3,
         verbose_name="OD error (1σ) [Gy]",
-        help_text="Gy",
         blank=True,
         null=True,
     )
@@ -651,7 +658,7 @@ class LuminescenceDating(BaseModel):
     age_model = models.CharField(
         max_length=30,
         blank=True,
-        help_text="CAM/MAM/AM/FMM/…",
+        help_text="e.g. CAM, MAM, AM or FMM.",
     )
 
     beta_source_calibration = models.CharField(
@@ -684,7 +691,6 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="g-value [%/dec]",
-        help_text="%/dec",
         blank=True,
         null=True,
     )
@@ -693,7 +699,6 @@ class LuminescenceDating(BaseModel):
         max_digits=7,
         decimal_places=3,
         verbose_name="g-value error (1σ) [%/dec]",
-        help_text="%/dec",
         blank=True,
         null=True,
     )
@@ -701,7 +706,6 @@ class LuminescenceDating(BaseModel):
     Lnat_Lsat_ratio = models.DecimalField(
         max_digits=7,
         decimal_places=3,
-        help_text="L_na/L_sat",
         verbose_name="L_na/L_sat-ratio",
         blank=True,
         null=True,
@@ -721,7 +725,7 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="U [ppm]",
-        help_text="ppm",
+        help_text="Uranium concentration.",
         blank=True,
         null=True,
     )
@@ -730,7 +734,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=5,
         verbose_name="U error (1σ) [ppm]",
-        help_text="ppm",
         blank=True,
         null=True,
     )
@@ -739,7 +742,7 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="Th [ppm]",
-        help_text="ppm",
+        help_text="Thorium concentration.",
         blank=True,
         null=True,
     )
@@ -748,7 +751,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=5,
         verbose_name="Th error (1σ) [ppm]",
-        help_text="ppm",
         blank=True,
         null=True,
     )
@@ -757,7 +759,7 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=5,
         verbose_name="K [%]",
-        help_text="%",
+        help_text="Potassium concentration.",
         blank=True,
         null=True,
     )
@@ -766,7 +768,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=5,
         verbose_name="K error (1σ) [%]",
-        help_text="%",
         blank=True,
         null=True,
     )
@@ -775,7 +776,7 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="Water content [%]",
-        help_text="%",
+        help_text="Water content for dating.",
         blank=True,
         null=True,
     )
@@ -784,7 +785,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="Water content error (1σ) [%]",
-        help_text="%",
         blank=True,
         null=True,
     )
@@ -809,7 +809,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="α dose rate [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -818,7 +817,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="α dose rate error (1σ) [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -827,7 +825,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="β dose rate [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -836,7 +833,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="β dose rate error (1σ) [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -845,7 +841,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="γ dose rate [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -854,7 +849,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="γ dose rate error (1σ) [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -863,7 +857,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="Cosmic dose rate [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -872,7 +865,6 @@ class LuminescenceDating(BaseModel):
         max_digits=8,
         decimal_places=4,
         verbose_name="Cosmic dose rate error (1σ) [Gy/ka]",
-        help_text="Gy/ka",
         blank=True,
         null=True,
     )
@@ -923,14 +915,20 @@ class RadiocarbonDating(BaseModel):
         related_name="analysis_radiocarbon_raw_data",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
-    lab = models.CharField(max_length=30, choices=LAB_CHOICES)
-    lab_id = models.CharField(verbose_name="lab ID", max_length=30)
+    lab = models.CharField(
+        max_length=30,
+        choices=LAB_CHOICES,
+    )
+    lab_id = models.CharField(
+        verbose_name="Lab ID",
+        max_length=30,
+    )
     age = models.DecimalField(
         verbose_name="age [ka]",
         max_digits=8,
         decimal_places=3,
-        help_text="ka",
         blank=True,
         null=True,
     )
@@ -941,7 +939,7 @@ class RadiocarbonDating(BaseModel):
         verbose_name="age error [ka]",
         max_digits=8,
         decimal_places=3,
-        help_text="ka, uncertainty of the age as reported by the laboratory",
+        help_text="Uncertainty of the age as reported by the laboratory.",
         blank=True,
         null=True,
     )
@@ -949,8 +947,12 @@ class RadiocarbonDating(BaseModel):
         max_length=15,
         choices=QUALITY_CHOICES,
         default="pending",
+        help_text="Review of this result. Separate from the review status of the sample.",
     )
-    quality_note = models.TextField(blank=True)
+    quality_note = models.TextField(
+        blank=True,
+        help_text="Why the data quality was set this way.",
+    )
 
     def __str__(self) -> str:
         """Return a label with lab ID and age."""
@@ -1009,8 +1011,13 @@ class CosmogenicNuclideDating(BaseModel):
         related_name="cosmogenic_nuclide_datings",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
-    lab_id = models.CharField(max_length=30, blank=True)
+    lab_id = models.CharField(
+        max_length=30,
+        blank=True,
+        verbose_name="Lab ID",
+    )
     nuclide = models.CharField(
         max_length=5,
         choices=NUCLIDE_CHOICES,
@@ -1218,6 +1225,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="AMS measurement error",
+        help_text="Part of the total error from the AMS measurement.",
     )
     error_muon = models.DecimalField(
         max_digits=12,
@@ -1225,6 +1233,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Muon production error",
+        help_text="Part of the total error from muon production.",
     )
     error_production_rate = models.DecimalField(
         max_digits=12,
@@ -1232,6 +1241,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Production rate error",
+        help_text="Part of the total error from the production rate.",
     )
     error_total = models.DecimalField(
         max_digits=12,
@@ -1243,7 +1253,9 @@ class CosmogenicNuclideDating(BaseModel):
     )
 
     # --- Publication ---
-    published = models.BooleanField(default=False)
+    published = models.BooleanField(
+        default=False,
+    )
     year_of_publication = models.PositiveIntegerField(
         default=current_year,
         validators=[MinValueValidator(1984), max_value_current_year],
@@ -1259,8 +1271,11 @@ class CosmogenicNuclideDating(BaseModel):
             ("None", "None"),
         ],
         default="None",
+        help_text="Type of thesis.",
     )
-    comments = models.TextField(blank=True)
+    comments = models.TextField(
+        blank=True,
+    )
 
     def __str__(self) -> str:
         """Return a label combining lab ID and nuclide."""
@@ -1408,7 +1423,7 @@ CLASSES = [
 
 
 def default_classes() -> list:
-    """Return a copy of the default Sympatec grain-size class boundaries."""
+    """Return a copy of the default grain-size class boundaries."""
     return list(CLASSES)
 
 
@@ -1509,6 +1524,7 @@ class GenericMeasurement(BaseModel):
         related_name="generic_measurements",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
     # tech debt A12: field was PascalCase ("MeasurementSeries"), the only
     # non-snake_case field in the app. db_column pins the existing
@@ -1613,7 +1629,7 @@ def validate_distribution(classes: object, measured_data: object) -> None:
     """Check a grain size distribution before fractions are derived from it.
 
     Rules (#282): both are non-empty lists of numbers of the same length,
-    one measured value per class, the point semantics the Sympatec parser
+    one measured value per class, the point semantics the .$av parser
     produces (bin boundaries are #195); classes are positive and strictly
     increasing; measured values are not negative and do not all equal zero.
     Before this check, lists of different length were truncated silently
@@ -1721,6 +1737,7 @@ class GrainSize(BaseModel):
         related_name="generic_grain_sizes",
         blank=True,
         null=True,
+        help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
     sample_weight = models.FloatField(
         blank=True,
@@ -1730,51 +1747,62 @@ class GrainSize(BaseModel):
         blank=True,
         null=True,
         verbose_name="Sample concentration [%]",
+        help_text="On import, the mean of the concentration (Obs) values in the .$av file.",
     )
     CHOICES = [
         ("L", "Laser diffraction"),
         ("C", "Camsizer"),
         ("S", "Sieves"),
     ]
-    method = models.CharField(max_length=40, choices=CHOICES)
+    method = models.CharField(
+        max_length=40,
+        choices=CHOICES,
+    )
     classes = models.JSONField(
         blank=False,
         null=False,
-        help_text="This field is for determining the classes of the raw grain size measurement.",
+        help_text="Bin diameters in µm. The fractions are computed from them on saving.",
         default=default_classes,
     )
     measured_data = models.JSONField(
         blank=True,
         null=True,
-        help_text="This field contains the raw grain size measurement data.",
+        help_text="Amount in each bin, in the order of the classes. The fractions are percentages of their sum.",
     )
     clay = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Clay (< 2 µm) [%]",
     )
     fine_silt = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Fine silt (2–6.3 µm) [%]",
     )
     medium_silt = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Medium silt (6.3–20 µm) [%]",
     )
     coarse_silt = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Coarse silt (20–63 µm) [%]",
     )
     fine_sand = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Fine sand (63–200 µm) [%]",
     )
     medium_sand = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Medium sand (200–630 µm) [%]",
     )
     coarse_sand = models.FloatField(
         blank=True,
         null=True,
+        verbose_name="Coarse sand (630–2000 µm) [%]",
     )
     gravel = models.FloatField(
         blank=True,
@@ -1796,57 +1824,68 @@ class GrainSize(BaseModel):
     mean = models.FloatField(
         blank=True,
         null=True,
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     mode = models.FloatField(
         blank=True,
         null=True,
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     median = models.FloatField(
         blank=True,
         null=True,
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
 
     std = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Standard Deviation",
+        verbose_name="Standard deviation",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     skew = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Skewness",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     kurtosis = models.FloatField(
         blank=True,
         null=True,
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
 
     fwmean = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Folk & Ward Mean",
+        verbose_name="Folk & Ward mean",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
 
     fwmedian = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Folk & Ward Median",
+        verbose_name="Folk & Ward median",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     fwsd = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Folk & Ward Standard Deviation",
+        verbose_name="Folk & Ward standard deviation",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
     fwskew = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Folk & Ward Skewness",
+        verbose_name="Folk & Ward skewness",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
 
     fwkurt = models.FloatField(
         blank=True,
         null=True,
-        verbose_name="Folk & Ward Kurtosis",
+        verbose_name="Folk & Ward kurtosis",
+        help_text="On import, copied from the [SizeStats] block of the .$av file.",
     )
 
     def clean(self) -> None:
@@ -1949,7 +1988,7 @@ class GrainSize(BaseModel):
         Raises:
             ValueError: The file holds no concentration data.
         """
-        return cls.from_parsed(read_mps_file(file_path), sample, method)
+        return cls.from_parsed(read_av_file(file_path), sample, method)
 
     @classmethod
     def from_parsed(
@@ -1958,7 +1997,7 @@ class GrainSize(BaseModel):
         sample: Sample,
         method: Method,
     ) -> Self:
-        """Create an unsaved instance from ``parse_mps_lines()`` output.
+        """Create an unsaved instance from ``parse_av_lines()`` output.
 
         Raises:
             ValueError: The file holds no concentration data.
@@ -1991,7 +2030,6 @@ class MicroXRFMeasurement(BaseModel):
     measurement_date = models.DateField(
         blank=True,
         null=True,
-        help_text="Date of measurement",
     )
     method = models.ForeignKey(
         Method,
@@ -1999,9 +2037,11 @@ class MicroXRFMeasurement(BaseModel):
         related_name="microxrf_measurements",
         blank=True,
         null=True,
-        help_text="Method/Device used",
+        help_text="Method or device used.",
     )
-    notes = models.TextField(blank=True)
+    notes = models.TextField(
+        blank=True,
+    )
 
     def __str__(self) -> str:
         """Return a label with sample and measurement date."""

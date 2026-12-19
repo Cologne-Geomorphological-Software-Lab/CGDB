@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 from django.test import SimpleTestCase, TestCase
 
 from analysis.models import GrainSize
-from analysis.tests._mps_fixtures import MINIMAL_AV
+from analysis.tests._av_fixtures import MINIMAL_AV
 from field_data.models import Location, Sample
 from prototype.models import Project
 

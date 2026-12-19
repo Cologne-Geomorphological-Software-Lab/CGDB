@@ -223,14 +223,15 @@ class CosmogenicNuclideDatingAdminDisplayTest(_CosmogenicSetup):
     def test_colored_exposure_age_formats_value_without_error(self):
         self.dating.exposure_age = 12.5
         self.assertEqual(
-            self.admin_instance.colored_exposure_age(self.dating), "12.5"
+            self.admin_instance.colored_exposure_age(self.dating), "12.500"
         )
 
     def test_colored_exposure_age_includes_external_error(self):
         self.dating.exposure_age = 12.5
         self.dating.exposure_age_error_external = 0.8
         self.assertEqual(
-            self.admin_instance.colored_exposure_age(self.dating), "12.5 ± 0.8"
+            self.admin_instance.colored_exposure_age(self.dating),
+            "12.500 ± 0.800",
         )
 
 

@@ -18,6 +18,18 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   sample list open these tabs.
 - The lists of all analyses show each row's sample, filter by project and
   search by sample identifier (#219).
+- Fields of the sample and measurement forms whose label does not say
+  enough have a short explanation, and labels name their unit or range
+  (#409). A "Field reference" link on each of these forms opens the table
+  of its fields in the documentation, which is generated from the same
+  texts; "Documentation" in the sidebar opens the whole documentation.
+- A saved measurement shows its key figures above the form: ages and doses
+  with their errors, the value of a generic measurement, and the pollen
+  spectrum of a counting (#409). A grain size analysis shows clay, silt,
+  sand and gravel, its distribution as a chart beside the eight DIN EN ISO
+  14688-1 fractions, and its statistics as one table, standard and Folk &
+  Ward side by side. Shares are shown to 0.1 % and ages to 0.001 ka,
+  rounded half up; stored values keep their precision.
 
 ### Changed
 
@@ -39,6 +51,23 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   sample's few measurements (#219).
 - Every list shows its filters the same way: above the list, as dropdowns,
   options or date ranges, applied with a button (#219).
+- A measurement added from a sample's tab belongs to that sample: the form
+  shows the sample instead of asking for it (#409). Elsewhere the sample and
+  the raw data are chosen with a search field on every measurement form,
+  instead of a dropdown on some and an ID field on others.
+- Field labels and tab names of the measurement forms are uniform, such as
+  "Lab ID" for the three lab ID fields and tab names in sentence case
+  (#409).
+- Fields that belong together, such as a value and its error or top and
+  bottom depth, sit side by side on the forms instead of one per row
+  (#409).
+- The grain size distribution is drawn above the form as a chart that
+  follows light and dark mode and shows each bin's share on hover, instead
+  of an image in the tab "Plot". The tabs "Plot" and "Fractions" are gone,
+  and "Statistics — Standard" and "Statistics — Folk & Ward" are one tab
+  "Statistics" (#409).
+- Numbers in lists keep their digits aligned from row to row, and values
+  with an error use the site's number format (#409).
 
 ### Fixed
 
@@ -47,6 +76,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 - The breadcrumbs of a sample's analysis pages name the sample, and the
   total next to a filtered result counts the sample's measurements, not
   all of that type (#219).
+- In the lists of luminescence and cosmogenic datings, a value or error of
+  0 is shown instead of "—" or being left out (#409).
+- The grain size import names the files it reads as Beckman Coulter `.$av`
+  files; its error message asked for a Sympatec export (#409).
 
 ## [2.1.0] - 2026-12-13 "Arica"
 
