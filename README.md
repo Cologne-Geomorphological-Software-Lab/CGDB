@@ -4,9 +4,9 @@ The Cologne Geomorphological Database System (CGDB) is a Django application for 
 
 CGDB records locations, layers and samples together with their laboratory analyses: luminescence, radiocarbon and cosmogenic nuclide dating, grain size, pollen counts, geochemistry and micro-XRF. It also keeps the instruments and methods used and the literature the data comes from. Access is granted per project and per role. The data can be edited in the admin, viewed on a map, queried through a REST API and exported to DuckDB for analysis.
 
-![Map dashboard](admin_map.png)
+![Map dashboard](docs/source/_static/screenshots/map.jpg)
 
-![Sample list in the admin](admin_samples.png)
+![Grain size analysis of a sample](docs/source/_static/screenshots/grain-size.png)
 
 ## Try the demo
 
@@ -22,12 +22,12 @@ Then open http://localhost:8000 and log in as `demo_pi` with the password `demo`
 
 The documentation is at **https://cologne-geomorphological-software-lab.github.io/CGDB/**:
 
-- [Installation for local development](https://cologne-geomorphological-software-lab.github.io/CGDB/getting-started/installation.html)
-- [Deployment](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/deployment.html), [roles and projects](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/roles-and-projects.html), [protected files](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/protected-files.html) and [data orchestration](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/orchestration.html)
-- [Running the tests](https://cologne-geomorphological-software-lab.github.io/CGDB/development/testing.html)
+- [Installation for local development](https://cologne-geomorphological-software-lab.github.io/CGDB/getting-started/installation.html) and the [path of a sample](https://cologne-geomorphological-software-lab.github.io/CGDB/getting-started/workflows.html) from the field to its result
+- [Architecture](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/architecture.html), [deployment](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/deployment.html), [roles and projects](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/roles-and-projects.html), [protected files](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/protected-files.html) and [data orchestration](https://cologne-geomorphological-software-lab.github.io/CGDB/operations/orchestration.html)
+- [Development guide](https://cologne-geomorphological-software-lab.github.io/CGDB/development/guide.html) and [running the tests](https://cologne-geomorphological-software-lab.github.io/CGDB/development/testing.html)
 - [REST API](https://cologne-geomorphological-software-lab.github.io/CGDB/reference/rest-api.html) and [data model](https://cologne-geomorphological-software-lab.github.io/CGDB/reference/models.html)
 
-Its sources are in [`docs/source/`](docs/source/); build them locally with `cd docs && make html`. Release notes are in [CHANGELOG.md](CHANGELOG.md), upgrade steps for major versions in [MIGRATING.md](MIGRATING.md), and how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+Its sources are in [`docs/source/`](docs/source/); build them locally with `cd docs && make html`. Release notes are in [CHANGELOG.md](CHANGELOG.md), upgrade steps for major versions in [MIGRATING.md](MIGRATING.md).
 
 ## Built with
 
