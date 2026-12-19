@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.core.exceptions import NON_FIELD_ERRORS
 from import_export import fields, resources
 from import_export.widgets import JSONWidget
 
@@ -15,6 +16,7 @@ from prototype.imports import (
 )
 from prototype.mixins import ProjectScopedResourceMixin
 
+from .limits import fraction_sum_problem
 from .models import (
     GRAIN_SIZE_INPUT_FIELDS,
     GRAIN_SIZE_STATS_FIELDS,
@@ -286,6 +288,26 @@ class GrainSizeResource(
         # the admin form would reject is reported in the import preview
         # instead of being saved with truncated fractions (#282).
         clean_model_instances = True
+
+    def validate_instance(
+        self,
+        instance: GrainSize,
+        import_validation_errors: dict[str, Any] | None = None,
+        validate_unique: bool = True,  # noqa: FBT002  # import-export's signature
+    ) -> None:
+        """Also reject a row whose fractions, given without measured data, miss 100 % (#417).
+
+        With measured data, GrainSize.save() computes the fractions itself
+        (classes always have a default). The form shows the fractions
+        read-only, so the check lives here and not in clean().
+        """
+        errors = dict(import_validation_errors or {})
+        problem = (
+            None if instance.measured_data else fraction_sum_problem(instance)
+        )
+        if problem:
+            errors[NON_FIELD_ERRORS] = [problem]
+        super().validate_instance(instance, errors, validate_unique)
 
     def before_save_instance(
         self,

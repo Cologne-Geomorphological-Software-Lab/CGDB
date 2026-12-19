@@ -381,6 +381,15 @@ def max_value_current_year(value: int) -> None:
     return MaxValueValidator(current_year())(value)
 
 
+# Limits that follow from what a field holds (#417): a share of a whole, a
+# value that cannot be negative, a factor between 0 and 1. Limits that need
+# a domain decision, such as for ages and doses, belong to #255.
+# analysis.limits reads them back for the integrity check.
+PERCENT = (MinValueValidator(0), MaxValueValidator(100))
+NON_NEGATIVE = (MinValueValidator(0),)
+UNIT_INTERVAL = (MinValueValidator(0), MaxValueValidator(1))
+
+
 QUALITY_CHOICES = [
     ("accepted", "Accepted"),
     ("questionable", "Questionable"),
@@ -513,6 +522,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Age error (1σ) [ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     signal = models.CharField(
@@ -540,6 +550,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Palaeodose error (1σ) [Gy]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     dose_rate = models.DecimalField(
@@ -556,6 +567,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Dose rate error (1σ) [Gy/ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     published = models.BooleanField(
@@ -628,6 +640,7 @@ class LuminescenceDating(BaseModel):
         blank=True,
         null=True,
         help_text="Overdispersion.",
+        validators=NON_NEGATIVE,
     )
 
     od_percent_error = models.DecimalField(
@@ -636,6 +649,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="OD error (1σ) [%]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     od_gy = models.DecimalField(
@@ -653,6 +667,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="OD error (1σ) [Gy]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     age_model = models.CharField(
@@ -673,6 +688,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="β source error [%]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     uncertainty_beta_source_calibration = models.PositiveIntegerField(
@@ -701,6 +717,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="g-value error (1σ) [%/dec]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     Lnat_Lsat_ratio = models.DecimalField(
@@ -736,6 +753,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="U error (1σ) [ppm]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     th_ppm = models.DecimalField(
@@ -753,6 +771,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Th error (1σ) [ppm]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     k_percent = models.DecimalField(
@@ -762,6 +781,7 @@ class LuminescenceDating(BaseModel):
         help_text="Potassium concentration.",
         blank=True,
         null=True,
+        validators=PERCENT,
     )
 
     k_percent_error = models.DecimalField(
@@ -770,6 +790,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="K error (1σ) [%]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     water_content_for_dating = models.DecimalField(
@@ -779,6 +800,7 @@ class LuminescenceDating(BaseModel):
         help_text="Water content for dating.",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     water_content_for_dating_error = models.DecimalField(
@@ -787,6 +809,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Water content error (1σ) [%]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     a_value = models.DecimalField(
@@ -803,6 +826,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="a-value error (1σ)",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     alpha_dose_rate = models.DecimalField(
@@ -819,6 +843,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="α dose rate error (1σ) [Gy/ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     beta_dose_rate = models.DecimalField(
@@ -835,6 +860,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="β dose rate error (1σ) [Gy/ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     gamma_dose_rate = models.DecimalField(
@@ -851,6 +877,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="γ dose rate error (1σ) [Gy/ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     cosmic_dose_rate = models.DecimalField(
@@ -867,6 +894,7 @@ class LuminescenceDating(BaseModel):
         verbose_name="Cosmic dose rate error (1σ) [Gy/ka]",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
 
     def __str__(self) -> str:
@@ -942,6 +970,7 @@ class RadiocarbonDating(BaseModel):
         help_text="Uncertainty of the age as reported by the laboratory.",
         blank=True,
         null=True,
+        validators=NON_NEGATIVE,
     )
     data_quality = models.CharField(
         max_length=15,
@@ -1050,6 +1079,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Concentration error (1σ) [atoms/g]",
+        validators=NON_NEGATIVE,
     )
     ams_standard = models.CharField(
         max_length=20,
@@ -1071,6 +1101,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Normalized concentration error (1σ) [atoms/g]",
+        validators=NON_NEGATIVE,
     )
 
     # --- Age results ---
@@ -1088,6 +1119,7 @@ class CosmogenicNuclideDating(BaseModel):
         null=True,
         verbose_name="Internal age error (1σ) [ka]",
         help_text="AMS measurement uncertainty only",
+        validators=NON_NEGATIVE,
     )
     exposure_age_error_external = models.DecimalField(
         max_digits=7,
@@ -1096,6 +1128,7 @@ class CosmogenicNuclideDating(BaseModel):
         null=True,
         verbose_name="External age error (1σ) [ka]",
         help_text="Includes production rate uncertainty",
+        validators=NON_NEGATIVE,
     )
     burial_age = models.DecimalField(
         max_digits=10,
@@ -1110,6 +1143,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Burial age error (1σ) [ka]",
+        validators=NON_NEGATIVE,
     )
 
     # --- Denudation rate ---
@@ -1129,6 +1163,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Denudation rate error (1σ) [mm/ka]",
+        validators=NON_NEGATIVE,
     )
 
     # --- Production rate & scaling ---
@@ -1155,6 +1190,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Production rate error (1σ) [atoms/g/a]",
+        validators=NON_NEGATIVE,
     )
     spallation_production_rate = models.DecimalField(
         max_digits=10,
@@ -1178,6 +1214,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Topographic shielding (0–1)",
+        validators=UNIT_INTERVAL,
     )
     self_shielding = models.DecimalField(
         max_digits=5,
@@ -1185,6 +1222,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Self-shielding (0–1)",
+        validators=UNIT_INTERVAL,
     )
     snow_shielding = models.DecimalField(
         max_digits=5,
@@ -1192,6 +1230,7 @@ class CosmogenicNuclideDating(BaseModel):
         blank=True,
         null=True,
         verbose_name="Snow shielding (0–1)",
+        validators=UNIT_INTERVAL,
     )
     combined_shielding = models.DecimalField(
         max_digits=9,
@@ -1748,6 +1787,7 @@ class GrainSize(BaseModel):
         null=True,
         verbose_name="Sample concentration [%]",
         help_text="On import, the mean of the concentration (Obs) values in the .$av file.",
+        validators=PERCENT,
     )
     CHOICES = [
         ("L", "Laser diffraction"),
@@ -1773,41 +1813,49 @@ class GrainSize(BaseModel):
         blank=True,
         null=True,
         verbose_name="Clay (< 2 µm) [%]",
+        validators=PERCENT,
     )
     fine_silt = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Fine silt (2–6.3 µm) [%]",
+        validators=PERCENT,
     )
     medium_silt = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Medium silt (6.3–20 µm) [%]",
+        validators=PERCENT,
     )
     coarse_silt = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Coarse silt (20–63 µm) [%]",
+        validators=PERCENT,
     )
     fine_sand = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Fine sand (63–200 µm) [%]",
+        validators=PERCENT,
     )
     medium_sand = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Medium sand (200–630 µm) [%]",
+        validators=PERCENT,
     )
     coarse_sand = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Coarse sand (630–2000 µm) [%]",
+        validators=PERCENT,
     )
     gravel = models.FloatField(
         blank=True,
         null=True,
         verbose_name="Gravel (≥ 2000 µm) [%]",
+        validators=PERCENT,
     )
 
     SOURCE_CHOICES = [

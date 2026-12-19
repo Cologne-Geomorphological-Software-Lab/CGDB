@@ -378,7 +378,7 @@ def duckdb_export_job() -> None:
 _INTEGRITY_CHECK_CHUNK_SIZE = 10_000
 
 
-def _check_sample_consistency(run) -> dict:  # noqa: ANN001 — MaintenanceRun, imported lazily like in run_integrity_checks
+def _check_sample_consistency(run, context) -> dict:  # noqa: ANN001 — MaintenanceRun and the Dagster context, both untyped like in run_integrity_checks
     """Record samples whose location, layer, parent and project disagree.
 
     Sample.clean() refuses such samples on save (#357), but rows written
@@ -412,6 +412,47 @@ def _check_sample_consistency(run) -> dict:  # noqa: ANN001 — MaintenanceRun, 
             issues = []
     if issues:
         IntegrityIssue.objects.bulk_create(issues)
+    context.log.info("Sample consistency violations: %d", len(violations))
+    return {"count": len(violations), "violations": violations}
+
+
+def _check_measurement_limits(run, context) -> dict:  # noqa: ANN001 — MaintenanceRun and the Dagster context, both untyped like in run_integrity_checks
+    """Record measurement values outside their field limits (#417).
+
+    Forms and the table import refuse such values; rows saved before the
+    limits existed can still break them. Writes one IntegrityIssue per
+    value, in chunks like the other checks, and returns the part of the
+    JSON report for this check.
+    """
+    from analysis.limits import find_limit_violations
+    from orchestration.models import IntegrityIssue
+
+    violations: list = []
+    issues: list = []
+    for violation in find_limit_violations():
+        violations.append(
+            {
+                "model": violation.model,
+                "id": violation.pk,
+                "description": violation.description,
+            }
+        )
+        issues.append(
+            IntegrityIssue(
+                run=run,
+                check_type="measurement_limits",
+                object_id=violation.pk,
+                description=violation.description,
+            )
+        )
+        if len(issues) >= _INTEGRITY_CHECK_CHUNK_SIZE:
+            IntegrityIssue.objects.bulk_create(issues)
+            issues = []
+    if issues:
+        IntegrityIssue.objects.bulk_create(issues)
+    context.log.info(
+        "Measurement values outside their limits: %d", len(violations)
+    )
     return {"count": len(violations), "violations": violations}
 
 
@@ -503,13 +544,12 @@ def run_integrity_checks(context) -> str:  # noqa: ANN001 — Dagster 1.12.8 err
     context.log.info("Locations missing geometry: %d", len(missing_geom))
 
     # Check 3: samples whose location, layer, parent and project disagree
-    results["sample_consistency"] = _check_sample_consistency(run)
-    context.log.info(
-        "Sample consistency violations: %d",
-        results["sample_consistency"]["count"],
-    )
+    results["sample_consistency"] = _check_sample_consistency(run, context)
 
-    # Check 4: Guardian permission count for MaintenanceRun objects
+    # Check 4: measurement values outside their field limits (#417)
+    results["measurement_limits"] = _check_measurement_limits(run, context)
+
+    # Check 5: Guardian permission count for MaintenanceRun objects
     ct = ContentType.objects.get_for_model(MaintenanceRun)
     guardian_count = (
         UserObjectPermission.objects.filter(content_type=ct)
