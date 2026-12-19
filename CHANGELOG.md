@@ -89,6 +89,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The autocomplete lists for locations, layers and samples page through a
+  fixed order, so with more than 20 hits each entry appears exactly once:
+  locations and samples by identifier, layers by location and layer number.
+  The change lists keep their order, newest first (#428).
 - The bulk tag actions of locations and samples take Django 6.1's
   `action_location`, so the admin no longer warns that the old
   `get_actions()` signature is deprecated (#427).
