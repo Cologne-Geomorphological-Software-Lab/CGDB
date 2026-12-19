@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from django import forms as django_forms
 from django.apps import apps
 from django.contrib import messages
-from django.contrib.admin import SimpleListFilter
+from django.contrib.admin import ActionLocation, SimpleListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -336,13 +336,14 @@ class BulkTagActionMixin(_AdminBase):
     def get_actions(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self,
         request: AuthenticatedHttpRequest,
+        action_location: ActionLocation = ActionLocation.CHANGE_LIST,
     ) -> dict[str, Any]:
         """Offer the tag actions only with the model-level change permission.
 
         Removing an action here also makes Django refuse a POST that names
         it. Each selected record is checked again in _changeable().
         """
-        actions = super().get_actions(request)
+        actions = super().get_actions(request, action_location)
         opts = self.model._meta
         if not request.user.has_perm(
             f"{opts.app_label}.change_{opts.model_name}"

@@ -48,6 +48,8 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   form (#417).
 - A sample's analysis tab opens the measurement directly when there is
   only one; with several, its list shows their key figures (#417).
+- The CI lint job also runs vulture and pylint (duplicate code), like the
+  local hooks (#426).
 - The "Field reference" link says that it opens a new tab and shows when it
   has the keyboard focus (#417).
 - The start page is laid out anew (#404). The totals come first; each
@@ -87,6 +89,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The bulk tag actions of locations and samples take Django 6.1's
+  `action_location`, so the admin no longer warns that the old
+  `get_actions()` signature is deprecated (#427).
+- The local pre-commit hooks run through `uv run` and work on Linux and
+  macOS, not only on Windows. They run the same commands as the CI lint
+  job; the mypy hook checks the whole project instead of two files, and
+  ruff comes from `uv.lock` instead of its own pin. The unused `ty.ini` is
+  removed (#426).
 - The README shows current screenshots, kept under
   `docs/source/_static/screenshots/` and shown on the demo page too, and no
   longer links to `CONTRIBUTING.md` and `SECURITY.md`, which moved to the
