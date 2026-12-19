@@ -31,7 +31,7 @@ with (ROOT_DIR / "pyproject.toml").open("rb") as f:
 # -- Project information -----------------------------------------------------
 
 project = "CGDB"
-author = "Dennis Handy, W. Marijn Van der Meij"
+author = "Dennis Handy, W. Marijn van der Meij"
 copyright = f"2026, {author}"
 release = _pyproject["project"]["version"]
 version = release

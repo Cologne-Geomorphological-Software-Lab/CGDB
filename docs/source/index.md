@@ -30,6 +30,7 @@ operations/orchestration
 :maxdepth: 2
 :caption: Development
 
+development/guide
 development/testing
 development/unfold
 ```

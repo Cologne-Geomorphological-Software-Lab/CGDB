@@ -13,6 +13,14 @@ The first start builds the image and takes a few minutes. Then open <http://loca
 | `demo_pi` | `demo` | Principal Investigator: can view and edit the demo project |
 | `demo_viewer` | `demo` | Viewer: can only view it |
 
+```{figure} ../_static/screenshots/map.jpg
+:alt: The map dashboard with the demo locations, study area and transect.
+```
+
+```{figure} ../_static/screenshots/grain-size.png
+:alt: The page of a grain size analysis of a demo sample: clay, silt, sand and gravel, the distribution with its cumulative curve, and the eight fractions.
+```
+
 The demo project has a fictional study area with 8 locations, 24 samples and grain size, luminescence, radiocarbon, pollen and geochemistry data. The map at `/map/` shows the locations, the study area and a transect. The six rectangular landform regions are only in the API and the vector tiles; the map no longer has a landform layer. The API documentation is at `/api/v1/schema/swagger-ui/`. All data is invented, including the landform regions.
 
 Maintenance runs (backup, DuckDB export, integrity check) are open to superusers only. To try them, create one:

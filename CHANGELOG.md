@@ -5,7 +5,7 @@ All notable changes to CGDB are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 What counts as a major, minor or patch release, and how major releases are
-named, is described under [Versioning](https://github.com/Cologne-Geomorphological-Software-Lab/CGDB/blob/main/CONTRIBUTING.md#versioning).
+named, is described under [Versioning](https://cologne-geomorphological-software-lab.github.io/CGDB/development/guide.html#versioning).
 Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologne-Geomorphological-Software-Lab/CGDB/blob/main/MIGRATING.md).
 
 ## [Unreleased]
@@ -87,6 +87,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The README shows current screenshots, kept under
+  `docs/source/_static/screenshots/` and shown on the demo page too, and no
+  longer links to `CONTRIBUTING.md` and `SECURITY.md`, which moved to the
+  organisation. The development guide moved from `DEVELOPMENT.md` into the
+  documentation, with the apps `geodata` and `raster_data` and the version
+  in `pyproject.toml` added to it (#424).
 - The custody history of a sample can be opened again, in the tab
   "Custody" of its page (#406, #219).
 - The breadcrumbs of a sample's analysis pages name the sample, and the
