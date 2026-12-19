@@ -79,6 +79,16 @@ DJANGO_SETTINGS_MODULE=prototype.test_settings_postgis pytest -m "gis or postgis
 
 `prototype/test_settings_postgis.py` reads the connection from the environment variables `CGDB_TEST_PG_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD`, which default to the compose service. On Windows, GeoDjango loads GDAL and GEOS at `django.setup()` whatever database is used, so the OSGeo4W setup above is needed for PostGIS tests too.
 
+## Checks before a commit
+
+`.pre-commit-config.yaml` runs ruff, ruff format, mypy, basedpyright, bandit, vulture, xenon and pylint (duplicate code) before each commit, with the same commands as the `lint` job below, except that ruff fixes and formats the staged files instead of only reporting. They run through `uv run`, so they work on every platform and use the tool versions from `uv.lock`. Install the hooks once per clone:
+
+```bash
+uv run pre-commit install
+```
+
+`uv run pre-commit run --all-files` runs them over the whole repository.
+
 ## Continuous integration
 
 Three workflows in `.github/workflows/` run on GitHub Actions. All actions are pinned to commit hashes, and Dependabot (`.github/dependabot.yml`) keeps those pins, `uv.lock`, `frontend/package-lock.json` and the Dockerfile base images current with one grouped pull request per ecosystem and week.
@@ -87,7 +97,7 @@ Three workflows in `.github/workflows/` run on GitHub Actions. All actions are p
 
 | Job | What it checks |
 |---|---|
-| `lint` | ruff, ruff format, `makemigrations --check` (a model change without its migration), mypy, basedpyright, bandit, xenon and zizmor (the workflows themselves). The last four mirror the pre-commit hooks in `scripts/`, so a commit made with `--no-verify` still has to pass them. |
+| `lint` | ruff, ruff format, `makemigrations --check` (a model change without its migration), mypy, basedpyright, bandit, vulture, xenon, pylint (duplicate code) and zizmor (the workflows themselves). Apart from `makemigrations` and zizmor, these are the commands of the pre-commit hooks, so a commit made with `--no-verify` still has to pass them. |
 | `spatialite` | The suite without `postgis_only` tests, on Python 3.13 and 3.14, with the coverage floor described above. The coverage report appears in the job summary, and `coverage.xml` is kept as an artifact for two weeks. |
 | `postgis` | The `gis` and `postgis_only` tests against PostGIS 16. |
 | `frontend` | `npm ci && npm run build`, so a broken Vite build is reported in a minute rather than after the Docker build. |
