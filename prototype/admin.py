@@ -335,7 +335,6 @@ class ProjectAdmin(
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     warn_unsaved_form = True
     list_display = [
         "title",
@@ -485,7 +484,6 @@ class GroupAdmin(DjangoGroupAdmin, ModelAdmin):
 class UserAdmin(DjangoUserAdmin, ModelAdmin):
     """Unfold-styled admin for Django's built-in User model."""
 
-    compressed_fields = True
     change_form_show_cancel_button = True
     list_fullwidth = True
     list_display = [

@@ -24,6 +24,11 @@ gis_admin  # noqa
 # Django migration RunPython functions always take schema_editor even when unused
 schema_editor  # noqa
 
+# Migration operations take both states in database_forwards/backwards,
+# also where the database is left alone (prototype/migration_operations.py)
+from_state  # noqa
+to_state  # noqa
+
 # Django system-checks framework calls this by keyword even when unused (see ARG001 noqa)
 app_configs  # noqa
 

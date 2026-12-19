@@ -4,13 +4,14 @@ The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Un
 
 ## Template overrides
 
-CGDB replaces five of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
+CGDB replaces six of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
 
 | Template in `templates/` | Change against Unfold |
 |---|---|
 | `admin/change_list_results.html` | The empty list passes the preserved filters on, so its add button keeps them, e.g. the sample of an analysis list. |
 | `unfold/helpers/header_title.html` | The breadcrumbs pass through `analysis_breadcrumbs` (`prototype/templatetags/sample_tabs.py`): an analysis page starts at the samples, because analyses have no app page, and a sample's analysis page names the sample. |
 | `unfold/helpers/add_link.html` | The add button shows its text, "Add sample", instead of a bare "+", and is left out on the add form itself. |
+| `unfold/helpers/fieldset_row.html` | A fieldset line with several fields, such as `("age", "age_error")`, shows them side by side with their labels above; Unfold puts each field on a row of its own. |
 | `unfold/helpers/tab_items.html` | A tab with an `analysis` key shows the sample's number of measurements of that type (`analysis_tab_count`). |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
 
@@ -23,6 +24,10 @@ A model with a tab bar in `UNFOLD["TABS"]` loses the tabs of its inlines. The sa
 ## Filters
 
 Every list shows its filters above the list and applies them with a button: `list_filter_sheet = False` and `list_filter_submit = True`. Each filter is one of Unfold's classes from `unfold.contrib.filters.admin`, such as `ChoicesDropdownFilter`, `RelatedDropdownFilter`, `BooleanRadioFilter` or `RangeDateFilter`, or `VisibleRelatedDropdownFilter` from `prototype/filters.py`, which offers only the records the user may view. A field name on its own gives Django's list of links, which looks different.
+
+## Field help
+
+The explanations under the form fields are the `help_text` of the model fields; units go into `verbose_name` as `[unit]`. A field gets a help text only when it says more than its label: what the value is for, its limits, where it comes from, or what a symbol such as "U [ppm]" stands for. "Sample: the sample that was measured" says nothing new and is left out. The data model reference renders the same texts with the `model-fields` directive (`docs/source/_ext/model_fields.py`).
 
 ## Steps
 

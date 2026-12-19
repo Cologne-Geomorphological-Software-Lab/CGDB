@@ -1,0 +1,26 @@
+{% load i18n %}
+{# Grain size distribution (#409): share of each bin on a log axis, with the ISO 14688-1 fraction bounds. Built by analysis.display.distribution_svg(). #}
+<svg viewBox="0 0 {{ width }} {{ height }}" class="block w-full" role="img" aria-labelledby="gsd-title gsd-desc">
+    <title id="gsd-title">{% trans "Grain size distribution" %}</title>
+    <desc id="gsd-desc">{% blocktrans %}Share of each size bin in percent, on a logarithmic axis of grain size in µm. Vertical lines mark the fraction bounds of DIN EN ISO 14688-1.{% endblocktrans %}</desc>
+    <g class="text-base-300 dark:text-base-700" stroke="currentColor" stroke-width="1">
+        <line x1="{{ left }}" y1="{{ baseline }}" x2="{{ plot_right }}" y2="{{ baseline }}"></line>
+        {% for bound in bounds %}
+            <line x1="{{ bound.x }}" y1="{{ top }}" x2="{{ bound.x }}" y2="{{ baseline }}" stroke-dasharray="3 3"></line>
+        {% endfor %}
+    </g>
+    <g class="text-font-subtle-light dark:text-font-subtle-dark" fill="currentColor" font-size="11">
+        {% for bound in bounds %}
+            <text x="{{ bound.x }}" y="{{ baseline|add:14 }}" text-anchor="middle">{{ bound.label }}</text>
+        {% endfor %}
+        <text x="{{ plot_right }}" y="{{ height|add:-4 }}" text-anchor="end">{% trans "Grain size [µm]" %}</text>
+        <text x="{{ left|add:-6 }}" y="{{ top|add:4 }}" text-anchor="end">{{ y_max }} %</text>
+        <text x="{{ left|add:-6 }}" y="{{ baseline }}" text-anchor="end">0</text>
+    </g>
+    <polyline class="text-primary-600 dark:text-primary-500" points="{{ line }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+    <g fill="currentColor" fill-opacity="0" class="text-base-500">
+        {% for bin in bins %}
+            <rect x="{{ bin.x }}" y="{{ top }}" width="{{ bin.width }}" height="{{ plot_height }}"><title>{{ bin.title }}</title></rect>
+        {% endfor %}
+    </g>
+</svg>

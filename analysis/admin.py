@@ -7,16 +7,15 @@ import io
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
-import matplotlib as mpl
-import matplotlib.pyplot as plt
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
+from django.utils.formats import date_format
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from import_export import resources
@@ -46,6 +45,19 @@ from prototype.mixins import (
 )
 
 from .access import order_raw_measurements
+from .av_parser import mean_concentration, parse_av_lines
+from .display import (
+    AGE_PLACES,
+    PERCENT_PLACES,
+    Figure,
+    count_bars,
+    distribution_svg,
+    format_number,
+    format_with_error,
+    fraction_bars,
+    statistics_rows,
+    texture_figures,
+)
 from .models import (
     GRAIN_SIZE_INPUT_FIELDS,
     GRAIN_SIZE_STATS_FIELDS,
@@ -66,7 +78,6 @@ from .models import (
     RawProcessing,
     samples_outside_project,
 )
-from .mps_parser import mean_concentration, parse_mps_lines
 from .resources import (
     GrainSizeResource,
     LuminescenceDatingResource,
@@ -84,8 +95,6 @@ if TYPE_CHECKING:
     from prototype.mixins import AuthenticatedHttpRequest
     from prototype.models import Project
 
-mpl.use("Agg")
-
 logger = logging.getLogger(__name__)
 
 
@@ -98,17 +107,6 @@ def _normalize_float_image(img: Image.Image) -> Image.Image:
     if arr.max() > 0:
         arr = arr / arr.max()
     return Image.fromarray((arr * 255).astype("uint8"), mode="L")
-
-
-def _format_with_error(
-    value: float | None, error: float | None, decimals: int = 2
-) -> str:
-    """Return 'value ± error' rounded to *decimals*, or an em-dash when *value* is absent."""
-    if not value:
-        return "—"
-    if error is None:
-        return f"{round(value, decimals)}"
-    return f"{round(value, decimals)} ± {round(error, decimals)}"
 
 
 if TYPE_CHECKING:
@@ -128,6 +126,11 @@ class SampleContextMixin(_SampleContextBase):
     - add_view / change_view: redirect to the sample-scoped URL when accessed
       via the standard /admin/analysis/... paths.
     - get_changeform_initial_data: pre-fills the sample FK.
+    - get_readonly_fields / get_form: adding from a sample's tab shows the
+      sample as text and saves the record to it (#409).
+    - change_form_outer_before_template / measurement_summary: above the
+      form, a link to its fields in the documentation and the record's key
+      figures (#409).
     - response_add / response_change: after saving, return to the Sample form.
     - get_list_display / get_list_filter / get_search_fields: the list of
       all rows names each row's sample and filters by project and sample;
@@ -137,6 +140,12 @@ class SampleContextMixin(_SampleContextBase):
 
     list_filter_sheet = False
     list_filter_submit = True
+    warn_unsaved_form = True
+    # The link to the fields in the documentation, then the key figures
+    # from measurement_summary() (#409).
+    change_form_outer_before_template = (
+        "admin/analysis/measurement_header.html"
+    )
 
     def _is_sample_scoped(self, request: AuthenticatedHttpRequest) -> bool:
         url_name = (
@@ -219,7 +228,94 @@ class SampleContextMixin(_SampleContextBase):
                     return redirect(url)
                 except NoReverseMatch:
                     pass
+        if self._is_sample_scoped(request) and not self._may_add_to(
+            request, self._scoped_sample_pk(request)
+        ):
+            raise PermissionDenied
         return super().add_view(request, form_url, extra_context)
+
+    def _scoped_sample_pk(self, request: AuthenticatedHttpRequest) -> int:
+        """The sample of a sample-scoped URL."""
+        return int(request.resolver_match.kwargs["sample_pk"])  # type: ignore[union-attr]  # only called on sample-scoped URLs, which resolved
+
+    def _may_add_to(
+        self, request: AuthenticatedHttpRequest, sample_pk: int
+    ) -> bool:
+        """Whether the sample is one the form's sample field would offer.
+
+        A sample-scoped add form shows the sample as text, so the choices of
+        that field, which follow the user's add_project permissions and
+        open orders, are checked here instead (#409).
+        """
+        field = self.formfield_for_foreignkey(  # type: ignore[misc]  # SampleContextMixin runs as part of a ModelAdmin
+            self.model._meta.get_field("sample"), request
+        )
+        return field is not None and (
+            field.queryset.filter(pk=sample_pk).exists()  # type: ignore[attr-defined]  # a ModelChoiceField
+        )
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """Key figures and an optional bar list of a saved record.
+
+        Keys: "figures" (list of Figure), "bars_title" and "bars" (list of
+        Bar). Each measurement admin fills in its own.
+        """
+        del obj
+        return {}
+
+    def render_change_form(  # type: ignore[override]  # noqa: PLR0913, PLR0917  # Django's signature; narrowed request param, see AuthenticatedHttpRequest (prototype/mixins.py)
+        self,
+        request: AuthenticatedHttpRequest,
+        context: dict[str, Any],
+        add: bool = False,  # noqa: FBT002  # Django signature
+        change: bool = False,  # noqa: FBT002  # Django signature
+        form_url: str = "",
+        obj: Model | None = None,
+    ) -> HttpResponse:
+        """Give the header the key figures of a saved record (#409)."""
+        if obj is not None and obj.pk is not None:
+            context["measurement_summary"] = self.measurement_summary(obj)
+        return super().render_change_form(  # type: ignore[misc]  # SampleContextMixin runs as part of a ModelAdmin
+            request, context, add, change, form_url, obj
+        )
+
+    def get_readonly_fields(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self, request: AuthenticatedHttpRequest, obj: Model | None = None
+    ) -> Sequence[str]:
+        """The sample is given, not chosen, when adding from its tab."""
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is None and self._is_sample_scoped(request):
+            fields.append("sample")
+        return fields
+
+    def get_form(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        obj: Model | None = None,
+        change: bool = False,  # noqa: FBT002  # Django's signature
+        **kwargs: object,
+    ) -> type[forms.ModelForm]:  # type: ignore[type-arg]
+        """On a sample's tab, a new record belongs to that sample from the start.
+
+        The read-only sample field then shows it, and validation sees it.
+        """
+        form = super().get_form(request, obj, change, **kwargs)  # type: ignore[misc]  # SampleContextMixin runs as part of a ModelAdmin
+        if obj is not None or not self._is_sample_scoped(request):
+            return form  # type: ignore[no-any-return]
+        sample_pk = self._scoped_sample_pk(request)
+
+        def __init__(  # noqa: N807  # the form class's constructor
+            form_self: forms.ModelForm,  # type: ignore[type-arg]
+            *args: Any,
+            **init_kwargs: Any,
+        ) -> None:
+            form.__init__(form_self, *args, **init_kwargs)
+            form_self.instance.sample_id = sample_pk
+
+        return cast(
+            "type[forms.ModelForm]",  # type: ignore[type-arg]
+            type(form.__name__, (form,), {"__init__": __init__}),
+        )
 
     def change_view(
         self,
@@ -680,13 +776,34 @@ class CountingAdmin(
     """Admin for the Counting model with inline pollen counts."""
 
     change_form_show_cancel_button = True
-    warn_unsaved_form = True
     project_path = "sample__project"
     order_path = "sample"
     inlines = [PollenCountInline]
+    autocomplete_fields = ["sample", "raw_data"]
     list_display = ["type"]
+    # Pairs side by side (#409).
+    fields = (("sample", "raw_data"), "type")
     list_fullwidth = True
-    raw_id_fields = ["sample"]
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """The kind of counts, their total and the counts per taxon."""
+        counting = cast("Counting", obj)
+        counts = [
+            (str(row.pollen), row.number)
+            for row in PollenCount.objects.filter(
+                counting=counting
+            ).select_related("pollen")
+        ]
+        return {
+            "figures": [
+                Figure("Type", counting.get_type_display()),  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+                Figure(
+                    "Total", format_number(sum(number for _, number in counts))
+                ),
+            ],
+            "bars_title": "Pollen spectrum",
+            "bars": count_bars(counts),
+        }
 
 
 class PollenAdmin(ExportMixin, ModelAdmin):
@@ -719,39 +836,38 @@ class LuminescenceDatingAdmin(
     order_path = "sample"
     save_on_top = True
     change_form_show_cancel_button = True
-    compressed_fields = True
-    warn_unsaved_form = True
     list_fullwidth = True
     list_horizontal_scrollbar_top = True
     list_disable_select_all = False
 
+    autocomplete_fields = ["sample", "raw_data"]
     list_display = [
         "laboratory_id",
         "colored_dating_approach",
         "colored_mineral",
         "age",
         "total_dose_rate",
-        "paleodose",
+        "palaeodose",
     ]
     # The dashboard links here for ages pending review (#218).
     list_filter = [("data_quality", ChoicesDropdownFilter)]
 
-    raw_id_fields = ["sample", "raw_data"]
-
     @display(description="Luminescence age [ka]")
     def age(self, obj: LuminescenceDating) -> str:
         """Return formatted age with error, or an em-dash if unavailable."""
-        return _format_with_error(obj.luminescence_age, obj.age_error)
+        return format_with_error(
+            obj.luminescence_age, obj.age_error, AGE_PLACES
+        )
 
     @display(description="Dose rate [Gy/ka]")
     def total_dose_rate(self, obj: LuminescenceDating) -> str:
         """Return formatted dose rate with error, or an em-dash if unavailable."""
-        return _format_with_error(obj.dose_rate, obj.dose_rate_error)
+        return format_with_error(obj.dose_rate, obj.dose_rate_error)
 
-    @display(description="Paleodose [Gy]")
-    def paleodose(self, obj: LuminescenceDating) -> str:
+    @display(description="Palaeodose [Gy]")
+    def palaeodose(self, obj: LuminescenceDating) -> str:
         """Return formatted palaeodose with error, or an em-dash if unavailable."""
-        return _format_with_error(obj.palaeodose_value, obj.palaeodose_error)
+        return format_with_error(obj.palaeodose_value, obj.palaeodose_error)
 
     @display(
         label={
@@ -800,11 +916,14 @@ class LuminescenceDatingAdmin(
                     ("palaeodose_value", "palaeodose_error"),
                     ("dose_rate", "dose_rate_error"),
                     "age_model",
+                    # The review of this result (#409).
+                    "data_quality",
+                    "quality_note",
                 ),
             },
         ),
         (
-            "Palaeodose Details",
+            "Palaeodose details",
             {
                 "classes": ["tab"],
                 "fields": (
@@ -851,10 +970,8 @@ class LuminescenceDatingAdmin(
             {
                 "classes": ["tab"],
                 "fields": (
-                    ("published", "year_of_publication"),
-                    "thesis",
+                    ("published", "year_of_publication", "thesis"),
                     "comments",
-                    ("data_quality", "quality_note"),
                 ),
             },
         ),
@@ -863,6 +980,45 @@ class LuminescenceDatingAdmin(
     def get_queryset(self, request: AuthenticatedHttpRequest) -> QuerySet:
         """Return queryset with the sample and its project pre-fetched."""
         return super().get_queryset(request).select_related("sample__project")
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """Age, palaeodose, dose rate, OD and data quality."""
+        dating = cast("LuminescenceDating", obj)
+        return {
+            "figures": [
+                Figure(
+                    "Age",
+                    format_with_error(
+                        dating.luminescence_age, dating.age_error, AGE_PLACES
+                    ),
+                    "ka",
+                ),
+                Figure(
+                    "Palaeodose",
+                    format_with_error(
+                        dating.palaeodose_value, dating.palaeodose_error
+                    ),
+                    "Gy",
+                ),
+                Figure(
+                    "Dose rate",
+                    format_with_error(
+                        dating.dose_rate, dating.dose_rate_error
+                    ),
+                    "Gy/ka",
+                ),
+                Figure(
+                    "OD",
+                    format_with_error(
+                        dating.od_percent,
+                        dating.od_percent_error,
+                        PERCENT_PLACES,
+                    ),
+                    "%",
+                ),
+                Figure("Data quality", dating.get_data_quality_display()),  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+            ]
+        }
 
 
 class RadiocarbonDatingAdmin(
@@ -877,15 +1033,38 @@ class RadiocarbonDatingAdmin(
 
     resource_classes = [RadiocarbonDatingResource]
     change_form_show_cancel_button = True
-    warn_unsaved_form = True
     project_path = "sample__project"
     order_path = "sample"
-    raw_id_fields = ["sample"]
     list_fullwidth = True
+    autocomplete_fields = ["sample", "raw_data"]
     list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
+    # Pairs side by side (#409).
+    fields = (
+        ("sample", "raw_data"),
+        ("lab", "lab_id"),
+        ("age", "age_error"),
+        "data_quality",
+        "quality_note",
+    )
     # The dashboard links here for ages pending review (#218).
     list_filter = [("data_quality", ChoicesDropdownFilter)]
     ordering = ["-id"]
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """Age and data quality."""
+        dating = cast("RadiocarbonDating", obj)
+        return {
+            "figures": [
+                Figure(
+                    "Age",
+                    format_with_error(
+                        dating.age, dating.age_error, AGE_PLACES
+                    ),
+                    "ka",
+                ),
+                Figure("Data quality", dating.get_data_quality_display()),  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+            ]
+        }
 
 
 class CosmogenicNuclideDatingAdmin(
@@ -897,8 +1076,6 @@ class CosmogenicNuclideDatingAdmin(
     """Admin for CosmogenicNuclideDating with tabbed fieldsets and color-coded columns."""
 
     change_form_show_cancel_button = True
-    warn_unsaved_form = True
-    compressed_fields = True
     project_path = "sample__project"
     order_path = "sample"
     list_fullwidth = True
@@ -926,7 +1103,7 @@ class CosmogenicNuclideDatingAdmin(
             },
         ),
         (
-            "Concentration & Standards",
+            "Concentration and standards",
             {
                 "classes": ["tab"],
                 "fields": (
@@ -955,7 +1132,7 @@ class CosmogenicNuclideDatingAdmin(
             },
         ),
         (
-            "Production & Shielding",
+            "Production and shielding",
             {
                 "classes": ["tab"],
                 "fields": (
@@ -973,7 +1150,7 @@ class CosmogenicNuclideDatingAdmin(
             },
         ),
         (
-            "Error Budget",
+            "Error budget",
             {
                 "classes": ["tab"],
                 "fields": (
@@ -1028,14 +1205,49 @@ class CosmogenicNuclideDatingAdmin(
     @display(description="Exposure age [ka]")
     def colored_exposure_age(self, obj: CosmogenicNuclideDating) -> str:
         """Return formatted exposure age with external error, or an em-dash if absent."""
-        if obj.exposure_age is None:
-            return "—"
-        err = (
-            f" ± {obj.exposure_age_error_external}"
-            if obj.exposure_age_error_external
-            else ""
+        return format_with_error(
+            obj.exposure_age, obj.exposure_age_error_external, AGE_PLACES
         )
-        return f"{obj.exposure_age}{err}"
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """The nuclide, then the result its dating approach gives."""
+        dating = cast("CosmogenicNuclideDating", obj)
+        results = {
+            "exposure": Figure(
+                "Exposure age",
+                format_with_error(
+                    dating.exposure_age,
+                    dating.exposure_age_error_external,
+                    AGE_PLACES,
+                ),
+                "ka",
+            ),
+            "burial": Figure(
+                "Burial age",
+                format_with_error(
+                    dating.burial_age, dating.burial_age_error, AGE_PLACES
+                ),
+                "ka",
+            ),
+            "denudation": Figure(
+                "Denudation rate",
+                format_with_error(
+                    dating.denudation_rate, dating.denudation_rate_error
+                ),
+                "mm/ka",
+            ),
+        }
+        shown = (
+            [results[dating.dating_approach]]
+            if dating.dating_approach in results
+            else list(results.values())
+        )
+        return {
+            "figures": [
+                Figure("Nuclide", dating.get_nuclide_display() or "—"),  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+                *shown,
+            ]
+        }
 
 
 admin.site.register(CosmogenicNuclideDating, CosmogenicNuclideDatingAdmin)
@@ -1068,12 +1280,12 @@ class GeochemistryParameterResource(resources.ModelResource):
 
 
 class GrainSizeImportForm(forms.ModelForm):
-    """ModelForm for GrainSize that accepts an optional .av file upload."""
+    """ModelForm for GrainSize that accepts an optional Beckman Coulter .$av file."""
 
     file = forms.FileField(required=False)
 
     def clean_file(self) -> object:
-        """Validate the uploaded file is a non-empty .av file within the size limit."""
+        """Validate the uploaded file is a non-empty .$av file within the size limit."""
         file = self.cleaned_data.get("file")
 
         if not file:
@@ -1105,7 +1317,7 @@ class GrainSizeImportForm(forms.ModelForm):
         # Parse here rather than in save_model: at that point the form is
         # already valid and a parse error can only surface as a 500 (#241).
         # The result is kept for GrainSizeAdmin.process_file.
-        parsed = parse_mps_lines(
+        parsed = parse_av_lines(
             content.decode("latin-1", errors="ignore").splitlines()
         )
         try:
@@ -1114,7 +1326,7 @@ class GrainSizeImportForm(forms.ModelForm):
             raise ValidationError(
                 _(
                     "This file contains no concentration data. "
-                    "Is it a Sympatec .$av export?"
+                    "Is it a Beckman Coulter .$av file?"
                 ),
             ) from None
         self.parsed_av = parsed
@@ -1128,9 +1340,11 @@ class GrainSizeImportForm(forms.ModelForm):
         fields = [*GRAIN_SIZE_INPUT_FIELDS, *GRAIN_SIZE_STATS_FIELDS]
 
 
-_SAMPLE_CONC_MIN = (
-    6  # Sympatec Helios optimal range: 6–20 % (volume concentration)
-)
+# Range of the sample concentration shown in green: the optimal range of the
+# Beckman Coulter instrument that writes the .$av files. It applies to every
+# grain size analysis, whatever instrument measured it, until the range
+# belongs to the device.
+_SAMPLE_CONC_MIN = 6
 _SAMPLE_CONC_MAX = 20
 
 
@@ -1141,12 +1355,10 @@ class GrainSizeAdmin(
     NestedProjectPermissionMixin,
     ModelAdmin,
 ):
-    """Admin for GrainSize with file import, ISO 14688-1 fraction display, and a plot tab."""
+    """Admin for GrainSize with file import; fractions and distribution are shown above the form."""
 
     resource_classes = [GrainSizeResource]
     change_form_show_cancel_button = True
-    warn_unsaved_form = True
-    compressed_fields = True
     project_path = "sample__project"
     order_path = "sample"
     form = GrainSizeImportForm
@@ -1160,15 +1372,6 @@ class GrainSizeAdmin(
         "classes_summary",
         "measured_data_summary",
         "colored_sample_concentration",
-        "clay",
-        "fine_silt",
-        "medium_silt",
-        "coarse_silt",
-        "fine_sand",
-        "medium_sand",
-        "coarse_sand",
-        "gravel",
-        "plot",
     ]
 
     _STAT_FIELDS = [
@@ -1210,46 +1413,16 @@ class GrainSizeAdmin(
             },
         ),
         (
-            "Fractions",
-            {
-                "classes": ["tab"],
-                "description": (
-                    "Volume percentages per class after DIN EN ISO 14688-1: "
-                    "clay < 2 µm, silt 2 to 63 µm and sand 63 to 2000 µm, "
-                    "each split into fine, medium and coarse at 6.3 / 20 µm "
-                    "and 200 / 630 µm; gravel above 2000 µm."
-                ),
-                "fields": (
-                    ("clay", "fine_silt", "medium_silt", "coarse_silt"),
-                    ("fine_sand", "medium_sand", "coarse_sand", "gravel"),
-                ),
-            },
-        ),
-        (
-            "Statistics — Standard",
+            # Shown as one table above the form; entered here (#409).
+            "Statistics",
             {
                 "classes": ["tab"],
                 "fields": (
                     ("mean", "median", "mode"),
                     ("std", "skew", "kurtosis"),
-                ),
-            },
-        ),
-        (
-            "Statistics — Folk & Ward",
-            {
-                "classes": ["tab"],
-                "fields": (
                     ("fwmean", "fwmedian"),
                     ("fwsd", "fwskew", "fwkurt"),
                 ),
-            },
-        ),
-        (
-            "Plot",
-            {
-                "classes": ["tab"],
-                "fields": ("plot",),
             },
         ),
     )
@@ -1353,38 +1526,24 @@ class GrainSizeAdmin(
         obj.fwkurt = grain_size_instance.fwkurt
         obj.sample_concentration = grain_size_instance.sample_concentration
 
-    def plot(self, obj: GrainSize) -> str:
-        """Render a log-scale grain size distribution chart as an inline base64 PNG."""
-        if not obj.measured_data or not obj.classes:
-            return "No data available for plotting."
-        fig, ax = plt.subplots(figsize=(30, 10))
-        ax.plot(obj.classes, obj.measured_data, marker="")
-        ax.set_xscale("log")
-        ax.set_xlim(0.04, 2000)
-        ax.set_xlabel("Grain Size (μm)", fontsize=21)
-        ax.set_ylabel("GSD (%)", fontsize=21)
-        ax.tick_params(axis="both", which="major", labelsize=12)
-        for x in [0.2, 0.63, 2, 6.3, 20, 63, 200, 630]:
-            ax.axvline(x=x, color="black", linestyle="--", linewidth=0.5)
-            ax.text(
-                x=x,
-                y=-0.1,
-                s=str(x),
-                fontsize=21,
-                verticalalignment="top",
-                horizontalalignment="center",
-                transform=ax.get_xaxis_transform(),
-            )
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png")
-        plt.close(fig)
-        buf.seek(0)
-        image_base64 = base64.b64encode(buf.read()).decode("utf-8")
-        return mark_safe(  # noqa: S308  # nosec B703, B308 — base64-encoded matplotlib PNG, no user input
-            f'<img src="data:image/png;base64,{image_base64}" />',
-        )
-
-    plot.short_description = "Grain size distribution"
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """Texture classes, the distribution beside its fractions, statistics."""
+        analysis = cast("GrainSize", obj)
+        summary: dict[str, Any] = {"statistics": statistics_rows(analysis)}
+        if analysis.clay is not None:
+            summary |= {
+                "figures": texture_figures(analysis),
+                "bars_title": "Fractions (DIN EN ISO 14688-1)",
+                "bars": fraction_bars(analysis),
+            }
+        if analysis.classes and analysis.measured_data:
+            summary |= {
+                "chart_title": "Grain size distribution",
+                "chart": distribution_svg(
+                    analysis.classes, analysis.measured_data
+                ),
+            }
+        return summary
 
 
 class GenericMeasurementAdmin(
@@ -1396,16 +1555,14 @@ class GenericMeasurementAdmin(
     """Admin for GenericMeasurement with import/export and value-with-error display."""
 
     change_form_show_cancel_button = True
-    warn_unsaved_form = True
-    compressed_fields = True
     project_path = "sample__project"
     order_path = "sample"
     resource_classes = [GenericMeasurementResource]
 
+    autocomplete_fields = ["sample", "raw_data", "parameter", "method"]
+    raw_id_fields = ["measurement_series"]
     list_display = ["parameter__token", "method", "value_with_error"]
     list_fullwidth = True
-    autocomplete_fields = ["sample", "parameter", "method"]
-    raw_id_fields = ["raw_data", "measurement_series"]
 
     fieldsets = (
         (
@@ -1430,18 +1587,27 @@ class GenericMeasurementAdmin(
 
     @admin.display(description="Value")
     def value_with_error(self, obj: GenericMeasurement) -> str:
-        """Return the measured value formatted with its error, or an em-dash if absent."""
-        if obj.value is None:
-            return "—"
-        if obj.error:
-            return f"{round(obj.value, 4)} ± {round(obj.error, 4)}"
-        return str(round(obj.value, 4))
+        """The value with its error, in the parameter's unit."""
+        return format_with_error(obj.value, obj.error)
 
     def get_queryset(self, request: AuthenticatedHttpRequest) -> QuerySet:
         """Return queryset with method and parameter pre-fetched."""
         return (
             super().get_queryset(request).select_related("method", "parameter")
         )
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """The value with its error, labelled with the parameter as it is listed."""
+        measurement = cast("GenericMeasurement", obj)
+        return {
+            "figures": [
+                Figure(
+                    str(measurement.parameter),
+                    format_with_error(measurement.value, measurement.error),
+                ),
+                Figure("Method", str(measurement.method)),
+            ]
+        }
 
 
 class ParameterAdmin(ExportMixin, ModelAdmin):
@@ -1510,13 +1676,38 @@ class MicroXRFAdmin(
     project_path = "sample__project"
     order_path = "sample"
     list_fullwidth = True
+    autocomplete_fields = ["sample"]
     list_display = ["measurement_date", "method"]
-    raw_id_fields = ["sample"]
+    # Pairs side by side (#409).
+    fields = ("sample", ("measurement_date", "method"), "notes")
     inlines = [MicroXRFElementInline]
 
     def get_queryset(self, request: AuthenticatedHttpRequest) -> QuerySet:
         """Return queryset with method pre-fetched."""
         return super().get_queryset(request).select_related("method")
+
+    def measurement_summary(self, obj: Model) -> dict[str, Any]:
+        """Date, method and number of element maps."""
+        measurement = cast("MicroXRFMeasurement", obj)
+        return {
+            "figures": [
+                Figure(
+                    "Measured on",
+                    date_format(measurement.measurement_date)
+                    if measurement.measurement_date
+                    else "—",
+                ),
+                Figure("Method", str(measurement.method or "—")),
+                Figure(
+                    "Element maps",
+                    format_number(
+                        MicroXRFElementMap.objects.filter(
+                            measurement=measurement
+                        ).count()
+                    ),
+                ),
+            ]
+        }
 
 
 class MeasurementSeriesAdmin(ModelAdmin):

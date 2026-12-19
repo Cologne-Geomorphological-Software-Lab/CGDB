@@ -20,6 +20,8 @@ roles.register_generic_role("model", nodes.literal)
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT_DIR))
+# The model-fields directive (#409).
+sys.path.insert(0, str(Path(__file__).parent / "_ext"))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "prototype.settings")
 django.setup()
 
@@ -42,6 +44,7 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
     "sphinx_rtd_theme",
+    "model_fields",
 ]
 
 source_suffix = {".md": "markdown"}

@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 
 _UNSET = object()
 
+# The published documentation; the sidebar and the field reference link of
+# the forms lead there (#409).
+DOCS_URL = "https://cologne-geomorphological-software-lab.github.io/CGDB/"
+
 
 def sample_pk_from_request(request: HttpRequest) -> str | None:
     """Extract the current sample PK from the request URL context.
@@ -326,6 +330,12 @@ UNFOLD = {
                         "link": reverse_lazy(
                             "admin:bibliography_reference_changelist",
                         ),
+                    },
+                    {
+                        "title": _("Documentation"),
+                        "icon": "help",
+                        "link": DOCS_URL,
+                        "link_attrs": {"target": "_blank", "rel": "noopener"},
                     },
                 ],
             },

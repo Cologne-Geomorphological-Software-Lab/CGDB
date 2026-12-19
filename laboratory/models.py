@@ -22,12 +22,7 @@ class Manufacturer(models.Model):
 
 
 class Device(models.Model):
-    """A laboratory device used to perform measurements.
-
-    A unique model:`DataType` must be assigned to the model so that when data is entered into
-    :model:`results` the data is assigned to the correct attribute. The physical unit is specified in the unit
-    attribute.
-    """
+    """A laboratory device used to perform measurements."""
 
     name = models.CharField(max_length=40)
     description = models.CharField(
@@ -107,9 +102,8 @@ class AccessoryParameter(models.Model):
 class Method(models.Model):
     """A laboratory analytical method that can be added without changing application logic.
 
-    A unique model:`DataType` must be assigned to the model so that when data is entered into
-    :model:`results` the data is assigned to the correct attribute. The physical unit is specified in the unit
-    attribute.
+    It can name the device it runs on, its category and the laboratory;
+    available marks the methods in use.
     """
 
     name = models.CharField(max_length=40)

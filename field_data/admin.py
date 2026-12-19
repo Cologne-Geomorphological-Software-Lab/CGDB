@@ -612,7 +612,6 @@ class LocationAdmin(
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     warn_unsaved_form = True
     list_per_page = 20
     resource_classes = [LocationResource]
@@ -864,7 +863,6 @@ class StudyAreaAdmin(
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     warn_unsaved_form = True
     readonly_fields = ["id", *AUDIT_READONLY_FIELDS]
     list_display = [
@@ -980,7 +978,6 @@ class CampaignAdmin(
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     warn_unsaved_form = True
     list_per_page = 20
     readonly_fields = ["id", *AUDIT_READONLY_FIELDS]
@@ -1481,7 +1478,6 @@ class SampleAdmin(
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     warn_unsaved_form = True
     show_full_result_count = False
     readonly_fields = [
@@ -1494,6 +1490,10 @@ class SampleAdmin(
     ]
     search_fields = ["identifier", "location__identifier"]
     custody_subject = "sample"
+    # What the fields mean, in the documentation (#409).
+    change_form_outer_before_template = (
+        "admin/includes/field_reference_link.html"
+    )
 
     class Media:
         """Keep project and location of the sample form in step (#270)."""
@@ -1725,6 +1725,11 @@ class SampleAdmin(
             },
         ),
     )
+
+    @admin.display(description="Depth mid [cm]")
+    def depth_mid(self, obj: Sample) -> float | None:
+        """The model's midpoint depth, labelled with its unit (#409)."""
+        return obj.depth_mid
 
     @admin.display(description="History")
     def custody_history(self, obj: Sample) -> str:
@@ -2249,7 +2254,6 @@ class TransectAdmin(
 
     change_form_show_cancel_button = True
     list_fullwidth = True
-    compressed_fields = True
     project_path = "study_area__project"
     readonly_fields = ["id", *AUDIT_READONLY_FIELDS]
     list_display = ["identifier", "study_area", "campaign"]

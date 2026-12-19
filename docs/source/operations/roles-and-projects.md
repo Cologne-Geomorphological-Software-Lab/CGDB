@@ -136,6 +136,12 @@ The "Analyses" column lists the analysis types a sample has, such as GS for grai
 
 A label in the column opens the sample's tab of that type. On the sample's page, each analysis tab shows the sample's number of measurements of its type; the number is orange with a warning sign while some of them have no raw data, and the tab's title is subdued while there are none. A tab lists the sample's measurements of its type and adds new ones; the list of all measurements of a type, opened from "Measurements by type" on the start page, shows each row's sample and filters by project.
 
+## Help on the forms
+
+Each field of the sample and measurement forms has a short explanation below it. "Field reference" above a form opens the table of its fields in the [data model reference](../reference/models.md#field-reference); "Documentation" in the sidebar opens this documentation. A measurement added from a sample's tab belongs to that sample: the form shows the sample instead of asking for it. On the form of an existing measurement the sample can still be changed, for a measurement filed under the wrong sample.
+
+Above the form of a saved measurement are its key figures: ages and doses with their errors, the value of a generic measurement, and the pollen spectrum of a counting. A grain size analysis shows its clay, silt, sand and gravel, a chart of the share of each measured bin next to the eight fractions of DIN EN ISO 14688-1, and its statistics in one table, standard and Folk & Ward side by side; hovering a bin in the chart shows its size and share. Shares are shown to 0.1 % and ages to 0.001 ka, rounded half up; the stored values keep their precision. Fractions in other classification systems, such as Udden-Wentworth, are planned with #110.
+
 ## Start page
 
 The admin start page answers what is waiting for the user and where their projects stand. Each count opens the list of the records it counts, so the number on the start page and the length of the list agree.

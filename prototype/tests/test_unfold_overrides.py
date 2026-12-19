@@ -1,4 +1,4 @@
-"""CGDB's copies of Unfold templates (#213, #274, #219).
+"""CGDB's copies of Unfold templates (#213, #274, #219, #409).
 
 The overrides in templates/ are copies of Unfold's files from one minor
 version. These tests fail when Unfold moves to another minor version or
@@ -28,6 +28,7 @@ OVERRIDES = {
     "admin/index.html",
     "unfold/helpers/add_link.html",
     "unfold/helpers/header_title.html",
+    "unfold/helpers/fieldset_row.html",
     "unfold/helpers/tab_items.html",
 }
 

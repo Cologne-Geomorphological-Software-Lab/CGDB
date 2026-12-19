@@ -117,13 +117,21 @@ class SampleWithoutLocationTest(TestCase):
         self.assertEqual(self._post_dating(self.sample).status_code, 302)
         self.assertEqual(RadiocarbonDating.objects.get().sample, self.sample)
 
-    def test_sample_of_another_project_is_rejected(self):
+    def test_posted_sample_cannot_replace_the_tab_sample(self):
+        """The sample comes from the tab's URL, not from the form (#409)."""
         self.client.force_login(self.member)
-        response = self._post_dating(self.other_sample)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            "sample", response.context["adminform"].form.errors
+        self.assertEqual(self._post_dating(self.other_sample).status_code, 302)
+        self.assertEqual(RadiocarbonDating.objects.get().sample, self.sample)
+
+    def test_tab_of_another_projects_sample_cannot_add(self):
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse(
+                "admin:field_data_sample_radiocarbondating_add",
+                args=[self.other_sample.pk],
+            )
         )
+        self.assertIn(response.status_code, (403, 404))
         self.assertFalse(RadiocarbonDating.objects.exists())
 
     def test_list_and_object_permissions_follow_the_sample_project(self):

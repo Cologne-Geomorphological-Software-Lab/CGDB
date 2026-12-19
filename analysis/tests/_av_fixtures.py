@@ -1,6 +1,6 @@
-"""Shared minimal .mps-format fixture content.
+"""Shared minimal Beckman Coulter .$av fixture content.
 
-Used by test_mps_parser.py (parse_mps_lines unit tests), test_grainsize_fromfile.py
+Used by test_av_parser.py (parse_av_lines unit tests), test_grainsize_fromfile.py
 (GrainSize.from_file() tests), and test_admin_integration.py (admin upload
 integration test) — kept in one place so the three don't drift out of sync.
 """

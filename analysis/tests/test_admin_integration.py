@@ -16,12 +16,11 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-
 from PIL import Image
 
 from analysis.admin import MicroXRFElementInline
 from analysis.models import GrainSize, MicroXRFElementMap, MicroXRFMeasurement
-from analysis.tests._mps_fixtures import MINIMAL_AV
+from analysis.tests._av_fixtures import MINIMAL_AV
 from field_data.models import Location, Sample
 from laboratory.models import Method
 from prototype.models import Project
@@ -83,7 +82,7 @@ class GrainSizeAdminUploadTest(TestCase):
     def test_unparseable_file_is_a_form_error_not_a_500(self):
         """Arbitrary text named .$av is rejected at the file field (#241)."""
         upload = SimpleUploadedFile(
-            "x.$av", b"not a Sympatec export\n", content_type="text/plain"
+            "x.$av", b"not a Beckman Coulter .$av file\n", content_type="text/plain"
         )
         url = reverse("admin:analysis_grainsize_add")
         response = self.client.post(

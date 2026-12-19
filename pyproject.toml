@@ -101,6 +101,8 @@ ignore = [
 "prototype/management/commands/deploy.py" = ["ARG002", "ANN003"]
 # Sphinx docs dir: not a Python package; copyright variable is a Sphinx requirement; E402 because sys.path is set first
 "docs/source/conf.py" = ["INP001", "A001", "E402"]
+# Sphinx extension, loaded from sys.path by conf.py: not part of a package
+"docs/source/_ext/model_fields.py" = ["INP001"]
 # make_aware(datetime(...)) is the correct Django DST-safe pattern; naive datetime is only intermediate
 "prototype/views.py" = ["DTZ001"]
 
