@@ -12,6 +12,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Added
 
+- The list of locations shows whether samples were taken, derived from the
+  recorded samples, and filters by it (#367). The location form no longer
+  asks for it.
 - Measurement fields check their values on entry and in the table import
   (#417): shares in percent lie between 0 and 100, errors and other values
   that cannot be negative are at least 0, and the cosmogenic shielding
