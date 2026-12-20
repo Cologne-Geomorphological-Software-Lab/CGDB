@@ -622,7 +622,7 @@ class RawMeasurementAdmin(
     # -modified_at/-created_at instead, which doesn't have this problem.
 
     search_fields = ["description", "sample__identifier"]
-    raw_id_fields = ["device", "accessories", "researcher"]
+    autocomplete_fields = ["device", "accessories", "researcher"]
     list_filter_sheet = False
     list_filter_submit = True
     filter_horizontal = ["sample"]
@@ -1568,8 +1568,13 @@ class GenericMeasurementAdmin(
     order_path = "sample"
     resource_classes = [GenericMeasurementResource]
 
-    autocomplete_fields = ["sample", "raw_data", "parameter", "method"]
-    raw_id_fields = ["measurement_series"]
+    autocomplete_fields = [
+        "sample",
+        "raw_data",
+        "parameter",
+        "method",
+        "measurement_series",
+    ]
     list_display = ["parameter__token", "method", "value_with_error"]
     list_fullwidth = True
 

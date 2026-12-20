@@ -86,6 +86,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   "Statistics — Standard" and "Statistics — Folk & Ward" are gone (#409).
 - Numbers in lists keep their digits aligned from row to row, and values
   with an error use the site's number format (#409).
+- The forms of locations, campaigns, core sections and transects choose
+  their project, reference, campaign, study area, location and source
+  section by name in a search field instead of by database number (#215).
+  The search offers only records the form accepts, and campaigns and study
+  areas are listed by label. Raw measurements choose their device,
+  accessory and researcher the same way, generic measurements their
+  measurement series.
 
 ### Fixed
 
