@@ -152,8 +152,8 @@ class AutocompleteAccessTest(TestCase):
         for model_name, field_name, kind in cases:
             with self.subTest(model=model_name, field=field_name):
                 ids, _ = _autocomplete_ids(self, model_name, field_name)
-                self.assertTrue(set(ids).isdisjoint(self._ids(kind, "ACF03")))
-                self.assertTrue(self._ids(kind, "ACF01") <= set(ids))
+                self.assertEqual(set(ids) & self._ids(kind, "ACF03"), set())
+                self.assertLessEqual(self._ids(kind, "ACF01"), set(ids))
 
 
 class AutocompleteOrderTest(TestCase):
