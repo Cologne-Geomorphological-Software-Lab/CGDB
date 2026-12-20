@@ -90,7 +90,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   their project, reference, campaign, study area, location and source
   section by name in a search field instead of by database number (#215).
   The search offers only records the form accepts, and campaigns and study
-  areas are listed by label.
+  areas are listed by label. Raw measurements choose their device,
+  accessory and researcher the same way, generic measurements their
+  measurement series.
 
 ### Fixed
 
