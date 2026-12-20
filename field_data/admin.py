@@ -633,12 +633,7 @@ class LocationAdmin(
         "date_of_record",
         "has_core_sections",
     ]
-    raw_id_fields = [
-        "project",
-        "reference",
-        "campaign",
-    ]
-    autocomplete_fields = ["tags"]
+    autocomplete_fields = ["project", "reference", "campaign", "tags"]
     list_filter = [
         (
             "location_type",
@@ -896,6 +891,18 @@ class StudyAreaAdmin(
             super().get_queryset(request).select_related("project", "province")
         )
 
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Page the autocomplete through a fixed order (#215)."""
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        return _ordered(queryset, "label", "pk"), may_have_duplicates
+
     fieldsets = (
         (
             "Study Area",
@@ -991,8 +998,7 @@ class CampaignAdmin(
         "colored_season",
     ]
     search_fields = ["label", "project__title"]
-    raw_id_fields = ["project"]
-    autocomplete_fields = ["study_areas"]
+    autocomplete_fields = ["project", "study_areas"]
     list_filter = [
         ("project", VisibleRelatedDropdownFilter),
         ("date_start", RangeDateFilter),
@@ -1011,6 +1017,18 @@ class CampaignAdmin(
             .get_queryset(request)
             .select_related("project", "destination_country")
         )
+
+    def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        queryset: QuerySet[Any],
+        search_term: str,
+    ) -> tuple[QuerySet[Any], bool]:
+        """Page the autocomplete through a fixed order (#215)."""
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        return _ordered(queryset, "label", "pk"), may_have_duplicates
 
     @display(
         label={
@@ -1275,7 +1293,7 @@ class CoreSectionAdmin(
     list_filter_sheet = False
     list_filter_submit = True
     search_fields = ["identifier", "location__identifier"]
-    raw_id_fields = ["location", "split_from"]
+    autocomplete_fields = ["location", "split_from"]
     readonly_fields = [
         "current_storage",
         "custody_status",
@@ -2296,7 +2314,7 @@ class TransectAdmin(
     ]
     list_filter_sheet = False
     list_filter_submit = True
-    raw_id_fields = ["study_area", "campaign"]
+    autocomplete_fields = ["study_area", "campaign"]
 
     def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
