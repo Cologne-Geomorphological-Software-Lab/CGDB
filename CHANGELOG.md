@@ -97,6 +97,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   accessory and researcher the same way, generic measurements their
   measurement series.
 
+### Deprecated
+
+- `Location.sampling`, entered by hand, is no longer written and will be
+  removed in 3.0.0 (#367). Whether samples were taken is derived from the
+  recorded samples. The upgrade tags each location marked as sampled
+  without a recorded sample "samples not recorded", so these can be
+  found and their samples entered.
+
 ### Fixed
 
 - mypy and basedpyright pass again. The mypy 2.5 update had made uv fall
