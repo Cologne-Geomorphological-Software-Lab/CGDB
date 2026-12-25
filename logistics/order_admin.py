@@ -54,6 +54,7 @@ from .custody_admin import STORAGE_PATH
 from .models import Order, OrderItem, samples_in_other_open_outgoing_orders
 from .outgoing_admin import OutgoingOrderActionsMixin
 from .service_admin import ServiceOrderActionsMixin
+from .status_admin import OrderStatusActionsMixin
 
 if TYPE_CHECKING:
     from django.contrib.admin import AdminSite
@@ -319,6 +320,7 @@ class OrderAdmin(
     HideAuditFieldsOnAddMixin,
     OutgoingOrderActionsMixin,
     ServiceOrderActionsMixin,
+    OrderStatusActionsMixin,
     ModelAdmin,
 ):
     """Orders the user may see; editable by those who may manage them."""
@@ -361,7 +363,10 @@ class OrderAdmin(
         "receive_samples",
         "return_to_client",
         "export_for_client",
+        "complete_orders",
+        "cancel_orders",
     ]
+    actions_detail = ["complete_order", "cancel_order"]
     fieldsets = (
         (
             None,
