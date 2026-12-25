@@ -16,8 +16,8 @@ authors:
     given-names: Marijn
     affiliation: University of Cologne
     orcid: "https://orcid.org/0000-0001-8724-5120"
-version: 2.1.0
-date-released: "2026-12-13"
+version: 2.2.0
+date-released: "2026-12-25"
 license: MIT
 repository-code: "https://github.com/Cologne-Geomorphological-Software-Lab/CGDB"
 doi: 10.5281/zenodo.17869730
