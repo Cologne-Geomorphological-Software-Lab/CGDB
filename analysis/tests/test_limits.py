@@ -162,7 +162,7 @@ def test_integrity_job_records_limit_violations(tmp_path) -> None:
     project = Project.objects.create(title="IJL", label="IJL01")
     sample = Sample.objects.create(identifier="IJL_S", project=project)
     dating = RadiocarbonDating.objects.create(
-        sample=sample, lab="Other", lab_id="L", age_error=-1
+        sample=sample, lab_id="L", age_error=-1
     )
     run = MaintenanceRun.objects.create(job_type="integrity")
 

@@ -213,7 +213,7 @@ class SampleLookupTest(_ImportSetup):
         )
 
     def test_ambiguous_identifier_names_both_projects(self):
-        result = self._import(["sample", "lab", "lab_id"], ["S-12", "Other", "X-1"])
+        result = self._import(["sample", "lab", "lab_id"], ["S-12", "", "X-1"])
         self.assertIn(
             "Sample “S-12” exists in BRA01 and TOB01. Add a project"
             " column with the project label.",
@@ -222,14 +222,14 @@ class SampleLookupTest(_ImportSetup):
 
     def test_project_column_resolves_it(self):
         result = self._import(
-            ["sample", "project", "lab", "lab_id"], ["S-12", "BRA01", "Other", "X-1"]
+            ["sample", "project", "lab", "lab_id"], ["S-12", "BRA01", "", "X-1"]
         )
         self.assertFalse(result.has_validation_errors())
         self.assertEqual(RadiocarbonDating.objects.get().sample, self.sample_b)
 
     def test_missing_sample_in_the_named_project(self):
         result = self._import(
-            ["sample", "project", "lab", "lab_id"], ["S-13", "TOB01", "Other", "X-1"]
+            ["sample", "project", "lab", "lab_id"], ["S-13", "TOB01", "", "X-1"]
         )
         self.assertIn(
             "There is no sample “S-13” in project TOB01.",
@@ -237,12 +237,12 @@ class SampleLookupTest(_ImportSetup):
         )
 
     def test_a_sample_the_user_may_not_see_is_not_found(self):
-        result = self._import(["sample", "lab", "lab_id"], ["S-99", "Other", "X-1"])
+        result = self._import(["sample", "lab", "lab_id"], ["S-99", "", "X-1"])
         self.assertIn("There is no sample “S-99”.", _cell_errors(result))
 
     def test_export_has_the_project_column(self):
         RadiocarbonDating.objects.create(
-            sample=self.sample_b, lab="Other", lab_id="X-2"
+            sample=self.sample_b, lab_id="X-2"
         )
         dataset = RadiocarbonDatingResource().export()
         self.assertEqual(dataset["project"], ["BRA01"])

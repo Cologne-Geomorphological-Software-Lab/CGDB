@@ -169,7 +169,14 @@ class LuminescenceDatingSerializer(serializers.ModelSerializer):
 
 
 class RadiocarbonDatingSerializer(serializers.ModelSerializer):
-    """Serializer for RadiocarbonDating records."""
+    """Serializer for RadiocarbonDating records.
+
+    `lab` is the lab's name, null if unknown (#407).
+    """
+
+    lab = serializers.SlugRelatedField(
+        source="organisation", slug_field="name", read_only=True
+    )
 
     class Meta:
         """Serializer metadata."""

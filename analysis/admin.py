@@ -44,6 +44,7 @@ from prototype.mixins import (
     NestedProjectPermissionMixin,
     ProjectInlinePermissionMixin,
 )
+from prototype.models import Organisation
 
 from .access import order_raw_measurements
 from .av_parser import mean_concentration, parse_av_lines
@@ -1053,6 +1054,33 @@ class LuminescenceDatingAdmin(
         }
 
 
+class RadiocarbonDatingAdminForm(forms.ModelForm):
+    """ModelForm for RadiocarbonDating: the lab is one of the labs (#407).
+
+    Only the form narrows the choice to organisations of kind "lab", plus
+    the one already set: an order's lab result import stores the order's
+    organisation, whatever its kind.
+    """
+
+    class Meta:
+        """Form metadata."""
+
+        model = RadiocarbonDating
+        fields = "__all__"  # noqa: DJ007 — admin form; fields control visibility
+
+    def __init__(
+        self, *args: Any, **kwargs: Any
+    ) -> None:  # ModelForm's arguments
+        """Offer the labs and the current lab."""
+        super().__init__(*args, **kwargs)
+        field = self.fields.get("organisation")
+        if isinstance(field, forms.ModelChoiceField):
+            current = self.instance.organisation_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
+            field.queryset = Organisation.objects.filter(
+                Q(kind="lab") | Q(pk=current)
+            )
+
+
 class RadiocarbonDatingAdmin(
     SampleContextMixin,
     OrderMatchImportMixin,
@@ -1064,22 +1092,32 @@ class RadiocarbonDatingAdmin(
     """Admin for the RadiocarbonDating model."""
 
     resource_classes = [RadiocarbonDatingResource]
+    form = RadiocarbonDatingAdminForm
     change_form_show_cancel_button = True
     project_path = "sample__project"
     order_path = "sample"
     list_fullwidth = True
     autocomplete_fields = ["sample", "raw_data"]
-    list_display = ["lab_id", "lab", "age", "age_error", "data_quality"]
+    list_display = [
+        "lab_id",
+        "organisation",
+        "age",
+        "age_error",
+        "data_quality",
+    ]
     # Pairs side by side (#409).
     fields = (
         ("sample", "raw_data"),
-        ("lab", "lab_id"),
+        ("organisation", "lab_id"),
         ("age", "age_error"),
         "data_quality",
         "quality_note",
     )
     # The dashboard links here for ages pending review (#218).
-    list_filter = [("data_quality", ChoicesDropdownFilter)]
+    list_filter = [
+        ("data_quality", ChoicesDropdownFilter),
+        ("organisation", RelatedDropdownFilter),
+    ]
     ordering = ["-id"]
 
     def measurement_summary(self, obj: Model) -> dict[str, Any]:

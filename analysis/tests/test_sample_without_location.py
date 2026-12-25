@@ -82,7 +82,7 @@ class SampleWithoutLocationTest(TestCase):
 
     def _dating(self, sample):
         return RadiocarbonDating.objects.create(
-            sample=sample, lab="Other", lab_id=f"L-{sample.identifier}", age=1
+            sample=sample, lab_id=f"L-{sample.identifier}", age=1
         )
 
     def _post_dating(self, sample):
@@ -93,7 +93,7 @@ class SampleWithoutLocationTest(TestCase):
             ),
             {
                 "sample": sample.pk,
-                "lab": "Other",
+                "organisation": "",
                 "lab_id": "L-1",
                 "age": "1.5",
                 "data_quality": "pending",
@@ -160,7 +160,7 @@ class SampleWithoutLocationTest(TestCase):
 
     def test_table_import_follows_the_sample_project(self):
         def errors(sample, user):
-            row = (sample.identifier, "Other", "L-2", "2.5", "pending", "")
+            row = (sample.identifier, "", "L-2", "2.5", "pending", "")
             result = RadiocarbonDatingResource().import_data(
                 tablib.Dataset(
                     row,

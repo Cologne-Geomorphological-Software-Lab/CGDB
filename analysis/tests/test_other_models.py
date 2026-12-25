@@ -77,7 +77,6 @@ class RadiocarbonDatingStrTest(_AnalysisExtSetup):
     def test_str_format(self):
         dating = RadiocarbonDating.objects.create(
             sample=self.sample,
-            lab="Poznań",
             lab_id="Poz-12345",
             age=Decimal("12.500"),
         )
@@ -86,7 +85,6 @@ class RadiocarbonDatingStrTest(_AnalysisExtSetup):
     def test_str_with_none_age(self):
         dating = RadiocarbonDating.objects.create(
             sample=self.sample,
-            lab="Poznań",
             lab_id="Poz-99999",
             age=None,
         )
@@ -98,7 +96,6 @@ class RadiocarbonDatingStrTest(_AnalysisExtSetup):
         """The uncertainty is shown next to the age (#194)."""
         dating = RadiocarbonDating.objects.create(
             sample=self.sample,
-            lab="Poznań",
             lab_id="Poz-194",
             age=Decimal("12.500"),
             age_error=Decimal("0.050"),
@@ -107,7 +104,7 @@ class RadiocarbonDatingStrTest(_AnalysisExtSetup):
 
     def test_age_error_is_optional(self):
         dating = RadiocarbonDating.objects.create(
-            sample=self.sample, lab="Poznań", lab_id="Poz-195"
+            sample=self.sample, lab_id="Poz-195"
         )
         dating.refresh_from_db()
         self.assertIsNone(dating.age_error)
@@ -117,14 +114,13 @@ class RadiocarbonDatingQualityTest(_AnalysisExtSetup):
 
     def test_default_data_quality_is_pending(self):
         dating = RadiocarbonDating.objects.create(
-            sample=self.sample, lab="Poznań", lab_id="Poz-00001"
+            sample=self.sample, lab_id="Poz-00001"
         )
         self.assertEqual(dating.data_quality, "pending")
 
     def test_data_quality_and_quality_note_can_be_set(self):
         dating = RadiocarbonDating.objects.create(
             sample=self.sample,
-            lab="Poznań",
             lab_id="Poz-00002",
             data_quality="rejected",
             quality_note="Contamination suspected.",
@@ -376,7 +372,7 @@ class SampleDeletionProtectionTest(_AnalysisExtSetup):
     def test_radiocarbon_dating_restricts_sample_deletion(self):
         s = self._make_sample("A3_RADIOCARBON")
         RadiocarbonDating.objects.create(
-            sample=s, lab="Poznań", lab_id="Poz-A3", age=Decimal("12.500")
+            sample=s, lab_id="Poz-A3", age=Decimal("12.500")
         )
         with self.assertRaises(RestrictedError):
             s.delete()
