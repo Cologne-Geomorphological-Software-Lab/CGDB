@@ -122,6 +122,15 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- Samples, core sections and containers inside a box, core tray or bag
+  follow its custody events (#408). Shipping a box used to leave its contents "in
+  storage" in a box that was gone. Now each object inside gets the same
+  event with the container as its location, and its history links the
+  container. A backdated event reaches what was in the container on that
+  date; objects consumed, disposed or split are left out. A shipped
+  container keeps its last place instead of losing it, has a custody
+  status of its own, and the storage location list shows it, filters by
+  it and names the organisation after the path.
 - A PATCH on a location without `location` gets a 400 with "This field is
   required." instead of a server error (#439).
 - mypy and basedpyright pass again. The mypy 2.5 update had made uv fall
