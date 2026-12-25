@@ -96,6 +96,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- mypy and basedpyright pass again. The mypy 2.5 update had made uv fall
+  back to django-stubs 1.9.0; django-stubs now needs at least 6.1 and stays
+  below 6.1.3, whose stricter types for nullable fields are not handled yet,
+  with mypy at 2.4 (#441).
 - The landform list of the API leaves out the geometry again after a
   landform's detail has been requested or the API schema generated; until
   the process restarted, it returned the full geometries from then on

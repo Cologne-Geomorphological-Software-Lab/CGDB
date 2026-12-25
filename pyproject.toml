@@ -222,9 +222,13 @@ dev = [
     "ruff",
     "pre-commit",
     # Type checking
-    "mypy>=2.5.0,<3",
+    "mypy>=2.4.1,<3",
     "basedpyright",
-    "django-stubs[compatible-mypy]",
+    # Lower bound: without it, a mypy release the stubs don't support yet
+    # makes uv fall back to django-stubs 1.9.0 (#441). Upper bound: 6.1.3
+    # types nullable model fields as optional, which basedpyright reports
+    # in 116 places; lifted in #442.
+    "django-stubs[compatible-mypy]>=6.1,<6.1.3",
     "django-stubs-ext",
     # Testing
     "pytest",
