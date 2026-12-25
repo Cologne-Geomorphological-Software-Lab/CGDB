@@ -1,0 +1,13 @@
+/* Design tokens CGDB uses, taken from design/tokens.json (#451).
+   prototype/tests/test_design_tokens.py checks that every value here
+   matches that file. Add a token when a template or stylesheet starts to
+   use it, with its light and dark value. Unfold switches the dark theme
+   with the class .dark on <html>. */
+
+:root {
+  --cgdb-ink-muted: #4D5D68;
+}
+
+.dark {
+  --cgdb-ink-muted: #A9BAC4;
+}

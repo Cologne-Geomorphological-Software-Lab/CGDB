@@ -1,7 +1,8 @@
 /* Grey hint text in the action forms (templates/admin/action_form.html and
-   templates/admin/field_data/*_action.html); not in Unfold's compiled CSS. */
-.text-gray-500  { color: #6b7280; }
-.dark .dark\:text-gray-400  { color: #9ca3af; }
+   templates/admin/field_data/*_action.html); not in Unfold's compiled CSS.
+   The token ink-muted has its light and dark value in tokens.css (#451). */
+.text-gray-500  { color: var(--cgdb-ink-muted); }
+.dark .dark\:text-gray-400  { color: var(--cgdb-ink-muted); }
 
 /* Dark mode: lighter primary shades for text (#339).
    Unfold colours active and hovered items with primary-500 and badges with
