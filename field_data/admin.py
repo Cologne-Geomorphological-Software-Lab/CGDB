@@ -58,6 +58,7 @@ from prototype.mixins import (
     ProjectInlinePermissionMixin,
     _project_scoped_queryset,
 )
+from prototype.models import Project
 
 from .analyses import (
     ANALYSIS_TYPES,
@@ -1038,6 +1039,70 @@ class SiteAdmin(
     )
 
 
+class CampaignAdminForm(django_forms.ModelForm):  # type: ignore[type-arg]
+    """Checks the participating projects of a campaign (#368).
+
+    Many-to-many fields are saved after the model, so these checks live in
+    the form rather than in Campaign.clean().
+    """
+
+    class Meta:
+        """Metadata for CampaignAdminForm."""
+
+        model = Campaign
+        fields = "__all__"  # noqa: DJ007 — admin form; fieldsets control visibility
+
+    def clean(self) -> dict[str, Any]:
+        """Keep the lead out of the list and every project in use covered.
+
+        A project whose locations or transects use the campaign must stay
+        the lead or participating, also when the lead project changes.
+        """
+        cleaned_data: dict[str, Any] = super().clean() or {}
+        lead: Project | None = cleaned_data.get("project")
+        participating: QuerySet[Project] | None = cleaned_data.get(
+            "participating_projects"
+        )
+        if lead is None or participating is None:
+            return cleaned_data
+        if lead in participating:
+            self.add_error(
+                "participating_projects",
+                "The lead project cannot also be a participating project.",
+            )
+            return cleaned_data
+        if self.instance.pk is None:
+            return cleaned_data
+        in_use = set(
+            Location.objects.filter(
+                campaign=self.instance, project__isnull=False
+            ).values_list("project_id", flat=True)
+        ) | set(
+            Transect.objects.filter(
+                campaign=self.instance, study_area__isnull=False
+            ).values_list("study_area__project_id", flat=True)
+        )
+        missing = in_use - {
+            lead.pk,
+            *participating.values_list("pk", flat=True),
+        }
+        if missing:
+            labels = ", ".join(
+                sorted(
+                    Project.objects.filter(pk__in=missing).values_list(
+                        "label", flat=True
+                    )
+                )
+            )
+            self.add_error(
+                "participating_projects",
+                f"Locations or transects of {labels} use this campaign. Keep"
+                " the project as lead or participating, or give those"
+                " records another campaign first.",
+            )
+        return cleaned_data
+
+
 class CampaignAdmin(
     HideAuditFieldsOnAddMixin,
     ExportMixin,
@@ -1046,6 +1111,7 @@ class CampaignAdmin(
 ):
     """Admin interface for Campaign records with export and project-based permissions."""
 
+    form = CampaignAdminForm
     save_on_top = True
     change_form_show_cancel_button = True
     list_fullwidth = True
@@ -1061,7 +1127,7 @@ class CampaignAdmin(
         "colored_season",
     ]
     search_fields = ["label", "project__title"]
-    autocomplete_fields = ["project", "study_areas"]
+    autocomplete_fields = ["project", "participating_projects", "study_areas"]
     list_filter = [
         ("project", VisibleRelatedDropdownFilter),
         ("date_start", RangeDateFilter),
@@ -1138,6 +1204,7 @@ class CampaignAdmin(
                 "fields": (
                     "id",
                     ("label", "project"),
+                    "participating_projects",
                     ("date_start", "date_end"),
                     ("destination_country", "season"),
                     ("created_by", "created_at"),

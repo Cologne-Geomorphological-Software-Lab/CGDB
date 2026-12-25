@@ -15,6 +15,7 @@ from django.urls import reverse
 from guardian.shortcuts import assign_perm
 from rest_framework.test import APIClient
 
+from field_data.admin import CampaignAdminForm
 from field_data.models import Campaign, Location, StudyArea, Transect
 from prototype.models import Project
 from prototype.tests.roles import give_role
@@ -168,3 +169,63 @@ class VisibilityTest(_Setup):
             f"/api/v1/campaigns/{self.campaign.pk}/"
         )
         self.assertEqual(detail.status_code, 404)
+
+
+class CampaignFormTest(_Setup):
+    """The admin form keeps participating projects consistent."""
+
+    def form(self, lead: Project, *participating: Project) -> CampaignAdminForm:
+        return CampaignAdminForm(
+            data={
+                "label": "TRIP",
+                "project": lead.pk,
+                "participating_projects": [p.pk for p in participating],
+            },
+            instance=self.campaign,
+        )
+
+    def test_lead_cannot_also_participate(self) -> None:
+        form = self.form(self.lead, self.lead, self.partner)
+        self.assertFalse(form.is_valid())
+        self.assertIn("participating_projects", form.errors)
+
+    def test_unused_participant_can_go(self) -> None:
+        self.assertTrue(self.form(self.lead).is_valid())
+
+    def test_participant_in_use_cannot_go(self) -> None:
+        self.location(self.partner).save()
+        form = self.form(self.lead)
+        self.assertFalse(form.is_valid())
+        self.assertIn("PART01", form.errors["participating_projects"][0])
+
+    def test_transect_counts_as_use(self) -> None:
+        self.transect(self.partner).save()
+        self.assertFalse(self.form(self.lead).is_valid())
+
+    def test_new_lead_needs_the_old_one_covered(self) -> None:
+        self.location(self.lead).save()
+        self.assertFalse(self.form(self.partner).is_valid())
+        self.assertTrue(self.form(self.partner, self.lead).is_valid())
+
+
+class CampaignFormPageTest(_Setup):
+    """The participating field offers only projects the editor can see."""
+
+    def test_choices_are_the_visible_projects(self) -> None:
+        Project.objects.create(title="Hidden", label="HID01", status="ACTIVE")
+        editor = give_role(
+            User.objects.create_user(username="lead_editor", is_staff=True),
+            "Researcher",
+        )
+        for perm in ("view_project", "change_project"):
+            assign_perm(perm, editor, self.lead)
+        assign_perm("view_project", editor, self.outsider)
+        self.client.force_login(editor)
+        response = self.client.get(
+            reverse("admin:field_data_campaign_change", args=[self.campaign.pk])
+        )
+        choices = response.context["adminform"].form.fields[
+            "participating_projects"
+        ].queryset
+        # The partner stays selectable because the campaign already lists it.
+        self.assertEqual(set(choices), {self.lead, self.partner, self.outsider})
