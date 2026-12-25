@@ -21,7 +21,7 @@ from analysis.av_parser import (
 from bibliography.models import Reference
 from field_data.models import Sample
 from laboratory.models import Accessory, Device, Method
-from prototype.models import BaseModel, Project, Researcher
+from prototype.models import BaseModel, Organisation, Project, Researcher
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -919,7 +919,8 @@ class RadiocarbonDating(BaseModel):
     Attributes:
         sample (ForeignKey): Sample being dated.
         raw_data (ForeignKey): Raw measurement data.
-        lab (CharField): Laboratory name.
+        organisation (ForeignKey): The lab that measured the sample; empty
+            if unknown.
         lab_id (CharField): Laboratory identifier for the sample.
         age (DecimalField): Age in kiloannum.
         age_error (DecimalField): Uncertainty of the age in kiloannum.
@@ -927,11 +928,6 @@ class RadiocarbonDating(BaseModel):
         quality_note (TextField): Notes explaining the quality assessment.
     """
 
-    LAB_CHOICES = [
-        ("Poznań", "Poznań"),
-        ("Beta Analytics", "Beta Analytics"),
-        ("Other", "Other"),
-    ]
     sample = models.ForeignKey(
         Sample,
         on_delete=models.RESTRICT,
@@ -945,9 +941,14 @@ class RadiocarbonDating(BaseModel):
         null=True,
         help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
-    lab = models.CharField(
-        max_length=30,
-        choices=LAB_CHOICES,
+    organisation = models.ForeignKey(
+        Organisation,
+        verbose_name="lab",
+        on_delete=models.RESTRICT,
+        related_name="radiocarbon_datings",
+        blank=True,
+        null=True,
+        help_text="The lab that measured the sample. Empty if unknown.",
     )
     lab_id = models.CharField(
         verbose_name="Lab ID",

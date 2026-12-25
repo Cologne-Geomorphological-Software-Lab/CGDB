@@ -15,6 +15,7 @@ from prototype.imports import (
     SampleWidget,
 )
 from prototype.mixins import ProjectScopedResourceMixin
+from prototype.models import Organisation
 
 from .limits import fraction_sum_problem
 from .models import (
@@ -196,6 +197,11 @@ class RadiocarbonDatingResource(
         column_name="project",
         attribute="sample__project__label",
         readonly=True,
+    )
+    lab = fields.Field(
+        column_name="lab",
+        attribute="organisation",
+        widget=LookupWidget(Organisation, field="name"),
     )
 
     class Meta:

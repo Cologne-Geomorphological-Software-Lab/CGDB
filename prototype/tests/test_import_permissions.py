@@ -352,7 +352,7 @@ class NestedImportRowTests(_ImportTestCase):
         (
             RadiocarbonDating,
             ["sample", "lab", "lab_id", "data_quality"],
-            {"lab": "Poz", "lab_id": "X-1", "data_quality": "pending"},
+            {"lab": "", "lab_id": "X-1", "data_quality": "pending"},
         ),
         (
             LuminescenceDating,

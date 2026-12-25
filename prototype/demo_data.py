@@ -232,7 +232,6 @@ def _add_analyses(
     if layer_index == 0:
         RadiocarbonDating.objects.create(
             sample=sample,
-            lab="Other",
             lab_id=f"DEMO-14C-{sample.pk}",
             age=_dec(rng.uniform(0.5, 4.0)),
             data_quality="pending",

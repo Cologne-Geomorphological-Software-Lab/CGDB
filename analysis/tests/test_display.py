@@ -216,7 +216,6 @@ class MeasurementHeaderTest(_Setup):
         sample = self.sample()
         dating = RadiocarbonDating.objects.create(
             sample=sample,
-            lab="Other",
             lab_id="L-1",
             age=Decimal("1.5"),
             age_error=Decimal("0.02"),

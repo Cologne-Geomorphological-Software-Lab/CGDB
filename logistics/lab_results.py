@@ -133,8 +133,8 @@ def _order_of(request: HttpRequest, chosen: object) -> Order | None:
 class OrderMatchResourceMixin(_ResourceBase):
     """Resource mixin: attach rows to samples by the lab number.
 
-    Expects a "sample" field and the model fields "lab", "lab_id" and
-    "data_quality".
+    Expects a "sample" field, a "lab" column, and the model fields
+    "organisation", "lab_id" and "data_quality".
     """
 
     def __init__(self, *, order: Order | None = None, **kwargs: Any) -> None:  # noqa: ANN401  # import-export's keywords
@@ -216,21 +216,10 @@ class OrderMatchResourceMixin(_ResourceBase):
         """
         instance.sample = item.sample  # type: ignore[attr-defined]
         instance.lab_id = item.external_id  # type: ignore[attr-defined]
-        if not getattr(instance, "lab", ""):
-            instance.lab = self._lab_name(instance)  # type: ignore[attr-defined]
+        if getattr(instance, "organisation", None) is None and self.order:
+            instance.organisation = self.order.organisation  # type: ignore[attr-defined]
         if instance._state.adding:
             instance.data_quality = "pending"  # type: ignore[attr-defined]
-
-    def _lab_name(self, instance: Model) -> str:
-        """The order's lab if the model offers it as a choice, else Other."""
-        organisation = self.order.organisation if self.order else None
-        name = organisation.name if organisation is not None else ""
-        lab_field = type(instance)._meta.get_field("lab")
-        offered = {
-            value
-            for value, _label in getattr(lab_field, "choices", None) or []
-        }
-        return name if name in offered else "Other"
 
     def after_save_instance(
         self,

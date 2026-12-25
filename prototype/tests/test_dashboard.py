@@ -66,7 +66,6 @@ def _counts(user: User) -> dict[str, int]:
 def _dating(sample: Sample, quality: str = "pending") -> RadiocarbonDating:
     return RadiocarbonDating.objects.create(
         sample=sample,
-        lab="Lab",
         lab_id=f"L-{sample.identifier}",
         age=1,
         data_quality=quality,

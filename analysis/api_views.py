@@ -31,6 +31,7 @@ from prototype.api_permissions import (
 )
 
 from .access import visible_raw_measurements
+from .filters import RadiocarbonDatingApiFilter
 from .models import (
     Algorithm,
     CosmogenicNuclideDating,
@@ -181,14 +182,16 @@ class RadiocarbonDatingViewSet(ReadOnlyModelViewSet):
 
     serializer_class = RadiocarbonDatingSerializer
     permission_classes = [RoleModelPermission, SampleScopedPermission]
-    filterset_fields = ["sample", "lab"]
+    filterset_class = RadiocarbonDatingApiFilter
     search_fields = ["lab_id"]
     ordering_fields = ["age"]
     ordering = ["-created_at"]
 
     def get_queryset(self) -> QuerySet[RadiocarbonDating]:
         """Return radiocarbon dating results for projects the user can access."""
-        qs = RadiocarbonDating.objects.select_related("sample__project")
+        qs = RadiocarbonDating.objects.select_related(
+            "sample__project", "organisation"
+        )
         return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 

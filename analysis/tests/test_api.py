@@ -198,7 +198,6 @@ class RadiocarbonDatingViewSetTest(_BaseApiTest):
         super().setUpTestData()
         cls.dating = RadiocarbonDating.objects.create(
             sample=cls.sample,
-            lab="Poznań",
             lab_id="Poz-283",
             age=Decimal("12.500"),
             age_error=Decimal("0.050"),

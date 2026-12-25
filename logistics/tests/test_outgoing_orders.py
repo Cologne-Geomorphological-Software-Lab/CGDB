@@ -281,7 +281,7 @@ class RadiocarbonMatchTest(_Setup):
         self.assertEqual(self.confirm(preview).status_code, 302)
         dating = RadiocarbonDating.objects.get(lab_id="Poz-1")
         self.assertEqual(dating.sample, self.s1)
-        self.assertEqual(dating.lab, "Poznań")
+        self.assertEqual(dating.organisation, self.lab)
         self.assertEqual(dating.data_quality, "pending")
         self.assertEqual(
             RadiocarbonDating.objects.get(lab_id="Poz-2").sample, self.s2
@@ -297,18 +297,35 @@ class RadiocarbonMatchTest(_Setup):
         self.assertTrue(preview.context["result"].has_validation_errors())
 
     def test_lab_in_the_row_is_kept(self) -> None:
+        beta = Organisation.objects.create(name="Beta Analytics", kind="lab")
         preview = self.upload(
-            b"id,lab,lab_id,age\n,Other,Poz-1,1.5\n", self.order
+            b"id,lab,lab_id,age\n,Beta Analytics,Poz-1,1.5\n", self.order
         )
         self.confirm(preview)
-        self.assertEqual(RadiocarbonDating.objects.get().lab, "Other")
+        self.assertEqual(RadiocarbonDating.objects.get().organisation, beta)
+
+    def test_any_organisation_of_the_order_is_taken(self) -> None:
+        """Before #407 a lab outside a fixed list of names became "Other"."""
+        mannheim = Organisation.objects.create(
+            name="Mannheim", kind="university"
+        )
+        Order.objects.filter(pk=self.order.pk).update(organisation=mannheim)
+        self.order.refresh_from_db()
+        preview = self.upload(b"id,lab_id,age\n,Poz-1,1.5\n", self.order)
+        self.confirm(preview)
+        self.assertEqual(
+            RadiocarbonDating.objects.get().organisation, mannheim
+        )
 
     def test_import_without_order_is_unchanged(self) -> None:
+        beta = Organisation.objects.create(name="Beta Analytics", kind="lab")
         preview = self.upload(
             b"id,sample,lab,lab_id,age\n,S1,Beta Analytics,B-1,1.5\n"
         )
         self.assertEqual(self.confirm(preview).status_code, 302)
-        self.assertEqual(RadiocarbonDating.objects.get().sample, self.s1)
+        dating = RadiocarbonDating.objects.get()
+        self.assertEqual(dating.sample, self.s1)
+        self.assertEqual(dating.organisation, beta)
         self.assertEqual(self.status(self.i1), OrderItem.OPEN)
 
     def test_order_the_user_may_not_see_is_refused(self) -> None:
