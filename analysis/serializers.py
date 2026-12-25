@@ -200,16 +200,21 @@ class RadiocarbonDatingSerializer(serializers.ModelSerializer):
 class CosmogenicNuclideDatingSerializer(serializers.ModelSerializer):
     """Serializer for CosmogenicNuclideDating records.
 
-    fields = "__all__": same rationale as LuminescenceDatingSerializer above
-    — this model has ~45 numeric fields covering concentration, age,
+    All fields but organisation: same rationale as LuminescenceDatingSerializer
+    above — this model has ~45 numeric fields covering concentration, age,
     denudation, production rate, shielding, and error-budget columns.
+    `lab` is the lab's name, null if unknown (#463).
     """
+
+    lab = serializers.SlugRelatedField(
+        source="organisation", slug_field="name", read_only=True
+    )
 
     class Meta:
         """Serializer metadata."""
 
         model = CosmogenicNuclideDating
-        fields = "__all__"
+        exclude = ["organisation"]
 
 
 class ParameterSerializer(serializers.ModelSerializer):

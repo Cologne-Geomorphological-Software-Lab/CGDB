@@ -81,6 +81,7 @@ from .models import (
     samples_outside_project,
 )
 from .resources import (
+    CosmogenicNuclideDatingResource,
     GrainSizeResource,
     LuminescenceDatingResource,
     RadiocarbonDatingResource,
@@ -1067,13 +1068,22 @@ class LuminescenceDatingAdmin(
         }
 
 
-class RadiocarbonDatingAdminForm(forms.ModelForm):
-    """ModelForm for RadiocarbonDating: the lab is one of the labs (#407).
+def _offer_labs(form: forms.ModelForm[Any]) -> None:
+    """Narrow the form's organisation to the labs and the lab already set.
 
-    Only the form narrows the choice to organisations of kind "lab", plus
-    the one already set: an order's lab result import stores the order's
-    organisation, whatever its kind.
+    Only the form narrows the choice: an order's lab result import stores
+    the order's organisation, whatever its kind (#407).
     """
+    field = form.fields.get("organisation")
+    if isinstance(field, forms.ModelChoiceField):
+        current = form.instance.organisation_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
+        field.queryset = Organisation.objects.filter(
+            Q(kind="lab") | Q(pk=current)
+        )
+
+
+class RadiocarbonDatingAdminForm(forms.ModelForm):
+    """ModelForm for RadiocarbonDating: the lab is one of the labs (#407)."""
 
     class Meta:
         """Form metadata."""
@@ -1086,12 +1096,24 @@ class RadiocarbonDatingAdminForm(forms.ModelForm):
     ) -> None:  # ModelForm's arguments
         """Offer the labs and the current lab."""
         super().__init__(*args, **kwargs)
-        field = self.fields.get("organisation")
-        if isinstance(field, forms.ModelChoiceField):
-            current = self.instance.organisation_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
-            field.queryset = Organisation.objects.filter(
-                Q(kind="lab") | Q(pk=current)
-            )
+        _offer_labs(self)
+
+
+class CosmogenicNuclideDatingAdminForm(forms.ModelForm):
+    """ModelForm for CosmogenicNuclideDating: the lab is one of the labs (#463)."""
+
+    class Meta:
+        """Form metadata."""
+
+        model = CosmogenicNuclideDating
+        fields = "__all__"  # noqa: DJ007 — admin form; fields control visibility
+
+    def __init__(
+        self, *args: Any, **kwargs: Any
+    ) -> None:  # ModelForm's arguments
+        """Offer the labs and the current lab."""
+        super().__init__(*args, **kwargs)
+        _offer_labs(self)
 
 
 class RadiocarbonDatingAdmin(
@@ -1158,16 +1180,20 @@ class CosmogenicNuclideDatingAdmin(
 ):
     """Admin for CosmogenicNuclideDating with tabbed fieldsets and color-coded columns."""
 
+    resource_classes = [CosmogenicNuclideDatingResource]
+    form = CosmogenicNuclideDatingAdminForm
     change_form_show_cancel_button = True
     project_path = "sample__project"
     order_path = "sample"
     list_fullwidth = True
     list_display = [
         "lab_id",
+        "organisation",
         "colored_nuclide",
         "colored_approach",
         "colored_exposure_age",
     ]
+    list_filter = [("organisation", RelatedDropdownFilter)]
     search_fields = ["lab_id"]
     ordering = ["-id"]
 
@@ -1180,8 +1206,8 @@ class CosmogenicNuclideDatingAdmin(
                 "classes": ["tab"],
                 "fields": (
                     ("sample", "raw_data"),
-                    ("lab_id", "nuclide", "mineral"),
-                    "dating_approach",
+                    ("organisation", "lab_id"),
+                    ("nuclide", "mineral", "dating_approach"),
                 ),
             },
         ),

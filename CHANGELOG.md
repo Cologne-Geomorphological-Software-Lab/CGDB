@@ -12,6 +12,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Added
 
+- A cosmogenic nuclide dating records the lab that measured it, as an
+  organisation (#463). The form offers those of kind "Laboratory", the list
+  filters by lab, and the export and the API field `lab` give the lab's
+  name. Existing datings have no lab.
 - The samples tab of an order shows each sample's project, preparation
   state, custody status, storage location and analyses, with links to the
   sample's tabs and an "Add…" menu for the measurements the user may add

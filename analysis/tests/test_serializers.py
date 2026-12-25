@@ -40,7 +40,7 @@ class AllFieldsSerializerCountTest(SimpleTestCase):
         fields = serializer.fields
         self.assertEqual(
             len(fields),
-            43,
+            44,
             "CosmogenicNuclideDatingSerializer's field count changed - a "
             "model field was added/removed. Update this count "
             f"deliberately (current fields: {sorted(fields)}).",

@@ -1043,6 +1043,15 @@ class CosmogenicNuclideDating(BaseModel):
         null=True,
         help_text='The uploaded raw measurement this result comes from. Without one, the sample list marks the result "raw data missing".',
     )
+    organisation = models.ForeignKey(
+        Organisation,
+        verbose_name="lab",
+        on_delete=models.RESTRICT,
+        related_name="cosmogenic_nuclide_datings",
+        blank=True,
+        null=True,
+        help_text="The lab that measured the sample. Empty if unknown.",
+    )
     lab_id = models.CharField(
         max_length=30,
         blank=True,
