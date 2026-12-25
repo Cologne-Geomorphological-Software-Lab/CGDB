@@ -751,6 +751,51 @@ class StorageLocationPageTest(_AdminSetup):
         self.assertEqual(self.box.parent, other_room)
         self.assertEqual(self.shelf.parent, self.room)
 
+    def test_shipped_box_is_listed_with_its_organisation(self) -> None:
+        """Status filter and path name where a box is (#408)."""
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:logistics_storagelocation_changelist"),
+            {"custody_status": choices.AT_EXTERNAL},
+        )
+        self.assertEqual(list(response.context["cl"].result_list), [self.box])
+        self.assertContains(response, f"{self.box} (at Partner lab)")
+
+    def test_sample_history_links_the_container(self) -> None:
+        sample = self.sample()
+        record_custody_event(
+            sample=sample, kind=CustodyEvent.STORED, to_storage=self.box
+        )
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
+        )
+        box_url = reverse(
+            "admin:logistics_storagelocation_change", args=[self.box.pk]
+        )
+        self.assertContains(response, "With container")
+        self.assertContains(response, f'<a href="{box_url}">Label BX</a>', html=True)
+
+    def test_bag_history_links_the_box(self) -> None:
+        bag = _place("BG", StorageLocation.BAG, self.box)
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:logistics_storagelocation_change", args=[bag.pk])
+        )
+        box_url = reverse(
+            "admin:logistics_storagelocation_change", args=[self.box.pk]
+        )
+        self.assertContains(response, f'<a href="{box_url}">Label BX</a>', html=True)
+
     def test_contents_hide_other_projects_samples(self) -> None:
         own = self.sample("OWN")
         other_project = Project.objects.create(
