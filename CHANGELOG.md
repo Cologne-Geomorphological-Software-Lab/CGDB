@@ -12,6 +12,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Added
 
+- The list of locations shows whether samples were taken, derived from the
+  recorded samples, and filters by it (#367). The location form no longer
+  asks for it.
+- The location API returns `has_samples`, derived from the recorded
+  samples, and filters by it with `?has_samples=` (#367).
 - Measurement fields check their values on entry and in the table import
   (#417): shares in percent lie between 0 and 100, errors and other values
   that cannot be negative are at least 0, and the cosmogenic shielding
@@ -93,6 +98,21 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   areas are listed by label. Raw measurements choose their device,
   accessory and researcher the same way, generic measurements their
   measurement series.
+
+### Deprecated
+
+- `Location.sampling`, entered by hand, is no longer written and will be
+  removed in 3.0.0 (#367). Whether samples were taken is derived from the
+  recorded samples. The upgrade tags each location marked as sampled
+  without a recorded sample "samples not recorded", so these can be
+  found and their samples entered.
+- The location API field `sampling` and the filter `?sampling=` (#367).
+  Until 3.0.0 both are an alias of `has_samples`; the schema marks the
+  field as deprecated. Values sent for `sampling` are ignored.
+- The column `sampling` of the location table import and export (#367).
+  The export writes whether samples are recorded; the import ignores the
+  column and warns once after the import. The import template no longer
+  lists it.
 
 ### Fixed
 

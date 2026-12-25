@@ -710,7 +710,8 @@ class Location(BaseModel):
         exposure_type (ForeignKey): Reference to the associated ExposureType.
         drilling_method (ForeignKey): How a borehole was drilled. Boreholes only.
         liner (BooleanField): Whether a borehole was drilled with a closed liner. Boreholes only.
-        sampling (BooleanField): Indicates if samples were taken at the location.
+        sampling (BooleanField): Deprecated, entered by hand; replaced by the
+            derived has_samples (#367) and removed in 3.0.0.
         gradient_upslope (FloatField): Gradient upslope value.
         gradient_downslope (FloatField): Gradient downslope value.
         slope_aspect (IntegerField): Slope aspect with validators for range 0-360.
@@ -928,7 +929,11 @@ class Location(BaseModel):
     )
     sampling = models.BooleanField(
         default=False,
-        help_text="Were samples taken at the location?",
+        help_text=(
+            "Deprecated: entered by hand and no longer written. Whether"
+            " samples were taken is derived from the recorded samples"
+            " (has_samples). Removed in 3.0.0."
+        ),
     )
     gradient_upslope = models.FloatField(
         blank=True,

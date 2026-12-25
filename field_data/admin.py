@@ -99,11 +99,13 @@ from .resources import (
 )
 
 if TYPE_CHECKING:
+    import tablib
     from django.contrib.admin import ModelAdmin as DjangoModelAdmin
     from django.db.models import ForeignKey, ManyToManyField, QuerySet
     from django.forms import ModelChoiceField, ModelMultipleChoiceField
-    from django.http import HttpResponse
+    from django.http import HttpRequest, HttpResponse
     from django.utils.safestring import SafeString
+    from import_export.results import Result
 
     from prototype.mixins import AuthenticatedHttpRequest
 
@@ -307,6 +309,33 @@ class HasCoreSectionsFilter(SimpleListFilter):
             return queryset.filter(has_core_sections=True)
         if self.value() == "no":
             return queryset.filter(has_core_sections=False)
+        return queryset
+
+
+class HasSamplesFilter(SimpleListFilter):
+    """Filter locations by whether samples are recorded there (#367)."""
+
+    title = "samples taken"
+    parameter_name = "has_samples"
+
+    def lookups(
+        self,
+        request: object,  # noqa: ARG002 — signature fixed by SimpleListFilter
+        model_admin: object,  # noqa: ARG002 — see above
+    ) -> list[tuple[str, str]]:
+        """Offer yes and no."""
+        return [("yes", "Yes"), ("no", "No")]
+
+    def queryset(
+        self,
+        request: object,  # noqa: ARG002 — signature fixed by SimpleListFilter
+        queryset: QuerySet[Any],
+    ) -> QuerySet[Any]:
+        """Keep locations with or without recorded samples."""
+        if self.value() == "yes":
+            return queryset.filter(has_samples=True)
+        if self.value() == "no":
+            return queryset.filter(has_samples=False)
         return queryset
 
 
@@ -631,6 +660,7 @@ class LocationAdmin(
         "reference",
         "campaign",
         "date_of_record",
+        "has_samples",
         "has_core_sections",
     ]
     autocomplete_fields = ["project", "reference", "campaign", "tags"]
@@ -660,6 +690,7 @@ class LocationAdmin(
             RangeDateFilter,
         ),
         ("drilling_method", RelatedDropdownFilter),
+        HasSamplesFilter,
         HasCoreSectionsFilter,
     ]
     list_filter_sheet = False
@@ -680,6 +711,11 @@ class LocationAdmin(
         if obj is None or not obj.is_borehole:
             inlines.remove(CoreSectionTabularInline)
         return inlines
+
+    @display(description="Samples taken", boolean=True)
+    def has_samples(self, obj: Location) -> bool:
+        """Whether samples of this location are recorded (#367)."""
+        return bool(getattr(obj, "has_samples", False))
 
     @display(description="Core kept", boolean=True)
     def has_core_sections(self, obj: Location) -> bool:
@@ -764,9 +800,11 @@ class LocationAdmin(
     def get_queryset(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
         self, request: AuthenticatedHttpRequest
     ) -> QuerySet[Location]:
-        """Return queryset with related records and has_core_sections.
+        """Return queryset with related records, has_samples and has_core_sections.
 
-        has_core_sections says whether core material is kept. It is
+        has_samples counts every recorded sample, whoever can see it: it is
+        a fact about the location and replaces the hand-entered `sampling`
+        (#367). has_core_sections says whether core material is kept. It is
         independent of `liner`: a lined borehole may have no kept material
         and an open sampler's material may be kept in trays (#359).
         """
@@ -775,12 +813,37 @@ class LocationAdmin(
             .get_queryset(request)
             .select_related("project", "campaign", "reference")
             .annotate(
+                has_samples=Exists(
+                    Sample.objects.filter(location=OuterRef("pk"))
+                ),
                 has_core_sections=Exists(
                     CoreSection.objects.filter(location=OuterRef("pk"))
-                )
+                ),
             )
         )
         return queryset
+
+    def process_dataset(
+        self,
+        dataset: tablib.Dataset,
+        form: Any,  # noqa: ANN401  # import-export's form
+        request: HttpRequest,
+        **kwargs: Any,  # noqa: ANN401  # import-export's keywords
+    ) -> Result:
+        """Import the confirmed file; warn once if it has a sampling column.
+
+        LocationResource ignores the column (#367).
+        """
+        result = super().process_dataset(dataset, form, request, **kwargs)
+        headers = {str(h).strip() for h in (dataset.headers or [])}
+        if "sampling" in headers:
+            messages.warning(
+                request,
+                'The column "sampling" was ignored. Whether samples were'
+                " taken now follows from the recorded samples; the column"
+                " will be removed in 3.0.0.",
+            )
+        return result
 
     fieldsets = (
         (
@@ -820,7 +883,6 @@ class LocationAdmin(
                 "fields": (
                     ("study_site", "transect"),
                     ("drilling_method", "liner"),
-                    "sampling",
                 ),
             },
         ),
