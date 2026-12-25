@@ -46,6 +46,7 @@ from .models import (
     SampleType,
     StudyArea,
     Transect,
+    open_campaigns,
 )
 from .serializers import (
     CampaignSerializer,
@@ -239,21 +240,41 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
         return Response(serializer.data)
 
 
+class _CampaignMember(IsProjectMember):
+    """Members of a participating project may read the campaign too (#368)."""
+
+    def has_object_permission(
+        self, request: Request, view: object, obj: object
+    ) -> bool:
+        """Lead project as for other records, or a participating one."""
+        return (
+            super().has_object_permission(request, view, obj)
+            or accessible_projects(request.user)
+            .filter(participating_campaigns=obj)
+            .exists()
+        )
+
+
 class CampaignViewSet(ReadOnlyModelViewSet):
-    """Read-only list of campaigns scoped to accessible projects."""
+    """Read-only list of campaigns led by or shared with accessible projects."""
 
     serializer_class = CampaignSerializer
-    permission_classes = [RoleModelPermission, IsProjectMember]
+    permission_classes = [RoleModelPermission, _CampaignMember]
     filterset_fields = ["project"]
     search_fields = ["label"]
     ordering_fields = ["label", "date_start"]
     ordering = ["label"]
 
     def get_queryset(self) -> QuerySet[Campaign]:
-        """Return campaigns for projects the user can access."""
-        return scope_to_accessible_projects(
-            cast("User", self.request.user),
-            Campaign.objects.select_related("project"),
+        """Return campaigns led by or shared with projects the user can access."""
+        campaigns = Campaign.objects.select_related("project")
+        user = cast("User", self.request.user)
+        if user.is_superuser:
+            return campaigns
+        return campaigns.filter(
+            open_campaigns(
+                accessible_projects(user).values_list("id", flat=True)
+            )
         )
 
 

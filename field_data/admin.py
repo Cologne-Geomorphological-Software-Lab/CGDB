@@ -14,7 +14,7 @@ from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis import admin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -87,6 +87,7 @@ from .models import (
     Tag,
     Transect,
     _validate_coord_bounds,
+    open_campaigns,
 )
 from .order_access_admin import SampleOrderAccessMixin
 from .resources import (
@@ -1078,6 +1079,27 @@ class CampaignAdmin(
             super()
             .get_queryset(request)
             .select_related("project", "destination_country")
+        )
+
+    def visible_to_projects(self, project_ids: QuerySet[Any]) -> Q:
+        """Campaigns led by or shared with these projects (#368)."""
+        return open_campaigns(project_ids)
+
+    def has_view_permission(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here
+        self,
+        request: AuthenticatedHttpRequest,
+        obj: Campaign | None = None,
+    ) -> bool:
+        """Members of a participating project may view the campaign too.
+
+        Changing and deleting it still need the right on the lead project.
+        """
+        if super().has_view_permission(request, obj):
+            return True
+        return (
+            obj is not None
+            and super().has_view_permission(request, None)
+            and self.get_queryset(request).filter(pk=obj.pk).exists()
         )
 
     def get_search_results(  # type: ignore[override]  # narrowed request param — see AuthenticatedHttpRequest's docstring (prototype/mixins.py) for why this is safe here

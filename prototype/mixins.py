@@ -331,12 +331,18 @@ class ProjectBasedPermissionMixin(VisibleChoicesMixin):
         ).values_list("id", flat=True)
         qs = super().get_queryset(request)
 
+        visible = self.visible_to_projects(accessible_project_ids)
         if _has_data_source_field(self.model):
-            return qs.filter(
-                Q(project_id__in=accessible_project_ids)
-                | Q(data_source="literature"),
-            )
-        return qs.filter(project_id__in=accessible_project_ids)
+            return qs.filter(visible | Q(data_source="literature"))
+        return qs.filter(visible)
+
+    def visible_to_projects(self, project_ids: QuerySet[Any]) -> Q:
+        """Filter for the rows that members of *project_ids* may view.
+
+        Rows of these projects by default; CampaignAdmin adds the campaigns
+        they participate in (#368).
+        """
+        return Q(project_id__in=project_ids)
 
     def formfield_for_foreignkey(
         self,

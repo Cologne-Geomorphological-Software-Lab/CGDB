@@ -20,7 +20,7 @@ from django.core.validators import (
     StepValueValidator,
 )
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from logistics.choices import CUSTODY_STATUS_CHOICES, UNKNOWN
 from prototype.models import BaseModel, Project, Researcher
@@ -530,6 +530,17 @@ class Transect(BaseModel):
         )
         if message:
             raise ValidationError({"campaign": message})
+
+
+def open_campaigns(project_ids: QuerySet[Any]) -> Q:
+    """Filter for campaigns led by or shared with one of *project_ids* (#368).
+
+    Members of these projects see such a campaign and may use it.
+    """
+    shared = Campaign.participating_projects.through.objects.filter(
+        project_id__in=project_ids
+    ).values("campaign_id")
+    return Q(project_id__in=project_ids) | Q(pk__in=shared)
 
 
 def campaign_project_mismatch(
