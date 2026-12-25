@@ -55,6 +55,16 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The lab of a radiocarbon date is an organisation instead of one of
+  "Poznań", "Beta Analytics" and "Other" (#407). A new lab is added as an
+  organisation; the form offers those of kind "Laboratory", and the list
+  filters by lab. The lab result import of an outgoing order takes the
+  order's organisation, which before became "Other" unless it was one of
+  the two labs. The table import and export, the API field `lab` and the
+  filter `?lab=` keep using the lab's name; an import with "Other" is
+  refused, and an empty lab means unknown. The upgrade turns "Poznań" and
+  "Beta Analytics" into organisations of these names, using an existing
+  organisation of the same name, and empties "Other".
 - Storage, custody and orders have their own documentation pages,
   "Samples and storage" and "Orders", split off "Roles and projects"
   (#369). New are the rules by which a sample's location, layer, core
