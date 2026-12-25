@@ -3,7 +3,8 @@
 Covers record_custody_event() (state from the latest event, required
 fields per kind, final states, containers), the events written for new
 subsamples and split core sections, and the admin: actions, history tab,
-filters, the read-only event list and the contents of a location.
+filters, the read-only event list, the contents of a location and the
+core section page.
 """
 
 from __future__ import annotations
@@ -813,3 +814,69 @@ class StorageLocationPageTest(_AdminSetup):
         self.assertContains(response, "OWN")
         self.assertNotContains(response, "FOREIGN")
         self.assertContains(response, "1 sample(s) of other projects")
+
+
+class CoreSectionPageTest(_AdminSetup):
+    """The core section's page holds its custody history (#467)."""
+
+    section: ClassVar[CoreSection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        borehole = Location.objects.create(
+            identifier="BH1",
+            data_source="internal",
+            project=cls.project,
+            exposure_type=ExposureType.objects.create(
+                main_type="B",
+                abbreviation="BH",
+                name_ger="Bohrung",
+                name_en="Core",
+            ),
+        )
+        cls.section = CoreSection.objects.create(
+            location=borehole,
+            identifier="1",
+            depth_top=Decimal(0),
+            depth_bottom=Decimal(100),
+        )
+        now = timezone.now()
+        record_custody_event(
+            core_section=cls.section,
+            kind=CustodyEvent.STORED,
+            to_storage=cls.box,
+            at=now - timedelta(days=1),
+            note="First shelf space",
+        )
+        record_custody_event(
+            core_section=cls.section,
+            kind=CustodyEvent.MOVED,
+            to_storage=cls.shelf,
+            at=now,
+            note="Box was full",
+        )
+
+    def page(self) -> Any:  # noqa: ANN401 — Django's test client response is untyped here
+        return self.client.get(
+            reverse("admin:field_data_coresection_change", args=[self.section.pk])
+        )
+
+    def test_history_newest_first(self) -> None:
+        self.client.force_login(self.reader)
+        response = self.page()
+        self.assertEqual(response.status_code, 200)
+        page = response.content.decode()
+        self.assertLess(page.index("Box was full"), page.index("First shelf"))
+
+    def test_outsider_gets_no_page(self) -> None:
+        outsider = give_role(
+            User.objects.create_user(username="cu_outsider", is_staff=True),
+            "Researcher",
+        )
+        self.client.force_login(outsider)
+        # The scoped queryset hides the section, so the admin treats it as
+        # missing and sends the user to the index.
+        self.assertRedirects(
+            self.page(), reverse("admin:index"), fetch_redirect_response=False
+        )
