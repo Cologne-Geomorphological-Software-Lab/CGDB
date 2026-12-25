@@ -80,6 +80,16 @@ class PopulateDefaultDuckDBConfigTests(TestCase):
             self.assertEqual(cfg.role, "dim")
 
 
+    def test_organisations_are_seeded(self):
+        """Organisation is exported, the lab of radiocarbon dates (#471)."""
+        DuckDBTableConfig.objects.all().delete()
+        populate_default_duckdb_config(sender=_fake_app_config("orchestration"))
+        cfg = DuckDBTableConfig.objects.get(
+            app_label="prototype", model_name="Organisation"
+        )
+        self.assertEqual(cfg.role, "dim")
+
+
 class CheckDuckDBConfigModelsExistTests(TestCase):
     """tech debt O13: a renamed/removed model referenced in
     _DEFAULT_DUCKDB_CONFIGS must be visible at `manage.py check`/CI time,
