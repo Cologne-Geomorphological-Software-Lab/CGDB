@@ -8,6 +8,17 @@ The samples of an order are listed on its page with the external lab's or client
 
 Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator.
 
+The assignees of an open order may work on its samples without being members of their projects; what they may do, and when that ends, is described under [Working on the samples of an order](roles-and-projects.md#working-on-the-samples-of-an-order). External clients and labs get no access through an order: only its assignees do, through the user account linked to their researcher entry. A client therefore needs no account and receives the results as an export.
+
+## Internal handovers
+
+An internal handover gives samples to a student assistant or a colleague who is not a member of the samples' projects:
+
+1. Create the order with the direction "Internal handover", the responsible researcher and the assignees. Each assignee needs a user account linked to their researcher entry and a role, usually "Researcher". The order starts as a draft, which gives no access yet.
+2. Filter the sample list, select the samples and add them with the action "Add to order…".
+3. Set the order to open. The assignees now see the samples of the order, set their preparation state, record custody events, add subsamples and enter measurements.
+4. When the work is done, set each sample of the order to done, failed or not measurable, save, then set the order to completed. The assignees' access to the samples ends with it.
+
 ## Service orders
 
 ```{figure} ../_static/diagrams/service-order.svg

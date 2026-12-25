@@ -12,6 +12,28 @@ Drilling methods (admin: Field data › Drilling methods) are a list that superu
 
 Core sections are the kept parts of a borehole's core. They belong to the borehole's project: members see and edit them like the borehole's layers, and the "Field Data" domain group includes them. A sample taken in the field keeps pointing to its location only; a sample taken later from kept core material also points to its section.
 
+A whole section is split with the action "Split into halves" on the core section list. It creates an archive half and a working half with the section's identifier and depths; both point back to the whole section, which stays, because samples taken before the split refer to it. The whole section gets a "split" custody event, and the halves start where it was stored. Halves and sections already split are skipped.
+
+## Location, layer and parent sample
+
+A sample can reach its location in four ways: directly, through its layer, through its core section and through its parent sample. These have to agree, and saving a sample checks that:
+
+- its layer and its core section belong to its location;
+- a subsample has its parent's location and project, its parent's layer or none, and its parent's core section, a half split from it, or none;
+- a sample's parent is neither the sample itself nor one of its subsamples;
+- its depths lie within those of its core section, and its top depth is not below its bottom depth;
+- its project is its location's project.
+
+Empty fields are filled before the check: from the parent sample first, then from the layer or core section, then the project from the location. A value that disagrees is never overwritten; saving reports the conflict instead, in the form and in a table import.
+
+The relation cannot be broken from the other side either. A layer or core section keeps its location while samples refer to it. A sample with subsamples cannot change its location, layer or core section alone; the action "Move with subsamples" on the sample list moves it together with all its subsamples. Bulk changes in the database bypass these checks, so the integrity check under Maintenance reports samples that break them.
+
+## Samples taken
+
+Whether samples were taken at a location follows from the recorded samples: the column and filter "Samples taken" on the location list take every sample of the location into account, whoever can see it, and the API returns it as `has_samples`. The field "Sampling" entered by hand is no longer shown or written and will be removed in 3.0.0 (#370).
+
+Locations that were marked as sampled but had no recorded sample when CGDB was upgraded carry the tag "samples not recorded". Filter the location list by this tag to find them and enter their samples.
+
 ## Custody history
 
 Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The page of a sample lists its events, newest first, in the tab "Custody" together with its current storage and custody status; the page of a core section or container lists them in the tab "Custody history". The list of all events is under Laboratory › Custody events.
