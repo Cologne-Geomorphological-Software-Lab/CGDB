@@ -14,7 +14,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.forms.models import BaseInlineFormSet
 from django.template.response import TemplateResponse
 from unfold.admin import ModelAdmin, TabularInline
@@ -26,6 +26,7 @@ from unfold.decorators import display
 from unfold.widgets import UnfoldAdminSelectWidget
 
 from prototype.access import (
+    accessible_samples,
     has_model_perm,
     is_principal_investigator_of,
     is_superuser,
@@ -33,7 +34,13 @@ from prototype.access import (
 from prototype.mixins import AUDIT_READONLY_FIELDS, HideAuditFieldsOnAddMixin
 from prototype.models import Project, Researcher
 
-from .access import can_manage_order, may_add_sample, visible_orders
+from .access import (
+    can_manage_order,
+    may_add_sample,
+    sample_project,
+    visible_orders,
+)
+from .custody_admin import STORAGE_PATH
 from .models import Order, OrderItem, samples_in_other_open_outgoing_orders
 from .outgoing_admin import OutgoingOrderActionsMixin
 from .service_admin import ServiceOrderActionsMixin
@@ -98,17 +105,90 @@ class OrderItemFormSet(BaseInlineFormSet):  # type: ignore[type-arg]  # generic 
         ]
 
 
+# Shown in place of the details of a sample the user may not view.
+_HIDDEN = "—"
+
+
 class OrderItemInline(TabularInline):
-    """The samples of an order."""
+    """The samples of an order, with where each stands (#414).
+
+    An order can hold samples of projects the user cannot see; their
+    details stay hidden, only the identifier shows as before.
+    """
 
     model = OrderItem
     formset = OrderItemFormSet
     extra = 0
     tab = True
     autocomplete_fields = ["sample"]
-    fields = ["sample", "external_id", "item_status", "note"]
+    fields = [
+        "sample",
+        "project",
+        "preparation_state",
+        "custody_status",
+        "storage",
+        "external_id",
+        "item_status",
+        "note",
+    ]
+    readonly_fields = [
+        "project",
+        "preparation_state",
+        "custody_status",
+        "storage",
+    ]
     verbose_name = "sample"
     verbose_name_plural = "samples"
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[OrderItem]:
+        """Items with their samples, and whether the user may view each."""
+        visible = accessible_samples(request.user).filter(
+            pk=OuterRef("sample_id")
+        )
+        items: QuerySet[OrderItem] = super().get_queryset(request)
+        return items.select_related(
+            "sample__project",
+            "sample__location__project",
+            f"sample__{STORAGE_PATH}",
+        ).annotate(sample_visible=Exists(visible))
+
+    @staticmethod
+    def _visible_sample(item: OrderItem) -> Sample | None:
+        """The item's sample if the user may view it."""
+        if item.pk is None or not getattr(item, "sample_visible", False):
+            return None
+        return item.sample
+
+    @display(description="Project")
+    def project(self, item: OrderItem) -> str:
+        """The sample's project, directly or through its location."""
+        sample = self._visible_sample(item)
+        project = sample_project(sample) if sample is not None else None
+        return _HIDDEN if project is None else str(project)
+
+    @display(description="Preparation")
+    def preparation_state(self, item: OrderItem) -> str:
+        """What was done to the material."""
+        sample = self._visible_sample(item)
+        if sample is None:
+            return _HIDDEN
+        return sample.get_preparation_state_display()  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+
+    @display(description="Custody")
+    def custody_status(self, item: OrderItem) -> str:
+        """The custody status after the sample's latest event."""
+        sample = self._visible_sample(item)
+        if sample is None:
+            return _HIDDEN
+        return sample.get_custody_status_display()  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated choices-field accessor
+
+    @display(description="Storage")
+    def storage(self, item: OrderItem) -> str:
+        """Where the sample is now, as its path."""
+        sample = self._visible_sample(item)
+        if sample is None or sample.current_storage is None:
+            return _HIDDEN
+        return str(sample.current_storage)
 
     def get_formset(
         self,
