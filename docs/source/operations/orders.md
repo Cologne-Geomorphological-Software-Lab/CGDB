@@ -4,7 +4,7 @@ Orders (admin: Laboratory › Orders) record how samples change hands. An intern
 
 Every order has a reference such as "2026-031", a responsible researcher, the researchers who do the work, a status and optionally a due date and a billing reference from the finance system. CGDB stores no prices. The status is draft, open, completed or cancelled for every direction. Shipping and receiving are recorded as custody events, which can name the order they belong to.
 
-The samples of an order are listed on its page with the external lab's or client's number. To fill an order from a filtered sample list, select the samples and use the action "Add to order…". A sample can be in only one open outgoing order at a time.
+The samples of an order are listed on its page with the external lab's or client's number. Each row also shows the sample's project, preparation state, custody status and storage location, and the labels of its analyses, which open the sample's tabs; "Add…" lists the measurement types the user may add to the sample and opens the form. Samples of projects the user cannot see show only their identifier. To fill an order from a filtered sample list, select the samples and use the action "Add to order…". A sample can be in only one open outgoing order at a time.
 
 Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator.
 
@@ -17,7 +17,7 @@ An internal handover gives samples to a student assistant or a colleague who is 
 1. Create the order with the direction "Internal handover", the responsible researcher and the assignees. Each assignee needs a user account linked to their researcher entry and a role, usually "Researcher". The order starts as a draft, which gives no access yet.
 2. Filter the sample list, select the samples and add them with the action "Add to order…".
 3. Set the order to open. The assignees now see the samples of the order, set their preparation state, record custody events, add subsamples and enter measurements.
-4. When the work is done, set each sample of the order to done, failed or not measurable, save, then set the order to completed. The assignees' access to the samples ends with it.
+4. When the work is done, set each sample of the order to done, failed or not measurable, save, then complete the order with "Complete" at the top of its page. The assignees' access to the samples ends with it.
 
 ## Service orders
 
@@ -57,4 +57,4 @@ When the results arrive, import them on the radiocarbon list with "Import" and c
 
 The lab of a radiocarbon date is an organisation. The form offers the organisations of kind "Laboratory" and the lab already set; a new lab is added under Users & groups › Organisations. In the table import and export, the column `lab` holds the organisation's name, and an empty cell means the lab is unknown. The API returns the name too. The upgrade turned the old labs "Poznań" and "Beta Analytics" into organisations of these names, using an organisation that already had the name, and left the lab empty where it was "Other". Rename them to the labs' full names as needed.
 
-The column "Open items" on the order list counts the samples not yet done, failed or not measurable. An order can be completed only when that count is zero. On the order's page, set the items first and save, then set the order to completed and save again; failed or unmeasurable samples are set as such, not left open. Cancelling an order is always possible.
+The column "Open items" on the order list counts the samples not yet done, failed or not measurable. An order can be completed only when that count is zero. On the order's page, set the items first and save, then use "Complete" at the top of the page; failed or unmeasurable samples are set as such, not left open. "Cancel" cancels a draft or an open order. Both buttons ask for confirmation, appear only for those who may change the order, and record no custody event. On the order list, the actions "Complete orders" and "Cancel orders" do the same for several orders at once and name each order they leave unchanged. The status field on the form still allows every change, for example to reopen an order.

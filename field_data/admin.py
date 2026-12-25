@@ -6,7 +6,6 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from django import forms as django_forms
-from django.apps import apps
 from django.contrib import messages
 from django.contrib.admin import ActionLocation, SimpleListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
@@ -17,10 +16,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.template.loader import render_to_string
-from django.urls import path, reverse
+from django.urls import path
 from django.utils import timezone
-from django.utils.html import format_html_join
 from import_export.admin import ExportMixin, ImportExportMixin
 from unfold.admin import (
     GenericTabularInline,
@@ -63,6 +60,7 @@ from prototype.models import Project
 from .analyses import (
     ANALYSIS_TYPES,
     analyses_of,
+    analysis_labels,
     annotate_analyses,
     with_raw_data_missing,
     without_analyses,
@@ -1758,38 +1756,7 @@ class SampleAdmin(
 
         Each label opens the sample's tab of that type (#219).
         """
-        present = analyses_of(obj)
-        if not present:
-            return "-"
-        return format_html_join(
-            " ",
-            "{}",
-            (
-                (
-                    render_to_string(
-                        "unfold/helpers/label.html",
-                        {
-                            "text": analysis.label,
-                            "href": reverse(
-                                "admin:field_data_sample_"
-                                + apps.get_model(
-                                    analysis.model
-                                )._meta.model_name,
-                                args=[obj.pk],
-                            ),
-                            "size": "md",
-                            "type": "warning" if raw_missing else "",
-                            "label_title": (
-                                f"{analysis.name}, raw data missing"
-                                if raw_missing
-                                else analysis.name
-                            ),
-                        },
-                    ),
-                )
-                for analysis, raw_missing in present
-            ),
-        )
+        return analysis_labels(obj.pk, analyses_of(obj))
 
     @admin.action(description="Set preparation state…", permissions=["change"])
     def set_preparation_state(
