@@ -48,6 +48,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- Storage, custody and orders have their own documentation pages,
+  "Samples and storage" and "Orders", split off "Roles and projects"
+  (#369). New are the rules by which a sample's location, layer, core
+  section and parent sample must agree, how core sections are split,
+  where "samples taken" comes from, and a walkthrough of an internal
+  handover.
 - The statistics of a grain size analysis are no longer form fields: they
   come from the imported `.$av` file and are shown in the table above the
   form (#417).

@@ -22,6 +22,8 @@ getting-started/workflows
 operations/architecture
 operations/deployment
 operations/roles-and-projects
+operations/samples-and-storage
+operations/orders
 operations/protected-files
 operations/orchestration
 ```

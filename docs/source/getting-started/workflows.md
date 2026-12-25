@@ -15,9 +15,9 @@ Most work in CGDB follows a sample from the field to its published result. The p
 6. **Accept the sample:** set the status to "accepted". Principal investigators find the reviewed samples of their projects on the start page.
 7. **Use the data:** on the map, through the [REST API](../reference/rest-api.md) or as a DuckDB export, which superusers create.
 
-CGDB does not enforce this order. Review status, preparation state and custody status are independent of each other; see [Sample states](../operations/roles-and-projects.md#sample-states).
+CGDB does not enforce this order. Review status, preparation state and custody status are independent of each other; see [Sample states](../operations/samples-and-storage.md#sample-states).
 
 Samples that leave the institution or come from a client are handled with orders:
 
-- [Outgoing orders](../operations/roles-and-projects.md#outgoing-orders) send samples to an external lab.
-- [Service orders](../operations/roles-and-projects.md#service-orders) cover samples an external client sends to be measured.
+- [Outgoing orders](../operations/orders.md#outgoing-orders) send samples to an external lab.
+- [Service orders](../operations/orders.md#service-orders) cover samples an external client sends to be measured.

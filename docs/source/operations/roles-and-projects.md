@@ -37,39 +37,7 @@ A missing person can be added from the "+" next to the project lead field. That 
 
 Research groups are groups of the own institution. A project needs none: service projects and projects led from outside leave the field empty.
 
-## Storage locations
-
-Storage locations (admin: Laboratory › Storage locations) record where samples and cores are kept: buildings, rooms, cabinets, shelves and freezers, and the boxes, core trays and bags inside them. They belong to the institution, not to a project. Every user with a role sees them; users in the domain group "Laboratory" add and change them. After upgrading to the version that introduces them, run `python manage.py create_permission_groups` once, so that the role groups receive the new permissions.
-
-Each location has a short code for labels, made of upper-case letters and digits without 0, O, 1, I and L. A place cannot be inside a box, tray or bag; a box can be inside another container. A location that contains others cannot be deleted. Locations that are no longer in use are set inactive instead.
-
-## Drilling methods and core sections
-
-Drilling methods (admin: Field data › Drilling methods) are a list that superusers maintain; no entries ship with CGDB. Every role sees them and can choose them on a borehole. A method that cannot drill with a closed liner does not allow "Liner" on the borehole.
-
-Core sections are the kept parts of a borehole's core. They belong to the borehole's project: members see and edit them like the borehole's layers, and the "Field Data" domain group includes them. A sample taken in the field keeps pointing to its location only; a sample taken later from kept core material also points to its section.
-
-## Custody history
-
-Samples, core sections and containers (boxes, core trays, bags) have a custody history: a list of events such as stored, moved, shipped to or received from an organisation, consumed or disposed. Each event records when it happened, which can lie in the past, and who did it; CGDB also records who entered it. The page of a sample lists its events, newest first, in the tab "Custody" together with its current storage and custody status; the page of a core section or container lists them in the tab "Custody history". The list of all events is under Laboratory › Custody events.
-
-Where a sample or core section is now, and its custody status, follow from the event with the latest date, not from the one entered last. A backdated event therefore does not overwrite a newer one. Events cannot be changed or deleted. To correct a mistake, record a new event. Once an object has been consumed, disposed or split, a further event needs a reason in its note.
-
-Events are recorded with the actions "Move to…", "Mark consumed" and "Mark disposed" on the sample and core section lists, and with "Move to…" on the storage location list for containers. Whoever may change a sample or core section may record events for it; for containers, the "Laboratory" group does. Moving a box moves its contents: they keep the box as their location. A new subsample starts where its parent is, and "Split into halves" puts both halves where the whole section was.
-
-The page of a storage location lists the samples and core sections stored directly there. Those of projects the user cannot see are only counted.
-
-## Orders
-
-Orders (admin: Laboratory › Orders) record how samples change hands. An internal handover gives samples to someone in the institution, such as a student assistant, for preparation or measurement. An outgoing order sends samples to an external lab, which must be named as the organisation. An incoming service order covers samples an external client sends to be measured; it belongs to a service project.
-
-Every order has a reference such as "2026-031", a responsible researcher, the researchers who do the work, a status and optionally a due date and a billing reference from the finance system. CGDB stores no prices. The status is draft, open, completed or cancelled for every direction. Shipping and receiving are recorded as custody events, which can name the order they belong to.
-
-The samples of an order are listed on its page with the external lab's or client's number. To fill an order from a filtered sample list, select the samples and use the action "Add to order…". A sample can be in only one open outgoing order at a time.
-
-Internal and outgoing orders can be changed by anyone who may change the projects of all their samples. Incoming service orders can be changed by the principal investigators of the service project. An order is visible to everyone who can see a project of its samples, and to its responsible researcher, its assignees and its creator.
-
-### Working on the samples of an order
+## Working on the samples of an order
 
 The assignees of an open order work on its samples even if they are not members of the samples' projects. An assignee needs a user account linked to their researcher entry and a role, usually "Researcher"; the role still decides what they may do. On each sample of the order they can:
 
@@ -82,59 +50,9 @@ They cannot delete samples or measurements, and table imports stay with project 
 
 The role "Researcher" without any project grants no access to project data. Literature locations are readable for every role, as before, and only superusers change them.
 
-### Service orders
-
-```{figure} ../_static/diagrams/service-order.svg
-:alt: The lab creates the order and receives the samples the client sends. The assignees prepare and measure them. The lab exports the results for the client, returns the samples and completes the order.
-:width: 696px
-```
-
-Labs measure samples for clients at other institutions. Such an incoming service order names the lab that does the work, a research group with a head, and the client. The client is a researcher with the position "External" and an organisation, and needs no user account; the order takes the client's organisation unless another one is given. Set the head on each lab's research group before its first service order.
-
-When the order is saved without a project, CGDB creates a service project for it: one per order, never public, led by the head of the lab, with the head and the responsible person as members if they have a login. Student assistants work on its samples as assignees of the order. Because each order has its own project, a client can send "S1" again in a later order without a clash, and the identifiers stay as the client wrote them.
-
-Three actions on the order list handle the rest:
-
-- "Receive samples…" creates the samples from the client's identifiers, pasted one per line or uploaded as a text or CSV file whose first column is read. Each sample joins the order with the identifier as external number and gets a "received" custody event naming the client's organisation and the storage location you choose. Identifiers already in the project are skipped and listed.
-- "Return samples to client" records "returned to owner" for every sample of the order that was not returned, consumed, disposed or split before.
-- "Export for client…" downloads the samples and all their measurements, one table each, as a ZIP of CSV files or as an Excel workbook.
-
-The order list filters by client and by lab, so repeat orders of a client are easy to find.
-
-### Outgoing orders
-
-The diagram shows one order from start to end. Material and results can also come back separately.
-
-```{figure} ../_static/diagrams/outgoing-order.svg
-:alt: Your institution creates the order and ships the samples. The external lab numbers and measures them and sends back material and results. Your institution sets the lab numbers, records the returned material, imports the results and completes the order.
-:width: 696px
-```
-
-An outgoing order sends samples to an external lab for a measurement CGDB cannot do in house, for example a radiocarbon date. Three actions on the order list follow the samples there and back:
-
-- "Ship samples" records a "shipped" custody event naming the lab for each sample of an open order. The samples then show as being at an external organisation. Samples already there, returned, consumed, disposed or split are skipped and listed.
-- "Set lab numbers…" stores the numbers the lab gave the samples. Paste one sample per line, its identifier and the lab's number separated by a tab, a semicolon or a comma; two columns copied from a spreadsheet work as they are. Identifiers that are not in the order, or that two samples of the order share, are listed and left alone.
-- "Record returned material…" lists the samples of the order that are at the lab, all selected. Untick those still missing, choose the storage location and record. Each selected sample gets a "received" event and is in storage again.
-
-When the results arrive, import them on the radiocarbon list with "Import" and choose the order under "Match lab numbers of order". Each row's `lab_id` is then looked up among the lab numbers of the order and the row goes to that sample; a `sample` column is ignored. A number that is not in the order stops the import with an error on its row. Rows without a `lab` take the order's lab if it is one of the labs on offer, otherwise "Other", and new dates start as "pending". The confirmed import marks each matched item done. Without an order, the import works as before.
-
-The column "Open items" on the order list counts the samples not yet done, failed or not measurable. An order can be completed only when that count is zero. On the order's page, set the items first and save, then set the order to completed and save again; failed or unmeasurable samples are set as such, not left open. Cancelling an order is always possible.
-
 ## Project kinds
 
-A project is of the kind research, service or shared. Service projects are created with incoming service orders, as above, and cannot be made public. A shared project holds locations that several projects use, such as weather stations; it replaces the earlier convention of a project named "Shared Resources", which the upgrade marks as shared.
-
-## Sample states
-
-A sample has three separate states, each shown as a column with a filter in the sample list:
-
-- The review status (draft, reviewed, accepted, rejected, archived) says whether its data have been checked.
-- The preparation state (unprocessed, in preparation, prepared) says what has been done to the material. It is set by hand, on the sample's page or for several samples with the action "Set preparation state…". Moving or shipping a sample does not change it: a prepared sample that comes back from another lab is still prepared.
-- The custody status says where the sample is (see Custody history).
-
-The "Analyses" column lists the analysis types a sample has, such as GS for grain size or OSL for luminescence. A label is orange when at least one of its measurements has no raw data attached; the filter "Raw data missing" lists those samples.
-
-A label in the column opens the sample's tab of that type. On the sample's page, each analysis tab shows the sample's number of measurements of its type; the number is orange with a warning sign while some of them have no raw data, and the tab's title is subdued while there are none. When the sample has one measurement of the type, its tab opens it directly; otherwise the tab lists the sample's measurements of that type with their key figures, and adds new ones. The list of all measurements of a type, opened from "Measurements by type" on the start page, shows each row's sample and filters by project.
+A project is of the kind research, service or shared. Service projects are created with incoming [service orders](orders.md#service-orders), and cannot be made public. A shared project holds locations that several projects use, such as weather stations; it replaces the earlier convention of a project named "Shared Resources", which the upgrade marks as shared.
 
 ## Help on the forms
 
