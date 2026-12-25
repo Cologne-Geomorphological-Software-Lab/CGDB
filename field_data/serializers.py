@@ -459,6 +459,18 @@ class LocationWriteSerializer(serializers.ModelSerializer):
         _validate_geom_type(value, "Point")
         return value
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Require location on PATCH too: it is the only writable field (#439)."""
+        if "location" not in attrs:
+            raise serializers.ValidationError(
+                {
+                    "location": [
+                        self.fields["location"].error_messages["required"]
+                    ]
+                }
+            )
+        return attrs
+
     def update(
         self, instance: Location, validated_data: dict[str, Any]
     ) -> Location:

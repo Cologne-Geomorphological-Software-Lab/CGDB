@@ -533,6 +533,19 @@ class LocationWriteTest(_WritePermissionApiTest):
         )
         assert resp.status_code == 403
 
+    def test_patch_without_location_returns_400(self) -> None:
+        """A PATCH with nothing to write is a client error, not a 500 (#439)."""
+        for body in ({}, {"identifier": "RENAMED"}):
+            with self.subTest(body=body):
+                resp = self._client_for(self.editor).patch(
+                    f"/api/v1/locations/{self.location.pk}/", body, format="json"
+                )
+                assert resp.status_code == 400
+                assert resp.json()["location"] == ["This field is required."]
+                self.location.refresh_from_db()
+                assert self.location.identifier == "LOC01"
+                assert self.location.easting == pytest.approx(6.0)
+
     def test_update_out_of_bounds_coordinates_returns_400_not_500(self) -> None:
         """Architecture-review fix: Location.clean()/.save() raises Django's
         ValidationError (not DRF's) for out-of-range easting/northing.
