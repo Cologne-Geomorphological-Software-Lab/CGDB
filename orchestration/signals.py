@@ -39,6 +39,9 @@ _DEFAULT_DUCKDB_CONFIGS = [
     ("field_data", "Campaign", "dim"),
     ("field_data", "StudyArea", "dim"),
     ("prototype", "Project", "dim"),
+    # Target of RadiocarbonDating.organisation, the lab since #407, and of
+    # the organisations of orders and custody events (#471).
+    ("prototype", "Organisation", "dim"),
     ("bibliography", "Reference", "dim"),
     ("laboratory", "Device", "dim"),
     ("laboratory", "Method", "dim"),

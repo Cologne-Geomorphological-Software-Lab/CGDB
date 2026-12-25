@@ -75,7 +75,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   filter `?lab=` keep using the lab's name; an import with "Other" is
   refused, and an empty lab means unknown. The upgrade turns "Poznań" and
   "Beta Analytics" into organisations of these names, using an existing
-  organisation of the same name, and empties "Other".
+  organisation of the same name, and empties "Other". In the DuckDB
+  export, radiocarbon dates have the column `organisation_id` instead of
+  `lab` (`organisation` where the export settings list the fields), and
+  the export includes the organisations (#471). The upgrade renames `lab`
+  to `organisation` in the export settings of radiocarbon dates.
 - Storage, custody and orders have their own documentation pages,
   "Samples and storage" and "Orders", split off "Roles and projects"
   (#369). New are the rules by which a sample's location, layer, core
