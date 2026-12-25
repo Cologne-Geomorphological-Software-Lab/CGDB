@@ -12,6 +12,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Added
 
+- The samples tab of an order shows each sample's project, preparation
+  state, custody status, storage location and analyses, with links to the
+  sample's tabs and an "Add…" menu for the measurements the user may add
+  (#414). Samples of projects the user cannot see show only their
+  identifier. The order's page has the buttons "Complete" and "Cancel",
+  and the order list the actions "Complete orders" and "Cancel orders";
+  completing still needs every item done, failed or not measurable.
 - The list of locations shows whether samples were taken, derived from the
   recorded samples, and filters by it (#367). The location form no longer
   asks for it.
