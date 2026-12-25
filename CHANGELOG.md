@@ -45,6 +45,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   14688-1 fractions, and its statistics, standard and Folk & Ward, as one
   table. Shares are shown to 0.1 % and ages to 0.001 ka,
   rounded half up; stored values keep their precision.
+- A campaign can be shared by several projects (#368). Its form lists the
+  participating projects next to the lead project. Members of a
+  participating project see the campaign and choose it for their locations
+  and transects, in the forms, the API and the location import; only
+  whoever may change the lead project may change or delete it. The upgrade
+  adds a project as participating project to each campaign of another
+  project that its locations or transects already use.
 
 ### Changed
 
@@ -104,6 +111,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   areas are listed by label. Raw measurements choose their device,
   accessory and researcher the same way, generic measurements their
   measurement series.
+- A location uses only a campaign that its project leads or participates
+  in, as transects do (#368). The location import looks the campaign up
+  among those open to the row's project. Location identifiers are unique
+  per project, also within a shared campaign; the database keeps them
+  unique per campaign only for literature locations, which have no
+  project.
 
 ### Deprecated
 

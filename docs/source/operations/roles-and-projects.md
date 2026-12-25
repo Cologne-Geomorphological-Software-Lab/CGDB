@@ -54,6 +54,16 @@ The role "Researcher" without any project grants no access to project data. Lite
 
 A project is of the kind research, service or shared. Service projects are created with incoming [service orders](orders.md#service-orders), and cannot be made public. A shared project holds locations that several projects use, such as weather stations; it replaces the earlier convention of a project named "Shared Resources", which the upgrade marks as shared.
 
+## Shared campaigns
+
+A campaign belongs to one lead project. Other projects that take part in it are listed as participating projects on the campaign's form. Members of a participating project see the campaign and choose it for their locations and transects, in the forms, the API and the location import. Only whoever may change the lead project may change or delete the campaign.
+
+A location or transect uses only a campaign that its project leads or participates in. The form refuses to remove a participating project, or to change the lead project, while locations or transects of that project use the campaign. The location import looks a campaign up by label among those open to the project in the row; without a project column, among those open to any of the user's projects.
+
+Location identifiers are unique per project, also within a shared campaign: two projects can each have a location "P1" in it. Literature locations have no project; their identifiers stay unique per campaign.
+
+The upgrade adds a project as participating project to each campaign of another project that its locations or transects already use.
+
 ## Help on the forms
 
 Each field of the sample and measurement forms has a short explanation below it. "Field reference" above a form opens the table of its fields in the [data model reference](../reference/models.md#field-reference); "Documentation" in the sidebar opens this documentation. A measurement added from a sample's tab belongs to that sample: the form shows the sample instead of asking for it. On the form of an existing measurement the sample can still be changed, for a measurement filed under the wrong sample.

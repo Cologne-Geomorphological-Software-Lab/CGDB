@@ -20,7 +20,7 @@ from django.core.validators import (
     StepValueValidator,
 )
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from logistics.choices import CUSTODY_STATUS_CHOICES, UNKNOWN
 from prototype.models import BaseModel, Project, Researcher
@@ -394,7 +394,8 @@ class Campaign(BaseModel):
 
     Attributes:
         label (CharField): The label of the campaign, with a maximum length of 20 characters; unique within a project.
-        project (ForeignKey): A foreign key to the Project model, with a restrict delete option.
+        project (ForeignKey): The lead project; its members edit the campaign.
+        participating_projects (ManyToManyField): Further projects that share the campaign (#368).
         date_start (DateField): The starting date of the campaign (nullable).
         date_end (DateField): The ending date of the campaign (nullable).
         destination_country (ForeignKey): Foreign key to the Country model, represents country of destination.
@@ -411,6 +412,16 @@ class Campaign(BaseModel):
     project = models.ForeignKey(
         Project,
         on_delete=models.RESTRICT,
+        help_text="Lead project. Whoever may change this project may change the campaign.",
+    )
+    participating_projects = models.ManyToManyField(
+        Project,
+        blank=True,
+        related_name="participating_campaigns",
+        help_text=(
+            "Further projects that share the campaign. Their members see it"
+            " and use it for their locations and transects."
+        ),
     )
     date_start = models.DateField(
         verbose_name="Starting date",
@@ -509,32 +520,52 @@ class Transect(BaseModel):
         return str(self.identifier)
 
     def clean(self) -> None:
-        """Require the campaign to belong to the study area's project."""
+        """Require the campaign to be open to the study area's project."""
         super().clean()
+        study_area = getattr(self, "study_area", None)
         message = campaign_project_mismatch(
-            getattr(self, "study_area", None), self.campaign
+            study_area.project_id if study_area else None,  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
+            self.campaign,
+            "the study area's",
         )
         if message:
             raise ValidationError({"campaign": message})
 
 
-def campaign_project_mismatch(
-    study_area: StudyArea | None, campaign: Campaign | None
-) -> str | None:
-    """Return an error message if *campaign* belongs to another project.
+def open_campaigns(project_ids: QuerySet[Any]) -> Q:
+    """Filter for campaigns led by or shared with one of *project_ids* (#368).
 
-    Shared by Transect.clean() and the API's TransectWriteSerializer (DRF
-    does not call clean()). Linking a campaign of a foreign project would
-    also show its label to users of this project on the map.
+    Members of these projects see such a campaign and may use it.
     """
-    if study_area is None or campaign is None:
+    shared = Campaign.participating_projects.through.objects.filter(
+        project_id__in=project_ids
+    ).values("campaign_id")
+    return Q(project_id__in=project_ids) | Q(pk__in=shared)
+
+
+def campaign_project_mismatch(
+    project_id: int | None, campaign: Campaign | None, whose: str
+) -> str | None:
+    """Return an error message if *campaign* is not open to the project.
+
+    A campaign is open to its lead project and to its participating
+    projects (#368). Shared by Transect.clean(), Location.clean() and the
+    API's TransectWriteSerializer (DRF does not call clean()). Linking a
+    campaign of a foreign project would also show its label to users of
+    this project on the map. *whose* names the project in the message,
+    e.g. "the location's".
+    """
+    if project_id is None or campaign is None:
         return None
-    # Compare the FK ids: no query for either project.
-    campaign_project = campaign.project_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
-    area_project = study_area.project_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
-    if campaign_project == area_project:
+    if (
+        campaign.project_id == project_id  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
+        or campaign.participating_projects.filter(pk=project_id).exists()
+    ):
         return None
-    return "The campaign must belong to the study area's project."
+    return (
+        f"The campaign must belong to {whose} project or have it as a"
+        " participating project."
+    )
 
 
 class ExposureType(BaseModel):
@@ -725,7 +756,7 @@ class Location(BaseModel):
         - data_source='literature': Must have reference, project/campaign optional
 
     Meta:
-        unique_together (tuple): Ensures unique combination of campaign and identifier.
+        constraints (list): Identifier unique per campaign for locations without a project.
         verbose_name_plural (str): Plural name for the model.
 
     Methods:
@@ -1004,10 +1035,17 @@ class Location(BaseModel):
 
         verbose_name = "location"
         verbose_name_plural = "locations"
-        unique_together = (
-            "campaign",
-            "identifier",
-        )
+        constraints = [
+            # Literature locations have no project: their identifier is
+            # unique per campaign. Locations of a project are checked per
+            # project in clean(), so projects sharing a campaign (#368) may
+            # use the same identifier.
+            models.UniqueConstraint(
+                fields=["campaign", "identifier"],
+                condition=Q(project__isnull=True),
+                name="unique_location_identifier_per_campaign_without_project",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return the location identifier."""
@@ -1032,6 +1070,13 @@ class Location(BaseModel):
             msg = "Literature data source requires a reference assignment."
             raise ValidationError(msg)
 
+        message = campaign_project_mismatch(
+            self.project_id,  # pyright: ignore[reportAttributeAccessIssue]  # Django-generated FK _id shadow attribute; no mypy-plugin support in basedpyright
+            self.campaign,
+            "the location's",
+        )
+        if message:
+            raise ValidationError({"campaign": message})
         self._validate_coordinates()
         self._validate_identifier_unique_in_project()
         self._validate_drilling()
@@ -1086,8 +1131,8 @@ class Location(BaseModel):
         """Reject an identifier another location of the project already has.
 
         Stopgap for #256 until 3.0 adds UniqueConstraint(project,
-        identifier): unique_together covers (campaign, identifier) only,
-        and locations without a campaign never conflict there. save() runs
+        identifier): the database constraint covers locations without a
+        project only (per campaign, #368). save() runs
         full_clean(), so the form, the table import and scripts all pass
         through here. `manage.py check_duplicates` lists existing offenders.
         """

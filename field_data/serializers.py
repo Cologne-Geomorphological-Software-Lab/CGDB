@@ -246,7 +246,11 @@ class TransectWriteSerializer(serializers.ModelSerializer):
             "study_area", getattr(instance, "study_area", None)
         )
         campaign = attrs.get("campaign", getattr(instance, "campaign", None))
-        message = campaign_project_mismatch(study_area, campaign)
+        message = campaign_project_mismatch(
+            study_area.project_id if study_area else None,
+            campaign,
+            "the study area's",
+        )
         if message:
             raise serializers.ValidationError({"campaign": message})
         return attrs
