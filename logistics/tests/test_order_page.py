@@ -10,6 +10,7 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from guardian.shortcuts import assign_perm
 
+from analysis.models import RadiocarbonDating
 from field_data.models import Sample
 from logistics.choices import IN_STORAGE
 from logistics.models import Order, OrderItem, StorageLocation
@@ -122,3 +123,63 @@ class QueryCountTest(_Setup):
             ]
         self.assertIn(("MINE01", "Prepared", "In storage", "Cellar › Shelf"), cells)
         self.assertIn(("—", "—", "—", "—"), cells)
+
+
+class AnalysesTest(_Setup):
+    """Analysis labels and the links to add a measurement (#414)."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        for sample in (cls.own, cls.foreign):
+            RadiocarbonDating.objects.create(sample=sample, lab_id="C-1")
+
+    @staticmethod
+    def tab(sample: Sample) -> str:
+        return reverse(
+            "admin:field_data_sample_radiocarbondating", args=[sample.pk]
+        )
+
+    @staticmethod
+    def add(sample: Sample) -> str:
+        return reverse(
+            "admin:field_data_sample_grainsize_add", args=[sample.pk]
+        )
+
+    def test_labels_link_to_the_samples_tabs(self) -> None:
+        response = self.page(self.member)
+        self.assertContains(response, self.tab(self.own))
+        self.assertNotContains(response, self.tab(self.foreign))
+
+    def test_member_may_add_to_own_samples_only(self) -> None:
+        response = self.page(self.member)
+        self.assertContains(response, self.add(self.own))
+        self.assertNotContains(response, self.add(self.foreign))
+
+    def test_viewer_gets_no_add_links(self) -> None:
+        viewer = give_role(
+            User.objects.create_user(username="order_reader", is_staff=True),
+            "Viewer",
+        )
+        assign_perm("view_project", viewer, self.own.project)
+        response = self.page(viewer)
+        self.assertContains(response, self.tab(self.own))
+        self.assertNotContains(response, self.add(self.own))
+
+    def test_add_link_opens_the_form(self) -> None:
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(self.add(self.own)).status_code, 200)
+
+    def test_columns_need_no_further_queries(self) -> None:
+        request = RequestFactory().get("/")
+        request.user = self.member
+        inline = OrderItemInline(Order, admin.site)
+        inline.get_formset(request, self.order)
+        items = list(inline.get_queryset(request).filter(order=self.order))
+        with self.assertNumQueries(0):
+            cells = [
+                (inline.analyses(item), inline.add_measurement(item))
+                for item in items
+            ]
+        hidden = [cell for cell in cells if cell == ("—", "—")]
+        self.assertEqual(len(hidden), 1)

@@ -87,7 +87,7 @@ from .resources import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from django.db.models import ForeignKey, ManyToManyField, Model, QuerySet
     from django.forms import ModelChoiceField, ModelMultipleChoiceField
@@ -274,17 +274,30 @@ class SampleContextMixin(_SampleContextBase):
     def _may_add_to(
         self, request: AuthenticatedHttpRequest, sample_pk: int
     ) -> bool:
-        """Whether the sample is one the form's sample field would offer.
+        """Whether the sample is one the form's sample field would offer."""
+        return sample_pk in self.samples_open_for_adding(request, [sample_pk])
+
+    def samples_open_for_adding(
+        self, request: AuthenticatedHttpRequest, sample_pks: Iterable[int]
+    ) -> set[int]:
+        """Those of *sample_pks* whose tab lets the user add a record.
 
         A sample-scoped add form shows the sample as text, so the choices of
         that field, which follow the user's add_project permissions and
-        open orders, are checked here instead (#409).
+        open orders, are checked here instead (#409). The order page asks
+        for all its samples at once (#414).
         """
+        if not self.has_add_permission(request):  # type: ignore[misc]  # SampleContextMixin runs as part of a ModelAdmin
+            return set()
         field = self.formfield_for_foreignkey(  # type: ignore[misc]  # SampleContextMixin runs as part of a ModelAdmin
             self.model._meta.get_field("sample"), request
         )
-        return field is not None and (
-            field.queryset.filter(pk=sample_pk).exists()  # type: ignore[attr-defined]  # a ModelChoiceField
+        if field is None:
+            return set()
+        return set(
+            field.queryset.filter(pk__in=list(sample_pks)).values_list(  # type: ignore[attr-defined]  # a ModelChoiceField
+                "pk", flat=True
+            )
         )
 
     def measurement_summary(self, obj: Model) -> dict[str, Any]:

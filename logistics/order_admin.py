@@ -11,12 +11,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django import forms
+from django.apps import apps
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Exists, OuterRef, Q
 from django.forms.models import BaseInlineFormSet
 from django.template.response import TemplateResponse
+from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import (
     ChoicesDropdownFilter,
@@ -25,6 +28,13 @@ from unfold.contrib.filters.admin import (
 from unfold.decorators import display
 from unfold.widgets import UnfoldAdminSelectWidget
 
+from field_data.analyses import (
+    ANALYSIS_TYPES,
+    AnalysisType,
+    analyses_of,
+    analysis_labels,
+    annotate_analyses,
+)
 from prototype.access import (
     accessible_samples,
     has_model_perm,
@@ -46,9 +56,11 @@ from .outgoing_admin import OutgoingOrderActionsMixin
 from .service_admin import ServiceOrderActionsMixin
 
 if TYPE_CHECKING:
-    from django.db.models import ForeignKey, QuerySet
+    from django.contrib.admin import AdminSite
+    from django.db.models import ForeignKey, Model, QuerySet
     from django.forms import ModelChoiceField
     from django.http import HttpRequest, HttpResponse
+    from django.utils.safestring import SafeString
 
     from field_data.models import Sample
     from prototype.mixins import AuthenticatedHttpRequest
@@ -127,6 +139,8 @@ class OrderItemInline(TabularInline):
         "preparation_state",
         "custody_status",
         "storage",
+        "analyses",
+        "add_measurement",
         "external_id",
         "item_status",
         "note",
@@ -136,9 +150,19 @@ class OrderItemInline(TabularInline):
         "preparation_state",
         "custody_status",
         "storage",
+        "analyses",
+        "add_measurement",
     ]
     verbose_name = "sample"
     verbose_name_plural = "samples"
+
+    def __init__(
+        self, parent_model: type[Model], admin_site: AdminSite
+    ) -> None:
+        """Start without analyses; get_formset() looks them up per page."""
+        super().__init__(parent_model, admin_site)
+        self._analyses: dict[int, list[tuple[AnalysisType, bool]]] = {}
+        self._addable: dict[str, set[int]] = {}
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[OrderItem]:
         """Items with their samples, and whether the user may view each."""
@@ -196,14 +220,74 @@ class OrderItemInline(TabularInline):
         obj: Order | None = None,
         **kwargs: object,
     ) -> type[OrderItemFormSet]:
-        """Hand the request to the formset's checks."""
+        """Hand the request to the formset's checks; look up analyses.
+
+        The analyses of the order's samples, and to which of them the user
+        may add a record of each type, come in a fixed number of queries.
+        """
         # get_formset() builds a subclass of self.formset, OrderItemFormSet.
         formset = cast(
             "type[OrderItemFormSet]",
             super().get_formset(request, obj, **kwargs),
         )
         formset.request = request
+        if obj is not None and obj.pk is not None:
+            self._look_up_analyses(request, obj)
         return formset
+
+    def _look_up_analyses(self, request: HttpRequest, order: Order) -> None:
+        samples = accessible_samples(request.user).filter(
+            order_items__order=order
+        )
+        self._analyses = {
+            sample.pk: analyses_of(sample)
+            for sample in annotate_analyses(samples)
+        }
+        for analysis in ANALYSIS_TYPES:
+            model_admin = cast(
+                "Any", admin.site._registry[apps.get_model(analysis.model)]
+            )
+            self._addable[analysis.key] = model_admin.samples_open_for_adding(
+                request, self._analyses
+            )
+
+    @display(description="Analyses")
+    def analyses(self, item: OrderItem) -> SafeString | str:
+        """One label per analysis type the sample has, linking to its tab."""
+        sample = self._visible_sample(item)
+        if sample is None:
+            return _HIDDEN
+        return analysis_labels(sample.pk, self._analyses.get(sample.pk, []))
+
+    @display(description="Add measurement")
+    def add_measurement(self, item: OrderItem) -> SafeString | str:
+        """Links to add a record of each type the user may add here."""
+        sample = self._visible_sample(item)
+        if sample is None:
+            return _HIDDEN
+        links = [
+            (
+                reverse(
+                    "admin:field_data_sample_"
+                    f"{apps.get_model(analysis.model)._meta.model_name}_add",
+                    args=[sample.pk],
+                ),
+                analysis.name,
+            )
+            for analysis in ANALYSIS_TYPES
+            if sample.pk in self._addable.get(analysis.key, set())
+        ]
+        if not links:
+            return _HIDDEN
+        return format_html(
+            '<details><summary class="cursor-pointer whitespace-nowrap">'
+            "Add…</summary><ul>{}</ul></details>",
+            format_html_join(
+                "",
+                '<li><a href="{}" class="underline whitespace-nowrap">{}</a></li>',
+                links,
+            ),
+        )
 
     def has_add_permission(
         self, request: HttpRequest, obj: Order | None = None

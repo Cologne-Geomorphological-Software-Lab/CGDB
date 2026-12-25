@@ -18,9 +18,13 @@ from typing import TYPE_CHECKING, NamedTuple
 from django.apps import apps
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils.html import format_html_join
 
 if TYPE_CHECKING:
     from django.db.models import Model, QuerySet
+    from django.utils.safestring import SafeString
 
     from .models import Sample
 
@@ -97,6 +101,45 @@ def analyses_of(sample: Sample) -> list[tuple[AnalysisType, bool]]:
         for analysis in ANALYSIS_TYPES
         if getattr(sample, f"has_{analysis.key}", False)
     ]
+
+
+def analysis_labels(
+    sample_pk: int, present: list[tuple[AnalysisType, bool]]
+) -> SafeString | str:
+    """One label per analysis type, orange where raw data are missing.
+
+    Each label opens the sample's tab of that type (#219). *present* comes
+    from analyses_of(); "-" when it is empty.
+    """
+    if not present:
+        return "-"
+    return format_html_join(
+        " ",
+        "{}",
+        (
+            (
+                render_to_string(
+                    "unfold/helpers/label.html",
+                    {
+                        "text": analysis.label,
+                        "href": reverse(
+                            "admin:field_data_sample_"
+                            f"{_model(analysis)._meta.model_name}",
+                            args=[sample_pk],
+                        ),
+                        "size": "md",
+                        "type": "warning" if raw_missing else "",
+                        "label_title": (
+                            f"{analysis.name}, raw data missing"
+                            if raw_missing
+                            else analysis.name
+                        ),
+                    },
+                ),
+            )
+            for analysis, raw_missing in present
+        ),
+    )
 
 
 def without_analyses() -> Q:
