@@ -697,6 +697,14 @@ class TransectCampaignProjectTest(_WritePermissionApiTest):
     def test_create_with_campaign_of_the_same_project_succeeds(self) -> None:
         assert self._create(self.own_campaign) == 201
 
+    def test_create_with_shared_campaign_succeeds(self) -> None:
+        """A campaign the project participates in is open to it (#368)."""
+        shared = Campaign.objects.create(
+            label="SHARED", project=self.other_campaign.project
+        )
+        shared.participating_projects.add(self.project)
+        assert self._create(shared) == 201
+
     def test_update_to_campaign_of_another_project_is_rejected(self) -> None:
         resp = self._client_for(self.editor).patch(
             f"/api/v1/transects/{self.transect.pk}/",
