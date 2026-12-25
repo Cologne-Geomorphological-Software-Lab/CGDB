@@ -1,21 +1,38 @@
+/* IBM Plex Sans and Mono (#451), from fonts.css; the stacks are
+   type.families in design/tokens.json. Inter, which Unfold ships, stands in
+   for characters Plex lacks. Unfold sets both variables inside
+   @layer theme, which this unlayered rule outranks. */
+:root {
+  --font-sans: "IBM Plex Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
 /* Grey hint text in the action forms (templates/admin/action_form.html and
-   templates/admin/field_data/*_action.html); not in Unfold's compiled CSS. */
-.text-gray-500  { color: #6b7280; }
-.dark .dark\:text-gray-400  { color: #9ca3af; }
+   templates/admin/field_data/*_action.html); not in Unfold's compiled CSS.
+   The token ink-muted has its light and dark value in tokens.css (#451). */
+.text-gray-500  { color: var(--cgdb-ink-muted); }
+.dark .dark\:text-gray-400  { color: var(--cgdb-ink-muted); }
 
 /* Dark mode: lighter primary shades for text (#339).
    Unfold colours active and hovered items with primary-500 and badges with
-   primary-400 in dark mode. CGDB's primary-500 has 2.5:1 contrast against the
+   primary-400 in dark mode. CGDB's primary-500 has 4.4:1 contrast against the
    dark background, too little for text, so in dark mode 500 takes the value
    of 300 and 400 the value of 200 (see prototype/unfold_settings.py).
    :root.dark outranks the :root block Unfold writes into the page. */
 :root.dark {
-  --color-primary-400: oklch(78.0% 0.060 210);
-  --color-primary-500: oklch(70.0% 0.075 215);
+  --color-primary-400: oklch(88.6% 0.060 227.8);
+  --color-primary-500: oklch(80.9% 0.085 227.9);
 }
 
-/* The action bar puts white text on primary-500 and keeps the dark shade. */
-.dark .dark\:bg-primary-500 { background-color: oklch(46.0% 0.090 230); }
+/* Surfaces with dark:bg-primary-500 keep the palette's own shade, not the
+   lighter text value above: the third segment of the start page's share
+   bars would otherwise match the second. */
+.dark .dark\:bg-primary-500 { background-color: oklch(59.4% 0.106 228.4); }
+
+/* The action bar (bg-primary-600 dark:bg-primary-500) puts white text on
+   it, which has only 3.9:1 against primary-500, so it takes primary-600
+   (#451). Both classes make this rule outrank the one above. */
+.dark .bg-primary-600.dark\:bg-primary-500 { background-color: oklch(49.7% 0.094 227.8); }
 
 /* Faults in the start page's to-do queue (#404): the one warm colour on the
    page. Unfold's bundle has only the dark variant. orange-700 keeps 4.5:1

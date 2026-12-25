@@ -373,6 +373,9 @@ CRISPY_TEMPLATE_PACK = "unfold_crispy"
 # Unfold Admin Interface
 UNFOLD = unfold_settings
 UNFOLD["STYLES"] = [
+    # Before styles.css, which uses the fonts and tokens (#451).
+    lambda request: static("css/fonts.css"),
+    lambda request: static("css/tokens.css"),
     lambda request: static("css/styles.css"),
     lambda request: static("css/dj_map.css"),
 ]

@@ -66,6 +66,16 @@ def _dark_overrides() -> dict[str, str]:
     )
 
 
+def _background(selector: str) -> str:
+    """The background colour of the rule for *selector* (a regex)."""
+    match = re.search(
+        rf"(?m)^{selector}\s*\{{\s*background-color:\s*([^;]+);",
+        _CSS.read_text("utf-8"),
+    )
+    assert match is not None, selector
+    return match.group(1)
+
+
 class DarkModeContrastTest(SimpleTestCase):
     """The dark-mode primary shades are readable and come from the palette."""
 
@@ -93,12 +103,16 @@ class DarkModeContrastTest(SimpleTestCase):
         )
 
     def test_action_bar_keeps_white_text_readable(self) -> None:
-        match = re.search(
-            r"\.dark \.dark\\:bg-primary-500\s*\{\s*background-color:\s*([^;]+);",
-            _CSS.read_text("utf-8"),
-        )
-        assert match is not None
-        self.assertEqual(_oklch(match.group(1)), _oklch(self.primary["500"]))
+        """White on primary-500 is too weak since #451; the bar takes 600."""
+        colour = _background(r"\.dark \.bg-primary-600\.dark\\:bg-primary-500")
+        self.assertEqual(_oklch(colour), _oklch(self.primary["600"]))
         self.assertGreaterEqual(
-            _contrast(match.group(1), "oklch(100% 0 0)"), _TEXT_CONTRAST
+            _contrast(colour, "oklch(100% 0 0)"), _TEXT_CONTRAST
         )
+
+    def test_surfaces_keep_the_palette_500(self) -> None:
+        """Share bar segments with dark:bg-primary-500 do not take the
+        lighter text value, which would match the previous segment (#451)."""
+        colour = _background(r"\.dark \.dark\\:bg-primary-500")
+        self.assertEqual(_oklch(colour), _oklch(self.primary["500"]))
+        self.assertNotEqual(_oklch(colour), _oklch(_dark_overrides()["500"]))
