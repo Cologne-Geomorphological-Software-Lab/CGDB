@@ -207,7 +207,9 @@ class CosmogenicNuclideDatingViewSet(ReadOnlyModelViewSet):
 
     def get_queryset(self) -> QuerySet[CosmogenicNuclideDating]:
         """Return cosmogenic nuclide dating results for projects the user can access."""
-        qs = CosmogenicNuclideDating.objects.select_related("sample__project")
+        qs = CosmogenicNuclideDating.objects.select_related(
+            "sample__project", "organisation"
+        )
         return scope_to_accessible_samples(self.request.user, qs, "sample")
 
 

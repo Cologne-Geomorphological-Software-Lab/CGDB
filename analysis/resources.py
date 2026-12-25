@@ -21,6 +21,7 @@ from .limits import fraction_sum_problem
 from .models import (
     GRAIN_SIZE_INPUT_FIELDS,
     GRAIN_SIZE_STATS_FIELDS,
+    CosmogenicNuclideDating,
     GrainSize,
     LuminescenceDating,
     RadiocarbonDating,
@@ -230,6 +231,25 @@ class RadiocarbonDatingResource(
             "data_quality",
             "quality_note",
         )
+
+
+class CosmogenicNuclideDatingResource(resources.ModelResource):
+    """Export resource for CosmogenicNuclideDating.
+
+    `lab` is the lab's name, empty if unknown (#463).
+    """
+
+    lab = fields.Field(
+        column_name="lab",
+        attribute="organisation",
+        widget=LookupWidget(Organisation, field="name"),
+    )
+
+    class Meta:
+        """Resource metadata."""
+
+        model = CosmogenicNuclideDating
+        exclude = ("organisation",)
 
 
 class GrainSizeResource(
