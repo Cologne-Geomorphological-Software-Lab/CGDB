@@ -68,6 +68,12 @@ class LandformListTest(_BaseApiTest):
         assert "Test Region" in names
         assert "geometry" not in results[0]
 
+    def test_list_without_geometry_after_detail_request(self) -> None:
+        """The detail serializer must not add its geometry to the list (#438)."""
+        self.client.get(f"/api/v1/landforms/{self.landform.pk}/")
+        resp = self.client.get("/api/v1/landforms/")
+        assert "geometry" not in resp.json()["results"][0]
+
     def test_unauthenticated_returns_401_or_403(self) -> None:
         client = _make_client()
         resp = client.get("/api/v1/landforms/")

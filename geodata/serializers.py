@@ -5,7 +5,10 @@ from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
 from .models import Landform
 
-_LANDFORM_FIELDS = [
+# A tuple, not a list: GeoFeatureModelSerializer adds geo_field with
+# `meta.fields += ...`, which would extend a shared list in place and give
+# the list serializer the geometry too (#438).
+_LANDFORM_FIELDS = (
     "id",
     "murphy_code",
     "brid_nam",
@@ -34,7 +37,7 @@ _LANDFORM_FIELDS = [
     "shape_length",
     "shape_area",
     "source",
-]
+)
 
 
 class LandformListSerializer(serializers.ModelSerializer):
