@@ -16,6 +16,7 @@ from django.urls import reverse
 from guardian.shortcuts import assign_perm
 from rest_framework.test import APIClient
 
+from bibliography.models import Author, Reference
 from field_data.admin import CampaignAdminForm
 from field_data.models import Campaign, Location, StudyArea, Transect
 from field_data.resources import LocationResource
@@ -41,12 +42,9 @@ class _Setup(TestCase):
         cls.campaign.participating_projects.add(cls.partner)
 
     def location(self, project: Project | None, **kwargs: object) -> Location:
+        kwargs.setdefault("data_source", "internal")
         return Location(
-            identifier="P1",
-            data_source="internal",
-            project=project,
-            campaign=self.campaign,
-            **kwargs,
+            identifier="P1", project=project, campaign=self.campaign, **kwargs
         )
 
     def transect(self, project: Project) -> Transect:
@@ -78,6 +76,35 @@ class LocationCampaignTest(_Setup):
         with self.assertRaises(ValidationError):
             self.location(self.outsider).save()
         self.assertFalse(Location.objects.filter(project=self.outsider).exists())
+
+
+class IdentifierTest(_Setup):
+    """Location identifiers are unique per project, not per campaign."""
+
+    def test_two_projects_in_one_campaign_may_both_use_it(self) -> None:
+        self.location(self.lead).save()
+        self.location(self.partner).save()
+        self.assertEqual(
+            Location.objects.filter(campaign=self.campaign).count(), 2
+        )
+
+    def test_one_project_may_not_use_it_twice(self) -> None:
+        self.location(self.partner).save()
+        with self.assertRaises(ValidationError) as ctx:
+            self.location(self.partner).save()
+        self.assertIn("identifier", ctx.exception.message_dict)
+
+    def test_literature_stays_unique_per_campaign(self) -> None:
+        reference = Reference.objects.create(
+            title="Survey",
+            type="Paper",
+            lead_author=Author.objects.create(last_name="Doe"),
+        )
+        self.location(None, data_source="literature", reference=reference).save()
+        with self.assertRaises(ValidationError):
+            self.location(
+                None, data_source="literature", reference=reference
+            ).save()
 
 
 class TransectCampaignTest(_Setup):

@@ -756,7 +756,8 @@ class Location(BaseModel):
         - data_source='literature': Must have reference, project/campaign optional
 
     Meta:
-        unique_together (tuple): Ensures unique combination of campaign and identifier.
+        constraints (list): Identifier unique per campaign for locations
+            without a project.
         verbose_name_plural (str): Plural name for the model.
 
     Methods:
@@ -1035,10 +1036,17 @@ class Location(BaseModel):
 
         verbose_name = "location"
         verbose_name_plural = "locations"
-        unique_together = (
-            "campaign",
-            "identifier",
-        )
+        constraints = [
+            # Literature locations have no project: their identifier is
+            # unique per campaign. Locations of a project are checked per
+            # project in clean(), so projects sharing a campaign (#368) may
+            # use the same identifier.
+            models.UniqueConstraint(
+                fields=["campaign", "identifier"],
+                condition=Q(project__isnull=True),
+                name="unique_location_identifier_per_campaign_without_project",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return the location identifier."""
@@ -1124,8 +1132,8 @@ class Location(BaseModel):
         """Reject an identifier another location of the project already has.
 
         Stopgap for #256 until 3.0 adds UniqueConstraint(project,
-        identifier): unique_together covers (campaign, identifier) only,
-        and locations without a campaign never conflict there. save() runs
+        identifier): the database constraint covers locations without a
+        project only (per campaign, #368). save() runs
         full_clean(), so the form, the table import and scripts all pass
         through here. `manage.py check_duplicates` lists existing offenders.
         """
