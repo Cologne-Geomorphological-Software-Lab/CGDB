@@ -33,7 +33,7 @@ The line between researcher and project is the project lead, which grants no acc
 :width: 696px
 ```
 
-Site, transect and campaign are optional on a location.
+Site, transect and campaign are optional on a location. A campaign has a lead project and can have participating projects; locations and transects use only a campaign open to their project (see [Shared campaigns](../operations/roles-and-projects.md#shared-campaigns)).
 
 ```{figure} ../_static/diagrams/data-model-sample.svg
 :alt: A location has layers and core sections. A sample can refer to its location, a layer, a core section, a sample type and a parent sample.

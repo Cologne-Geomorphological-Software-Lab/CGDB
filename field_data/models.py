@@ -756,8 +756,7 @@ class Location(BaseModel):
         - data_source='literature': Must have reference, project/campaign optional
 
     Meta:
-        constraints (list): Identifier unique per campaign for locations
-            without a project.
+        constraints (list): Identifier unique per campaign for locations without a project.
         verbose_name_plural (str): Plural name for the model.
 
     Methods:

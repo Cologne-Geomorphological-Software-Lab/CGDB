@@ -22,4 +22,4 @@ Every endpoint needs authentication. Either method works:
 | `raster_data` | read and create | Raster scenes and datasets, with a manifest action; writing requires add permission on the target project |
 | `orchestration` | admin only | No API; maintenance runs are managed in the admin |
 
-Project-scoped endpoints return only data of projects the user may view, plus literature locations (`data_source="literature"`), which everyone can see. Superusers see everything. The API is rate-limited; see [Deployment](../operations/deployment.md#security-and-operation).
+Project-scoped endpoints return only data of projects the user may view, plus literature locations (`data_source="literature"`), which everyone can see. A campaign is also returned to members of its participating projects. Superusers see everything. The API is rate-limited; see [Deployment](../operations/deployment.md#security-and-operation).
