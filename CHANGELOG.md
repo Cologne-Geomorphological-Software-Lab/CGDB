@@ -154,6 +154,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 - The grain size import names the files it reads as Beckman Coulter `.$av`
   files; its error message asked for a Sympatec export (#409).
 
+### Security
+
+- The API lists of samples and layers no longer include those of
+  literature locations for users outside their project (#446). Opening
+  such a sample returns 404 like any sample of a foreign project, not 403;
+  its measurements were already hidden. The literature location itself
+  stays visible to every role.
+
 ## [2.1.0] - 2026-12-13 "Arica"
 
 ### Security

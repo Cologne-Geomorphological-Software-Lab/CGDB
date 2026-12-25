@@ -440,16 +440,17 @@ class LayerViewSet(ReadOnlyModelViewSet):
     ordering = ["location", "depth_top"]
 
     def get_queryset(self) -> QuerySet[Layer]:
-        """Return layers for locations the user can access."""
+        """Return layers of locations in projects the user can access.
+
+        Layers of literature locations are left out, as in the detail view:
+        only the location itself is public (#446).
+        """
         user = cast("User", self.request.user)
         qs = Layer.objects.select_related("location__project")
         if user.is_superuser:
             return qs
         project_ids = accessible_projects(user).values_list("id", flat=True)
-        return qs.filter(
-            Q(location__project_id__in=project_ids)
-            | Q(location__data_source="literature")
-        )
+        return qs.filter(location__project_id__in=project_ids)
 
 
 class CoreSectionViewSet(ReadOnlyModelViewSet):
@@ -486,7 +487,11 @@ class SampleViewSet(ReadOnlyModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self) -> QuerySet[Sample]:
-        """Return samples for projects the user can access."""
+        """Return samples for projects the user can access.
+
+        A sample follows its project even at a literature location, as in
+        the detail view, the measurement endpoints and the admin (#446).
+        """
         user = cast("User", self.request.user)
         qs = Sample.objects.select_related(
             "project", "location", "layer", "type"
@@ -495,9 +500,7 @@ class SampleViewSet(ReadOnlyModelViewSet):
             return qs
         project_ids = accessible_projects(user).values_list("id", flat=True)
         return qs.filter(
-            Q(project_id__in=project_ids)
-            | Q(location__data_source="literature")
-            | Q(pk__in=order_sample_ids(user))
+            Q(project_id__in=project_ids) | Q(pk__in=order_sample_ids(user))
         )
 
 

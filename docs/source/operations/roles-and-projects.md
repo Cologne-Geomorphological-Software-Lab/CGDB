@@ -11,7 +11,7 @@ The role groups are created after every `migrate`. To rebuild them, for example 
 
 Project members are managed on the project's admin page. Only project members with the role "Principal Investigator" and superusers can edit it; other members see it read-only. Saving the project grants each member view, add and change permission on the project's data and removes them from former members; delete permission is granted separately. Code that adds members outside the admin calls `prototype.access.sync_member_permissions(project)` for the same effect.
 
-Literature locations (`data_source="literature"`) belong to no project and are visible to every authenticated user.
+Literature locations (`data_source="literature"`) belong to no project and are visible to every authenticated user. Their layers, samples and the samples' measurements are not: a sample follows its project, wherever it was taken, and the layers of a literature location are shown only to superusers.
 
 A project field in a form, and the search behind it, offers only projects in which the user may add data. Projects the user can only view appear in the lists but not as a choice. On the sample form, choosing a location fills in its project, the location search shows only locations of the chosen project, and choosing another project empties a location of a different project.
 

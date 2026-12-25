@@ -10,7 +10,7 @@ map actions from the field_data side and checks the DRF viewset wiring.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 from unittest.mock import patch
 
 import pytest
@@ -22,7 +22,14 @@ from rest_framework.test import APIClient
 
 from analysis.models import GrainSize, LuminescenceDating
 from bibliography.models import Author, Reference
-from field_data.models import Campaign, Location, Sample, StudyArea, Transect
+from field_data.models import (
+    Campaign,
+    Layer,
+    Location,
+    Sample,
+    StudyArea,
+    Transect,
+)
 from prototype.models import Project
 from prototype.tests.roles import give_role
 
@@ -716,3 +723,64 @@ class TransectCampaignProjectTest(_WritePermissionApiTest):
             assert "campaign" in error.message_dict
         else:
             raise AssertionError("expected a ValidationError on campaign")
+
+
+class LiteratureLocationVisibilityTest(_BaseApiTest):
+    """A literature location is public; its layers and samples are not (#446)."""
+
+    outsider: ClassVar[User]
+    literature_location: ClassVar[Location]
+    layer: ClassVar[Layer]
+    sample: ClassVar[Sample]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.outsider = User.objects.create_user(username="fd_api_outsider", password="pw")
+        give_role(cls.outsider, "Researcher")
+        reference = Reference.objects.create(
+            title="Literature visibility",
+            lead_author=Author.objects.create(last_name="Lit", first_name="Vis"),
+            abstract="x",
+            type="Paper",
+        )
+        cls.literature_location = Location.objects.create(
+            identifier="LIT-VIS", data_source="literature", reference=reference
+        )
+        cls.layer = Layer.objects.create(location=cls.literature_location, identifier=1)
+        cls.sample = Sample.objects.create(
+            identifier="LIT-VIS-S1",
+            project=cls.project,
+            location=cls.literature_location,
+        )
+        GrainSize.objects.create(sample=cls.sample)
+
+    def _get(self, user: User, url: str) -> Any:  # noqa: ANN401  # test client response
+        client = _make_client()
+        client.force_authenticate(user=user)
+        return client.get(url)
+
+    def _listed_ids(self, user: User, url: str) -> list[int]:
+        return [item["id"] for item in self._get(user, url).json()["results"]]
+
+    def test_outsider_sees_the_location(self) -> None:
+        url = f"/api/v1/locations/{self.literature_location.pk}/"
+        assert self._get(self.outsider, url).status_code == 200
+
+    def test_outsider_does_not_list_its_sample(self) -> None:
+        assert self.sample.pk not in self._listed_ids(self.outsider, "/api/v1/samples/")
+
+    def test_outsider_does_not_list_its_layer(self) -> None:
+        assert self.layer.pk not in self._listed_ids(self.outsider, "/api/v1/layers/")
+
+    def test_outsider_cannot_open_its_sample_or_measurements(self) -> None:
+        # 404 like any sample of a foreign project: its existence stays hidden.
+        url = f"/api/v1/samples/{self.sample.pk}/"
+        assert self._get(self.outsider, url).status_code == 404
+        assert self._get(self.outsider, "/api/v1/grain-sizes/").json()["count"] == 0
+
+    def test_member_sees_the_sample_and_its_measurements(self) -> None:
+        assert self.sample.pk in self._listed_ids(self.user, "/api/v1/samples/")
+        url = f"/api/v1/samples/{self.sample.pk}/"
+        assert self._get(self.user, url).status_code == 200
+        assert self._get(self.user, "/api/v1/grain-sizes/").json()["count"] == 1
