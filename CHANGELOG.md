@@ -10,6 +10,14 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ## [Unreleased]
 
+### Changed
+
+- CGDB has a new logo: three layers offset along a fault (#450). The admin
+  shows it next to "CGDB" in a light and a dark version, the browser tab
+  shows it as an SVG favicon with the PNG icons as fallback, and the README
+  banner is new. The README states that the logo is not covered by the MIT
+  License.
+
 ## [2.2.0] - 2026-12-25 "Arica"
 
 ### Added

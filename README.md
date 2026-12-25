@@ -44,3 +44,5 @@ Citation metadata for the current release are in [CITATION.cff](CITATION.cff).
 ## License
 
 MIT License, see [LICENSE](LICENSE).
+
+The CGDB logo is not covered by the MIT License. It is reserved for the project: you may use it to refer to CGDB, and installations may show it unchanged. The illustrations of the login page will be published under CC BY 4.0.
