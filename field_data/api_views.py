@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -34,6 +34,7 @@ from prototype.api_permissions import (
     SamplePermission,
 )
 
+from .filters import LocationApiFilter
 from .models import (
     Campaign,
     CoreSection,
@@ -141,16 +142,7 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
     # instead of DRF's generic {"results": [...]} — required since the
     # default read serializer (LocationGeoSerializer) is GeoJSON.
     pagination_class = GeoJsonPagination
-    filterset_fields = [
-        "project",
-        "campaign",
-        "data_source",
-        "location_type",
-        "exposure_type",
-        "drilling_method",
-        "sampling",
-        "study_site__study_area",
-    ]
+    filterset_class = LocationApiFilter
     search_fields = ["identifier", "=project__label"]
     ordering_fields = [
         "date_of_record",
@@ -161,7 +153,10 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self) -> QuerySet[Location]:
-        """Return locations filtered to projects the user can access."""
+        """Return locations filtered to projects the user can access.
+
+        has_samples counts every recorded sample at the location (#367).
+        """
         user = cast("User", self.request.user)
         qs = Location.objects.select_related(
             "project",
@@ -170,6 +165,8 @@ class LocationViewSet(UpdateModelMixin, ReadOnlyModelViewSet):
             "transect",
             "exposure_type",
             "drilling_method",
+        ).annotate(
+            has_samples=Exists(Sample.objects.filter(location=OuterRef("pk")))
         )
         if user.is_superuser:
             return qs

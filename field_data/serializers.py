@@ -4,6 +4,7 @@ from typing import Any
 
 from django.contrib.gis.geos import GEOSGeometry
 from django.urls import reverse
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 from rest_framework_gis.fields import GeometryField
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
@@ -332,8 +333,16 @@ class SampleSerializer(serializers.ModelSerializer):
         read_only_fields = ["current_storage", "custody_status"]
 
 
+@extend_schema_serializer(deprecate_fields=["sampling"])
 class LocationGeoSerializer(GeoFeatureModelSerializer):
-    """GeoJSON serializer for Location — geometry is the PointField."""
+    """GeoJSON serializer for Location — geometry is the PointField.
+
+    `has_samples` and its deprecated alias `sampling` come from the
+    `has_samples` annotation of LocationViewSet.get_queryset() (#367).
+    """
+
+    has_samples = serializers.BooleanField(read_only=True)
+    sampling = serializers.BooleanField(source="has_samples", read_only=True)
 
     class Meta:
         """Serializer metadata."""
@@ -351,6 +360,7 @@ class LocationGeoSerializer(GeoFeatureModelSerializer):
             "altitude",
             "gps_accuracy",
             "positioning_method",
+            "has_samples",
             "sampling",
             "drilling_method",
             "liner",

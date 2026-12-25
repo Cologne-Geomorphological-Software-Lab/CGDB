@@ -17,7 +17,6 @@ class LocationFilter(filters.FilterSet):
             "drilling_method",
             "identifier",
             "liner",
-            "sampling",
             "study_site__study_area",
             "study_site",
             "tags",
@@ -28,6 +27,35 @@ class LocationFilter(filters.FilterSet):
 
 
 LocationFilter.base_filters["study_site__study_area"].label = "Study area"
+
+
+class LocationApiFilter(filters.FilterSet):
+    """Filter for the location API.
+
+    `has_samples` and `sampling` filter by the `has_samples` annotation of
+    LocationViewSet.get_queryset(); `sampling` stays as a deprecated alias
+    until 3.0.0 (#367).
+    """
+
+    has_samples = filters.BooleanFilter(field_name="has_samples")
+    sampling = filters.BooleanFilter(
+        field_name="has_samples",
+        label="Deprecated alias of has_samples; removed in 3.0.0.",
+    )
+
+    class Meta:
+        """FilterSet metadata."""
+
+        model = Location
+        fields = [
+            "project",
+            "campaign",
+            "data_source",
+            "location_type",
+            "exposure_type",
+            "drilling_method",
+            "study_site__study_area",
+        ]
 
 
 class SampleFilter(filters.FilterSet):
