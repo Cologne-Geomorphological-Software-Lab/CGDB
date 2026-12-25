@@ -1,3 +1,12 @@
+/* IBM Plex Sans and Mono (#451), from fonts.css; the stacks are
+   type.families in design/tokens.json. Inter, which Unfold ships, stands in
+   for characters Plex lacks. Unfold sets both variables inside
+   @layer theme, which this unlayered rule outranks. */
+:root {
+  --font-sans: "IBM Plex Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
 /* Grey hint text in the action forms (templates/admin/action_form.html and
    templates/admin/field_data/*_action.html); not in Unfold's compiled CSS.
    The token ink-muted has its light and dark value in tokens.css (#451). */

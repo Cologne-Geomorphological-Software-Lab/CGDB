@@ -17,6 +17,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   shows it as an SVG favicon with the PNG icons as fallback, and the README
   banner is new. The README states that the logo is not covered by the MIT
   License.
+- The admin has the colours and font of the new design (#451): new primary
+  and neutral palettes and IBM Plex Sans and Mono, with Inter for
+  characters Plex lacks. In dark mode the action bar of a list is a darker
+  blue, so that its white text stays readable. `design/tokens.json` holds
+  every design value; `static/css/tokens.css` and the palettes in the
+  settings repeat those CGDB uses, and a test fails when they disagree.
 
 ## [2.2.0] - 2026-12-25 "Arica"
 

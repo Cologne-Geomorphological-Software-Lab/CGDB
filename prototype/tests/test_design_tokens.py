@@ -1,4 +1,9 @@
-"""The design values in the code match design/tokens.json (#451)."""
+"""The design values in the code match design/tokens.json (#451).
+
+Colours, palettes, font files and font stacks are repeated by hand in
+static/css and prototype/unfold_settings.py; these tests catch a value
+that was changed in one place only.
+"""
 
 from __future__ import annotations
 
@@ -16,14 +21,20 @@ from prototype.unfold_settings import UNFOLD
 _BASE = Path(settings.BASE_DIR)
 _TOKENS = _BASE / "design" / "tokens.json"
 _TOKENS_CSS = _BASE / "static" / "css" / "tokens.css"
+_FONTS_CSS = _BASE / "static" / "css" / "fonts.css"
+_STYLES_CSS = _BASE / "static" / "css" / "styles.css"
 _VARIABLE = re.compile(r"--cgdb-([a-z0-9-]+):\s*([^;]+);")
 _OKLCH = re.compile(r"oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)")
 
 
+def _tokens() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(_TOKENS.read_text("utf-8"))
+    return data
+
+
 def _colours() -> dict[str, Any]:
     """Token name to value: a hex string, or one per theme for role tokens."""
-    data: dict[str, Any] = json.loads(_TOKENS.read_text("utf-8"))
-    return {token["name"]: token["value"] for token in data["color"]["tokens"]}
+    return {token["name"]: token["value"] for token in _tokens()["color"]["tokens"]}
 
 
 def _block(selector: str) -> dict[str, str]:
@@ -116,7 +127,41 @@ class TokensCssTest(SimpleTestCase):
     def test_loaded_before_styles(self) -> None:
         request = RequestFactory().get("/")
         styles = [url(request) for url in settings.UNFOLD["STYLES"]]
-        self.assertLess(
-            styles.index(f"{settings.STATIC_URL}css/tokens.css"),
-            styles.index(f"{settings.STATIC_URL}css/styles.css"),
-        )
+        for name in ("fonts", "tokens"):
+            with self.subTest(stylesheet=name):
+                self.assertLess(
+                    styles.index(f"{settings.STATIC_URL}css/{name}.css"),
+                    styles.index(f"{settings.STATIC_URL}css/styles.css"),
+                )
+
+
+class FontsTest(SimpleTestCase):
+    """fonts.css loads the font files of tokens.json, styles.css its stacks."""
+
+    def test_font_faces_are_the_token_fonts(self) -> None:
+        faces = {
+            (family, weight, path.removeprefix("../"))
+            for family, weight, path in re.findall(
+                r'font-family:\s*"([^"]+)";[^}]*?font-weight:\s*(\d+);'
+                r'[^}]*?url\("([^"]+)"\)',
+                _FONTS_CSS.read_text("utf-8"),
+            )
+        }
+        fonts = {
+            (font["family"], font["weight"], font["file"])
+            for font in _tokens()["type"]["fonts"]
+        }
+        self.assertEqual(faces, fonts)
+
+    def test_font_files_exist(self) -> None:
+        for font in _tokens()["type"]["fonts"]:
+            with self.subTest(file=font["file"]):
+                self.assertTrue((_BASE / "static" / font["file"]).is_file())
+
+    def test_stacks_match(self) -> None:
+        css = _STYLES_CSS.read_text("utf-8")
+        for name, stack in _tokens()["type"]["families"].items():
+            with self.subTest(family=name):
+                match = re.search(rf"--font-{name}:\s*([^;]+);", css)
+                assert match is not None, name
+                self.assertEqual(match.group(1), stack)
