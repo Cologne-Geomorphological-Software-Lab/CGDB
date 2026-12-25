@@ -222,12 +222,50 @@ class ContainerTest(_Setup):
         self.assertEqual(self.box.parent, other_shelf)
         self.assertEqual(sample.current_storage, self.box)
 
-    def test_shipped_box_has_no_parent(self) -> None:
+    def test_shipped_box_keeps_its_last_place(self) -> None:
+        """Its path still says where it came from (#408)."""
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.MOVED, to_storage=self.shelf
+        )
         record_custody_event(
             container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
         )
         self.box.refresh_from_db()
-        self.assertIsNone(self.box.parent)
+        self.assertEqual(self.box.parent, self.shelf)
+        self.assertEqual(self.box.custody_status, choices.AT_EXTERNAL)
+
+    def test_box_has_the_status_of_its_latest_event(self) -> None:
+        self.assertEqual(self.box.custody_status, choices.UNKNOWN)
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.MOVED, to_storage=self.shelf
+        )
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.custody_status, choices.IN_STORAGE)
+
+    def test_backdated_move_is_the_last_place_before_shipping(self) -> None:
+        other_shelf = _place("SH2", StorageLocation.SHELF, self.room)
+        now = timezone.now()
+        record_custody_event(
+            container=self.box,
+            kind=CustodyEvent.MOVED,
+            to_storage=self.shelf,
+            at=now - timedelta(days=3),
+        )
+        record_custody_event(
+            container=self.box,
+            kind=CustodyEvent.SHIPPED,
+            organisation=self.lab,
+            at=now,
+        )
+        record_custody_event(
+            container=self.box,
+            kind=CustodyEvent.MOVED,
+            to_storage=other_shelf,
+            at=now - timedelta(days=1),
+        )
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.parent, other_shelf)
+        self.assertEqual(self.box.custody_status, choices.AT_EXTERNAL)
 
     def test_box_cannot_move_into_itself(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
@@ -250,6 +288,189 @@ class ContainerTest(_Setup):
         self.assertEqual(
             self.room.subtree_ids(), {self.room.pk, self.shelf.pk, self.box.pk}
         )
+
+
+class ViaTest(_Setup):
+    """An event via a container's event repeats it inside the container."""
+
+    def _shipped_box(self) -> CustodyEvent:
+        return record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+
+    def test_via_names_the_container_also_when_shipped(self) -> None:
+        via = self._shipped_box()
+        sample = self.sample()
+        event = CustodyEvent(
+            sample=sample,
+            kind=via.kind,
+            organisation=self.lab,
+            at=via.at,
+            to_storage=self.box,
+            via=via,
+        )
+        event.full_clean()
+
+    def test_via_needs_the_container(self) -> None:
+        via = self._shipped_box()
+        event = CustodyEvent(
+            sample=self.sample(),
+            kind=via.kind,
+            organisation=self.lab,
+            at=via.at,
+            via=via,
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            event.full_clean()
+        self.assertIn("to_storage", ctx.exception.message_dict)
+
+    def test_via_repeats_kind_organisation_and_time(self) -> None:
+        via = self._shipped_box()
+        event = CustodyEvent(
+            sample=self.sample(),
+            kind=CustodyEvent.DISPOSED,
+            at=via.at,
+            to_storage=self.box,
+            via=via,
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            event.full_clean()
+        self.assertIn("via", ctx.exception.message_dict)
+
+    def test_via_is_a_container_event(self) -> None:
+        sample_event = record_custody_event(
+            sample=self.sample("S0"), kind=CustodyEvent.STORED, to_storage=self.box
+        )
+        event = CustodyEvent(
+            sample=self.sample(),
+            kind=sample_event.kind,
+            at=sample_event.at,
+            to_storage=self.box,
+            via=sample_event,
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            event.full_clean()
+        self.assertIn("via", ctx.exception.message_dict)
+
+
+class ContentsTest(_Setup):
+    """An event for a container is repeated for its contents (#408)."""
+
+    def _stored(self, identifier: str, place: StorageLocation, **kw: Any) -> Sample:
+        sample = self.sample(identifier)
+        record_custody_event(
+            sample=sample, kind=CustodyEvent.STORED, to_storage=place, **kw
+        )
+        return sample
+
+    def _ship_box(self, **kw: Any) -> CustodyEvent:
+        return record_custody_event(
+            container=self.box,
+            kind=CustodyEvent.SHIPPED,
+            organisation=self.lab,
+            **kw,
+        )
+
+    def test_sample_in_a_shipped_box_is_at_external(self) -> None:
+        sample = self._stored("S1", self.box)
+        shipped = self._ship_box()
+        sample.refresh_from_db()
+        self.assertEqual(sample.custody_status, choices.AT_EXTERNAL)
+        self.assertEqual(sample.current_storage, self.box)
+        event = sample.custody_events.get(via=shipped)  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+        self.assertEqual(event.kind, CustodyEvent.SHIPPED)
+        self.assertEqual(event.organisation, self.lab)
+        self.assertEqual(event.at, shipped.at)
+
+    def test_samples_elsewhere_are_left_alone(self) -> None:
+        sample = self._stored("S1", self.shelf)
+        self._ship_box()
+        sample.refresh_from_db()
+        self.assertEqual(sample.custody_status, choices.IN_STORAGE)
+        self.assertEqual(sample.custody_events.count(), 1)  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+
+    def test_bag_in_the_box_and_its_sample_follow(self) -> None:
+        bag = _place("BG", StorageLocation.BAG, self.box)
+        sample = self._stored("S1", bag)
+        shipped = self._ship_box()
+        bag.refresh_from_db()
+        sample.refresh_from_db()
+        self.assertEqual(bag.custody_status, choices.AT_EXTERNAL)
+        self.assertEqual(bag.parent, self.box)
+        self.assertEqual(sample.custody_status, choices.AT_EXTERNAL)
+        self.assertEqual(sample.current_storage, bag)
+        bag_event = bag.custody_events.get()  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+        self.assertEqual(bag_event.via, shipped)
+        self.assertEqual(sample.custody_events.get(via__isnull=False).via, bag_event)  # pyright: ignore[reportAttributeAccessIssue]  # see above
+
+    def test_core_section_in_the_box_follows(self) -> None:
+        borehole = Location.objects.create(
+            identifier="BH1",
+            data_source="internal",
+            project=self.project,
+            exposure_type=ExposureType.objects.create(
+                main_type="B",
+                abbreviation="BH",
+                name_ger="Bohrung",
+                name_en="Core",
+            ),
+        )
+        section = CoreSection.objects.create(
+            location=borehole,
+            identifier="1",
+            depth_top=Decimal(0),
+            depth_bottom=Decimal(100),
+        )
+        record_custody_event(
+            core_section=section, kind=CustodyEvent.STORED, to_storage=self.box
+        )
+        self._ship_box()
+        section.refresh_from_db()
+        self.assertEqual(section.custody_status, choices.AT_EXTERNAL)
+
+    def test_move_of_the_box_keeps_the_sample_in_it(self) -> None:
+        sample = self._stored("S1", self.box)
+        other_shelf = _place("SH2", StorageLocation.SHELF, self.room)
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.MOVED, to_storage=other_shelf
+        )
+        sample.refresh_from_db()
+        self.assertEqual(sample.current_storage, self.box)
+        self.assertEqual(sample.custody_status, choices.IN_STORAGE)
+        self.assertEqual(sample.custody_events.count(), 2)  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+
+    def test_backdated_event_reaches_what_was_in_the_box_then(self) -> None:
+        now = timezone.now()
+        moved_out = self._stored("OUT", self.box, at=now - timedelta(days=3))
+        record_custody_event(
+            sample=moved_out,
+            kind=CustodyEvent.MOVED,
+            to_storage=self.shelf,
+            at=now - timedelta(days=1),
+        )
+        came_later = self._stored("LATE", self.box, at=now - timedelta(days=1))
+        self._ship_box(at=now - timedelta(days=2))
+        moved_out.refresh_from_db()
+        came_later.refresh_from_db()
+        # The shipment is in the history, the later move decides the state.
+        self.assertEqual(
+            moved_out.custody_events.filter(via__isnull=False).count(), 1  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
+        )
+        self.assertEqual(moved_out.current_storage, self.shelf)
+        self.assertEqual(moved_out.custody_status, choices.IN_STORAGE)
+        self.assertEqual(came_later.custody_events.count(), 1)  # pyright: ignore[reportAttributeAccessIssue]  # see above
+        self.assertEqual(came_later.custody_status, choices.IN_STORAGE)
+
+    def test_consumed_sample_is_left_out(self) -> None:
+        now = timezone.now()
+        sample = self._stored("S1", self.box, at=now - timedelta(days=3))
+        record_custody_event(
+            sample=sample, kind=CustodyEvent.CONSUMED, at=now - timedelta(days=1)
+        )
+        self._ship_box(at=now - timedelta(days=2))
+        sample.refresh_from_db()
+        self.assertEqual(sample.custody_status, choices.CONSUMED)
+        self.assertEqual(sample.custody_events.count(), 2)  # pyright: ignore[reportAttributeAccessIssue]  # reverse FK related_name accessor
 
 
 class DerivedTest(_Setup):
@@ -529,6 +750,51 @@ class StorageLocationPageTest(_AdminSetup):
         self.shelf.refresh_from_db()
         self.assertEqual(self.box.parent, other_room)
         self.assertEqual(self.shelf.parent, self.room)
+
+    def test_shipped_box_is_listed_with_its_organisation(self) -> None:
+        """Status filter and path name where a box is (#408)."""
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:logistics_storagelocation_changelist"),
+            {"custody_status": choices.AT_EXTERNAL},
+        )
+        self.assertEqual(list(response.context["cl"].result_list), [self.box])
+        self.assertContains(response, f"{self.box} (at Partner lab)")
+
+    def test_sample_history_links_the_container(self) -> None:
+        sample = self.sample()
+        record_custody_event(
+            sample=sample, kind=CustodyEvent.STORED, to_storage=self.box
+        )
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:field_data_sample_change", args=[sample.pk])
+        )
+        box_url = reverse(
+            "admin:logistics_storagelocation_change", args=[self.box.pk]
+        )
+        self.assertContains(response, "With container")
+        self.assertContains(response, f'<a href="{box_url}">Label BX</a>', html=True)
+
+    def test_bag_history_links_the_box(self) -> None:
+        bag = _place("BG", StorageLocation.BAG, self.box)
+        record_custody_event(
+            container=self.box, kind=CustodyEvent.SHIPPED, organisation=self.lab
+        )
+        self.client.force_login(self.reader)
+        response = self.client.get(
+            reverse("admin:logistics_storagelocation_change", args=[bag.pk])
+        )
+        box_url = reverse(
+            "admin:logistics_storagelocation_change", args=[self.box.pk]
+        )
+        self.assertContains(response, f'<a href="{box_url}">Label BX</a>', html=True)
 
     def test_contents_hide_other_projects_samples(self) -> None:
         own = self.sample("OWN")

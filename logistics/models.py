@@ -67,6 +67,8 @@ class StorageLocation(BaseModel):
         active (BooleanField): Inactive locations are kept for history but
             no longer offered. Deactivate instead of deleting once anything
             has been stored there.
+        custody_status (CharField): For a container, the custody status
+            after its latest custody event (#408). Places stay "unknown".
     """
 
     BUILDING = "building"
@@ -116,6 +118,13 @@ class StorageLocation(BaseModel):
     active = models.BooleanField(
         default=True,
         help_text="Inactive locations are kept for history but not offered.",
+    )
+    custody_status = models.CharField(
+        max_length=20,
+        choices=choices.CUSTODY_STATUS_CHOICES,
+        default=choices.UNKNOWN,
+        editable=False,
+        help_text="For a container: custody status after its latest event.",
     )
 
     class Meta:
@@ -234,6 +243,10 @@ class CustodyEvent(BaseModel):
             or split, as the reason for a correction.
         order_item (ForeignKey): The order item the event belongs to, e.g.
             a sample shipped for an outgoing order. Samples only.
+        via (ForeignKey): For an event of an object inside a container, the
+            container's event it follows from (#408). Such an event names
+            the container the object is in as to_storage, whatever its
+            kind, so the object stays in the container.
     """
 
     STORED = "stored"
@@ -331,6 +344,14 @@ class CustodyEvent(BaseModel):
         related_name="custody_events",
         help_text="The order this event belongs to, if any.",
     )
+    via = models.ForeignKey(
+        "self",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="derived_events",
+        help_text="The container's event this one follows from.",
+    )
 
     class Meta:
         """Exactly one subject; newest first."""
@@ -381,7 +402,9 @@ class CustodyEvent(BaseModel):
         """Check subject, the fields the kind needs, and final states."""
         errors: dict[str, list[str]] = {}
         self._check_subject(errors)
-        if self.kind in self.KIND_RULES:
+        if self.via is not None:
+            self._check_via(self.via, errors)
+        elif self.kind in self.KIND_RULES:
             self._check_kind_fields(errors)
         if (
             self.to_storage is not None
@@ -427,6 +450,33 @@ class CustodyEvent(BaseModel):
         if self.kind == self.SPLIT and self.core_section is None:
             errors.setdefault("kind", []).append(
                 "Only core sections are split."
+            )
+
+    def _check_via(
+        self, via: CustodyEvent, errors: dict[str, list[str]]
+    ) -> None:
+        """An event via a container's event repeats it inside the container.
+
+        Kind, organisation and time are the container event's; to_storage
+        is the container the object is in, also for kinds that take none.
+        """
+        if via.container is None:
+            errors.setdefault("via", []).append(
+                "Only a container's event is passed on to its contents."
+            )
+            return
+        if (self.kind, self.organisation_id, self.at) != (  # pyright: ignore[reportAttributeAccessIssue]  # FK *_id attribute, no django-stubs plugin in basedpyright
+            via.kind,
+            via.organisation_id,  # pyright: ignore[reportAttributeAccessIssue]  # see above
+            via.at,
+        ):
+            errors.setdefault("via", []).append(
+                "An event via a container has the container event's kind,"
+                " organisation and time."
+            )
+        if self.to_storage is None or not self.to_storage.is_container:
+            errors.setdefault("to_storage", []).append(
+                "Name the container the object is in."
             )
 
     def _check_kind_fields(self, errors: dict[str, list[str]]) -> None:

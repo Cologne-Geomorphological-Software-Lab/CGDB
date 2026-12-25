@@ -4,20 +4,25 @@ record_custody_event() is the only writer of Sample.current_storage,
 Sample.custody_status, the same fields on CoreSection, and of a
 container's parent once it has events. It writes the event and recomputes
 the state in one transaction. There are no signals, so the admin, imports
-and tests all take this path.
+and tests all take this path. An event for a container is repeated for
+what was in it at the time (#408).
 
 Permissions are the caller's business: whoever may change a sample or core
 section may record an event for it, and whoever may change storage
-locations may record one for a container.
+locations may record one for a container. The events repeated for a
+container's contents need no further permission.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import functools
 from typing import TYPE_CHECKING, cast
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models.lookups import Exact
 from django.utils import timezone
 
 from prototype.access import sync_member_permissions
@@ -31,7 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import datetime
 
-    from django.db.models import Model
+    from django.db.models import Model, QuerySet
 
     from field_data.models import CoreSection, Sample
     from prototype.models import Organisation, Researcher
@@ -49,12 +54,15 @@ def record_custody_event(  # noqa: PLR0913  # one keyword per event field
     by: Researcher | None = None,
     note: str = "",
     order_item: OrderItem | None = None,
+    via: CustodyEvent | None = None,
 ) -> CustodyEvent:
     """Write a custody event and bring the subject's state up to date.
 
     Exactly one of *sample*, *core_section* and *container* is given. The
     state afterwards follows the event with the latest `at` (ties broken
-    by id), which need not be the new one when it is backdated.
+    by id), which need not be the new one when it is backdated. An event
+    for a container is repeated for its contents, see
+    _follow_into_contents().
 
     Raises:
         ValidationError: The event is incomplete, or the subject was
@@ -71,6 +79,7 @@ def record_custody_event(  # noqa: PLR0913  # one keyword per event field
         by=by,
         note=note,
         order_item=order_item,
+        via=via,
     )
     with transaction.atomic():
         event.full_clean()
@@ -78,7 +87,75 @@ def record_custody_event(  # noqa: PLR0913  # one keyword per event field
         _check_after_final(event, subject)
         event.save()
         _apply_latest(event, subject)
+        if event.container is not None:
+            _follow_into_contents(event, event.container)
     return event
+
+
+def _follow_into_contents(
+    event: CustodyEvent, container: StorageLocation
+) -> None:
+    """Repeat the container's *event* for what was in it at the time (#408).
+
+    Each object in the container gets an event of the same kind,
+    organisation and time that names the container as its place and links
+    to *event* through `via`. An object's own place is unchanged when a
+    later event of its own moved it elsewhere. Objects consumed, disposed
+    or split are left out. An event repeated for a container inside
+    repeats itself for that container's contents in turn.
+    """
+    from field_data.models import CoreSection, Sample
+
+    repeat = functools.partial(
+        record_custody_event,
+        kind=event.kind,
+        organisation=event.organisation,
+        at=event.at,
+        by=event.by,
+        to_storage=container,
+        via=event,
+    )
+    for sample in _inside(Sample.objects.all(), "sample", container, event.at):
+        repeat(sample=sample)
+    for section in _inside(
+        CoreSection.objects.all(), "core_section", container, event.at
+    ):
+        repeat(core_section=section)
+    inner = _inside(
+        StorageLocation.objects.all(), "container", container, event.at
+    )
+    never_placed = StorageLocation.objects.filter(parent=container).exclude(
+        Exists(CustodyEvent.objects.filter(container=OuterRef("pk")))
+    )
+    for child in (inner | never_placed).exclude(
+        custody_status__in=FINAL_STATUSES
+    ):
+        repeat(container=child)
+
+
+def _inside[M: Model](
+    objects: QuerySet[M],
+    subject_field: str,
+    container: StorageLocation,
+    at: datetime,
+) -> QuerySet[M]:
+    """Objects whose latest event at or before *at* put them in *container*.
+
+    A container that never had an event is not found here: its place is
+    the parent it was given, see _follow_into_contents().
+    """
+    place = (
+        CustodyEvent.objects.filter(
+            Q(**{subject_field: OuterRef("pk")}), at__lte=at
+        )
+        .order_by("-at", "-id")
+        .values("to_storage")[:1]
+    )
+    return (
+        objects.filter(Exact(Subquery(place), container.pk))
+        .exclude(custody_status__in=FINAL_STATUSES)
+        .order_by("pk")
+    )
 
 
 def _subject_field(event: CustodyEvent) -> str:
@@ -133,11 +210,24 @@ def _apply_latest(event: CustodyEvent, subject: Model) -> None:
     event is validated, and the subject's own rules (layer, project,
     subsamples) are not this function's business. A container is saved
     with full validation, so it cannot end up inside itself.
+
+    A container keeps the last place it was in when its latest event has
+    none, such as "shipped", so its path still says where it came from
+    (#408).
     """
     # The new event is saved, so there is a latest one.
     latest = cast("CustodyEvent", _latest_event(event, subject))
     if isinstance(subject, StorageLocation):
-        subject.parent = latest.to_storage
+        last_place = (
+            CustodyEvent.objects.filter(
+                container=subject, to_storage__isnull=False
+            )
+            .order_by("-at", "-id")
+            .first()
+        )
+        if last_place is not None:
+            subject.parent = last_place.to_storage
+        subject.custody_status = latest.status_after
         try:
             subject.save()
         except ValidationError as exc:

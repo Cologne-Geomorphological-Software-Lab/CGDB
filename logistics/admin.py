@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from django.contrib import admin
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
@@ -29,7 +29,10 @@ from prototype.access import accessible_projects, is_superuser
 from prototype.middleware import get_current_user
 from prototype.mixins import AUDIT_READONLY_FIELDS, HideAuditFieldsOnAddMixin
 
-from . import order_admin  # noqa: F401  # registers OrderAdmin
+from . import (
+    choices,
+    order_admin,  # noqa: F401  # registers OrderAdmin
+)
 from .custody_admin import CustodyActionsMixin, CustodyHistoryInline
 from .models import CustodyEvent, StorageLocation
 
@@ -72,16 +75,24 @@ class StorageLocationAdmin(
 
     change_form_show_cancel_button = True
     list_fullwidth = True
-    list_display = ["code", "path", "kind", "conditions", "active"]
+    list_display = [
+        "code",
+        "path",
+        "kind",
+        "custody_status",
+        "conditions",
+        "active",
+    ]
     list_filter = [
         ("kind", ChoicesDropdownFilter),
+        ("custody_status", ChoicesDropdownFilter),
         ("active", BooleanRadioFilter),
     ]
     list_filter_sheet = False
     list_filter_submit = True
     search_fields = ["code", "label"]
     autocomplete_fields = ["parent"]
-    readonly_fields = ["stored_here", *AUDIT_READONLY_FIELDS]
+    readonly_fields = ["custody_status", "stored_here", *AUDIT_READONLY_FIELDS]
     inlines = [StorageLocationChildInline, ContainerCustodyInline]
     fieldsets = (
         (
@@ -90,7 +101,7 @@ class StorageLocationAdmin(
                 "fields": (
                     ("code", "kind"),
                     "label",
-                    "parent",
+                    ("parent", "custody_status"),
                     "conditions",
                     "active",
                     "stored_here",
@@ -102,13 +113,19 @@ class StorageLocationAdmin(
     )
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[StorageLocation]:
-        """Fetch parents along, for the path column."""
+        """Fetch parents and the latest event's organisation along."""
+        latest_organisation = (
+            CustodyEvent.objects.filter(container=OuterRef("pk"))
+            .order_by("-at", "-id")
+            .values("organisation__name")[:1]
+        )
         # ModelAdmin is unparameterised here, so mypy sees Any without the
         # annotation.
         queryset: QuerySet[StorageLocation] = (
             super()
             .get_queryset(request)
             .select_related("parent__parent__parent")
+            .annotate(latest_organisation=Subquery(latest_organisation))
         )
         return queryset
 
@@ -133,7 +150,16 @@ class StorageLocationAdmin(
 
     @display(description="Path")
     def path(self, obj: StorageLocation) -> str:
-        """Return the full path of labels from the top-level place."""
+        """Return the full path of labels from the top-level place.
+
+        A container away from the institution keeps its last place (#408),
+        so the path names where it is now as well.
+        """
+        organisation = getattr(obj, "latest_organisation", None)
+        if organisation and obj.custody_status == choices.AT_EXTERNAL:
+            return f"{obj} (at {organisation})"
+        if organisation and obj.custody_status == choices.RETURNED_TO_OWNER:
+            return f"{obj} (returned to {organisation})"
         return str(obj)
 
     @display(description="Stored here")

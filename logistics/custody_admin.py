@@ -17,9 +17,12 @@ from django.contrib.admin.utils import display_for_field
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import DropdownFilter
+from unfold.decorators import display
 from unfold.widgets import (
     UnfoldAdminSelectWidget,
     UnfoldAdminSplitDateTimeWidget,
@@ -34,6 +37,7 @@ from .services import record_custody_event
 if TYPE_CHECKING:
     from django.db.models import Field, Model, QuerySet
     from django.http import HttpRequest, HttpResponse
+    from django.utils.safestring import SafeString
 
     from prototype.mixins import AuthenticatedHttpRequest
 
@@ -50,8 +54,33 @@ def storage_choices() -> QuerySet[StorageLocation]:
 
 
 # The history's columns and order, in the inline and in the sample's table.
+# "with_container" is not a field: it comes from the event's via (#408).
 _HISTORY_FIELDS = ("at", "kind", "to_storage", "organisation", "by", "note")
+_HISTORY_COLUMNS = (
+    *_HISTORY_FIELDS[:2],
+    "with_container",
+    *_HISTORY_FIELDS[2:],
+)
+_WITH_CONTAINER = "With container"
 _HISTORY_ORDER = ("-at", "-id")
+_HISTORY_RELATED = (
+    "to_storage__parent__parent__parent",
+    "organisation",
+    "by",
+    "via__container",
+)
+
+
+def with_container(event: CustodyEvent) -> SafeString | str:
+    """Link to the container whose event this one repeats, or "-"."""
+    if event.via is None or event.via.container is None:
+        return "-"
+    container = event.via.container
+    return format_html(
+        '<a href="{}">{}</a>',
+        reverse("admin:logistics_storagelocation_change", args=[container.pk]),
+        container.label,
+    )
 
 
 class CustodyHistoryInline(TabularInline):
@@ -62,9 +91,21 @@ class CustodyHistoryInline(TabularInline):
     extra = 0
     verbose_name = "custody event"
     verbose_name_plural = "custody history"
-    fields = _HISTORY_FIELDS
-    readonly_fields = _HISTORY_FIELDS
+    fields = _HISTORY_COLUMNS
+    readonly_fields = _HISTORY_COLUMNS
     ordering = _HISTORY_ORDER
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[CustodyEvent]:
+        """Fetch what the columns show along."""
+        queryset: QuerySet[CustodyEvent] = (
+            super().get_queryset(request).select_related(*_HISTORY_RELATED)
+        )
+        return queryset
+
+    @display(description=_WITH_CONTAINER)
+    def with_container(self, obj: CustodyEvent) -> SafeString | str:
+        """Link to the container whose event this one repeats."""
+        return with_container(obj)
 
     def has_add_permission(
         self,
@@ -103,25 +144,20 @@ def custody_history_table(events: QuerySet[CustodyEvent]) -> str:
         cast("Field[Any, Any]", CustodyEvent._meta.get_field(name))
         for name in _HISTORY_FIELDS
     ]
-    rows = events.select_related(
-        "to_storage__parent__parent__parent", "organisation", "by"
-    ).order_by(*_HISTORY_ORDER)
+    rows = events.select_related(*_HISTORY_RELATED).order_by(*_HISTORY_ORDER)
+    headers = [str(field.verbose_name) for field in fields]
+    headers.insert(2, _WITH_CONTAINER)
+    table_rows = []
+    for event in rows:
+        cells: list[object] = [
+            display_for_field(getattr(event, name), field, "-")
+            for name, field in zip(_HISTORY_FIELDS, fields, strict=True)
+        ]
+        cells.insert(2, with_container(event))
+        table_rows.append(cells)
     return render_to_string(
         "unfold/components/table.html",
-        {
-            "table": {
-                "headers": [field.verbose_name for field in fields],
-                "rows": [
-                    [
-                        display_for_field(getattr(event, name), field, "-")
-                        for name, field in zip(
-                            _HISTORY_FIELDS, fields, strict=True
-                        )
-                    ]
-                    for event in rows
-                ],
-            }
-        },
+        {"table": {"headers": headers, "rows": table_rows}},
     )
 
 
