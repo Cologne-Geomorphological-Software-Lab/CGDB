@@ -133,11 +133,24 @@ def _apply_latest(event: CustodyEvent, subject: Model) -> None:
     event is validated, and the subject's own rules (layer, project,
     subsamples) are not this function's business. A container is saved
     with full validation, so it cannot end up inside itself.
+
+    A container keeps the last place it was in when its latest event has
+    none, such as "shipped", so its path still says where it came from
+    (#408).
     """
     # The new event is saved, so there is a latest one.
     latest = cast("CustodyEvent", _latest_event(event, subject))
     if isinstance(subject, StorageLocation):
-        subject.parent = latest.to_storage
+        last_place = (
+            CustodyEvent.objects.filter(
+                container=subject, to_storage__isnull=False
+            )
+            .order_by("-at", "-id")
+            .first()
+        )
+        if last_place is not None:
+            subject.parent = last_place.to_storage
+        subject.custody_status = latest.status_after
         try:
             subject.save()
         except ValidationError as exc:
