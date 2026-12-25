@@ -96,6 +96,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- The landform list of the API leaves out the geometry again after a
+  landform's detail has been requested or the API schema generated; until
+  the process restarted, it returned the full geometries from then on
+  (#438).
 - The autocomplete lists for locations, layers and samples page through a
   fixed order, so with more than 20 hits each entry appears exactly once:
   locations and samples by identifier, layers by location and layer number.
