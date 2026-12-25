@@ -116,6 +116,8 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Fixed
 
+- A PATCH on a location without `location` gets a 400 with "This field is
+  required." instead of a server error (#439).
 - mypy and basedpyright pass again. The mypy 2.5 update had made uv fall
   back to django-stubs 1.9.0; django-stubs now needs at least 6.1 and stays
   below 6.1.3, whose stricter types for nullable fields are not handled yet,
