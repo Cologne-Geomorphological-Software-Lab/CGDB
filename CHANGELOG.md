@@ -130,7 +130,11 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   date; objects consumed, disposed or split are left out. A shipped
   container keeps its last place instead of losing it, has a custody
   status of its own, and the storage location list shows it, filters by
-  it and names the organisation after the path.
+  it and names the organisation after the path. The upgrade brings
+  existing data in line: for each container whose latest event is
+  "shipped", "returned to owner" or "disposed", it repeats that event for
+  what was in the container at the time. Older events of a container are
+  not repeated; they do not change where its contents are now.
 - A PATCH on a location without `location` gets a 400 with "This field is
   required." instead of a server error (#439).
 - mypy and basedpyright pass again. The mypy 2.5 update had made uv fall
