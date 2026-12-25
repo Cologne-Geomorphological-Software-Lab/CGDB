@@ -228,12 +228,19 @@ UNFOLD = {
     # wordmark baked in. Our icon is a plain mark with no text, so SITE_ICON
     # is what pairs it with the SITE_HEADER text ("CGDB") above.
     "SITE_ICON": {
-        # No separate dark-mode artwork yet — same icon for both until one exists.
-        "light": lambda _: static("assets/cgdb-icon-512.png"),
-        "dark": lambda _: static("assets/cgdb-icon-512.png"),
+        "light": lambda _: static("assets/cgdb-mark.svg"),
+        "dark": lambda _: static("assets/cgdb-mark-on-dark.svg"),
     },
     "DASHBOARD_CALLBACK": "prototype.dashboard.dashboard_callback",
     "SITE_FAVICONS": [
+        # A dark tile, readable on light and dark tabs; the PNGs remain for
+        # browsers that do not take SVG favicons.
+        {
+            "rel": "icon",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "href": lambda _: static("assets/favicon.svg"),
+        },
         {
             "rel": "icon",
             "sizes": "16x16",
