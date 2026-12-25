@@ -109,6 +109,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 - The location API field `sampling` and the filter `?sampling=` (#367).
   Until 3.0.0 both are an alias of `has_samples`; the schema marks the
   field as deprecated. Values sent for `sampling` are ignored.
+- The column `sampling` of the location table import and export (#367).
+  The export writes whether samples are recorded; the import ignores the
+  column and warns once after the import. The import template no longer
+  lists it.
 
 ### Fixed
 

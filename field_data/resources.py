@@ -1,5 +1,10 @@
 """Import/export resource definitions for field_data models."""
 
+from __future__ import annotations
+
+from typing import Any
+
+from django.db.models import Exists, OuterRef, QuerySet
 from import_export import fields, resources
 
 from prototype.imports import (
@@ -16,6 +21,7 @@ from .models import (
     ExposureType,
     Location,
     Province,
+    Sample,
     SampleType,
     Site,
     StudyArea,
@@ -30,9 +36,13 @@ class LocationResource(
     """Import/export resource for the Location model.
 
     The project column holds the project label, on import and export (#246).
+    The sampling column is derived from the recorded samples on export and
+    ignored on import (#367).
     """
 
     project_path = "project"
+
+    sampling = fields.Field(column_name="sampling", readonly=True)
 
     exposure_type = fields.Field(
         column_name="exposure_type",
@@ -84,6 +94,36 @@ class LocationResource(
             "srid",
             "study_site",
             "transect",
+        )
+
+    def filter_export(
+        self,
+        queryset: QuerySet[Location],
+        **kwargs: Any,  # noqa: ANN401  # import-export's keywords
+    ) -> QuerySet[Location]:
+        """Annotate has_samples, so the export needs no query per row."""
+        return (
+            super()
+            .filter_export(queryset, **kwargs)
+            .annotate(
+                has_samples=Exists(
+                    Sample.objects.filter(location=OuterRef("pk"))
+                )
+            )
+        )
+
+    def dehydrate_sampling(self, location: Location) -> bool:
+        """Whether samples of the location are recorded.
+
+        The import preview shows rows without the export's annotation, so
+        those are looked up one by one.
+        """
+        has_samples = getattr(location, "has_samples", None)
+        if has_samples is not None:
+            return bool(has_samples)
+        return (
+            location.pk is not None
+            and Sample.objects.filter(location=location).exists()
         )
 
 

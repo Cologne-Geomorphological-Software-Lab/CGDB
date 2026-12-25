@@ -99,11 +99,13 @@ from .resources import (
 )
 
 if TYPE_CHECKING:
+    import tablib
     from django.contrib.admin import ModelAdmin as DjangoModelAdmin
     from django.db.models import ForeignKey, ManyToManyField, QuerySet
     from django.forms import ModelChoiceField, ModelMultipleChoiceField
-    from django.http import HttpResponse
+    from django.http import HttpRequest, HttpResponse
     from django.utils.safestring import SafeString
+    from import_export.results import Result
 
     from prototype.mixins import AuthenticatedHttpRequest
 
@@ -820,6 +822,28 @@ class LocationAdmin(
             )
         )
         return queryset
+
+    def process_dataset(
+        self,
+        dataset: tablib.Dataset,
+        form: Any,  # noqa: ANN401  # import-export's form
+        request: HttpRequest,
+        **kwargs: Any,  # noqa: ANN401  # import-export's keywords
+    ) -> Result:
+        """Import the confirmed file; warn once if it has a sampling column.
+
+        LocationResource ignores the column (#367).
+        """
+        result = super().process_dataset(dataset, form, request, **kwargs)
+        headers = {str(h).strip() for h in (dataset.headers or [])}
+        if "sampling" in headers:
+            messages.warning(
+                request,
+                'The column "sampling" was ignored. Whether samples were'
+                " taken now follows from the recorded samples; the column"
+                " will be removed in 3.0.0.",
+            )
+        return result
 
     fieldsets = (
         (

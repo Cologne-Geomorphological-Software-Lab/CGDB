@@ -4,18 +4,27 @@
 samples table. The admin now shows and filters `has_samples`, derived from
 the samples, and no longer offers `sampling` on the form. The API returns
 `has_samples` and keeps `sampling` as a deprecated alias with the same value.
+The table export writes the derived value; the import ignores the column and
+the admin warns about it.
 """
 
 from __future__ import annotations
 
+import io
 from typing import Any, ClassVar
 
+import tablib
 from django.contrib.auth.models import User
+from django.contrib.messages import constants as message_levels
+from django.contrib.messages import get_messages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from field_data.models import Location, Sample
+from field_data.resources import LocationResource
 from prototype.models import Project
 
 
@@ -173,6 +182,109 @@ class SamplesTakenApiTest(TestCase):
         }
         self.assertTrue(deprecated)
         self.assertTrue(all(deprecated.values()), deprecated)
+
+
+class SamplesTakenImportExportTest(TestCase):
+    """The table export derives sampling; the import ignores the column."""
+
+    admin_user: ClassVar[User]
+    marked_only: ClassVar[Location]
+    recorded: ClassVar[Location]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        cls.admin_user = User.objects.create_superuser(
+            username="st_imp", password="pw", email="st-imp@test.com"
+        )
+        project = Project.objects.create(
+            title="Samples taken import", label="STI01", status="ACTIVE"
+        )
+        cls.marked_only = Location.objects.create(
+            identifier="STI-MARKED",
+            data_source="internal",
+            project=project,
+            sampling=True,
+        )
+        cls.recorded = Location.objects.create(
+            identifier="STI-RECORDED",
+            data_source="internal",
+            project=project,
+            sampling=False,
+        )
+        Sample.objects.create(identifier="STI-S1", project=project, location=cls.recorded)
+
+    def _upload(self, content: str) -> Any:  # noqa: ANN401  # test client response
+        """Upload a CSV and confirm the import; return the confirm response."""
+        self.client.force_login(self.admin_user)
+        url = reverse("admin:field_data_location_import")
+        choices = self.client.get(url).context["form"].fields["format"].choices
+        value = next(v for v, label in choices if label == "csv")
+        preview = self.client.post(
+            url,
+            {
+                "format": value,
+                "import_file": SimpleUploadedFile("data.csv", content.encode()),
+            },
+        )
+        form = preview.context["confirm_form"]
+        return self.client.post(
+            reverse("admin:field_data_location_process_import"),
+            dict(form.initial),
+        )
+
+    def test_export_writes_the_derived_value(self) -> None:
+        dataset = LocationResource().export()
+        exported = dict(zip(dataset["identifier"], dataset["sampling"], strict=True))
+        self.assertEqual(exported, {"STI-MARKED": False, "STI-RECORDED": True})
+        headers = dataset.headers or []
+        self.assertEqual(
+            headers[headers.index("sampling") - 1], "relief_description"
+        )
+
+    def test_import_ignores_the_column(self) -> None:
+        dataset = tablib.Dataset(
+            headers=["id", "identifier", "project", "sampling"]
+        )
+        dataset.append([self.marked_only.pk, "STI-MARKED", "STI01", "0"])
+        dataset.append(["", "STI-NEW", "STI01", "1"])
+        result = LocationResource().import_data(dataset, user=self.admin_user)
+        self.assertFalse(result.has_errors())
+        self.assertFalse(result.has_validation_errors())
+        self.marked_only.refresh_from_db()
+        self.assertTrue(self.marked_only.sampling)
+        self.assertFalse(Location.objects.get(identifier="STI-NEW").sampling)
+
+    def test_template_leaves_out_the_column(self) -> None:
+        self.client.force_login(self.admin_user)
+        response = self.client.get(
+            reverse("admin:field_data_location_import_template")
+        )
+        workbook = load_workbook(io.BytesIO(response.content))
+        self.assertNotIn("sampling", [c.value for c in workbook["data"][1]])
+
+    def test_admin_import_warns_once_about_the_column(self) -> None:
+        response = self._upload("identifier,project,sampling\nSTI-ADMIN,STI01,1\n")
+        self.assertEqual(response.status_code, 302)
+        warnings = [
+            str(m)
+            for m in get_messages(response.wsgi_request)
+            if m.level == message_levels.WARNING
+        ]
+        self.assertEqual(
+            warnings,
+            [
+                'The column "sampling" was ignored. Whether samples were'
+                " taken now follows from the recorded samples; the column"
+                " will be removed in 3.0.0."
+            ],
+        )
+        self.assertFalse(Location.objects.get(identifier="STI-ADMIN").sampling)
+
+    def test_admin_import_without_the_column_does_not_warn(self) -> None:
+        response = self._upload("identifier,project\nSTI-PLAIN,STI01\n")
+        self.assertEqual(response.status_code, 302)
+        levels = [m.level for m in get_messages(response.wsgi_request)]
+        self.assertNotIn(message_levels.WARNING, levels)
 
 
 def _properties_of(schema: dict[str, Any]) -> dict[str, Any]:
