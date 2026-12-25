@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
+import tablib
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -17,6 +18,7 @@ from rest_framework.test import APIClient
 
 from field_data.admin import CampaignAdminForm
 from field_data.models import Campaign, Location, StudyArea, Transect
+from field_data.resources import LocationResource
 from prototype.models import Project
 from prototype.tests.roles import give_role
 
@@ -229,3 +231,62 @@ class CampaignFormPageTest(_Setup):
         ].queryset
         # The partner stays selectable because the campaign already lists it.
         self.assertEqual(set(choices), {self.lead, self.partner, self.outsider})
+
+
+class CampaignImportTest(_Setup):
+    """The location import finds a campaign open to the row's project."""
+
+    member: ClassVar[User]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.member = give_role(
+            User.objects.create_user(username="import_member", is_staff=True),
+            "Researcher",
+        )
+        for project in (cls.partner, cls.outsider):
+            for perm in ("view_project", "add_project", "change_project"):
+                assign_perm(perm, cls.member, project)
+
+    def _import(self, project: str) -> Any:  # noqa: ANN401 — import-export's Result is untyped
+        dataset = tablib.Dataset(headers=["identifier", "project", "campaign"])
+        dataset.append(["P1", project, "TRIP"])
+        return LocationResource().import_data(dataset, user=self.member)
+
+    @staticmethod
+    def _errors(result: Any) -> list[str]:  # noqa: ANN401 — see _import
+        return [
+            str(message)
+            for row in result.invalid_rows
+            for messages in row.error_dict.values()
+            for message in messages
+        ]
+
+    def test_participating_project_finds_the_shared_campaign(self) -> None:
+        """The member cannot see the lead project, only the partner."""
+        result = self._import("PART01")
+        self.assertEqual(self._errors(result), [])
+        location = Location.objects.get(identifier="P1")
+        self.assertEqual(location.campaign, self.campaign)
+
+    def test_the_rows_project_picks_among_equal_labels(self) -> None:
+        own = Campaign.objects.create(label="TRIP", project=self.outsider)
+        self._import("PART01")
+        self._import("OUT01")
+        self.assertEqual(
+            Location.objects.get(project=self.partner).campaign, self.campaign
+        )
+        self.assertEqual(Location.objects.get(project=self.outsider).campaign, own)
+
+    def test_a_campaign_closed_to_the_project_is_not_found(self) -> None:
+        result = self._import("OUT01")
+        self.assertIn("There is no campaign with label “TRIP”.", self._errors(result))
+
+    def test_led_and_shared_with_one_label_is_ambiguous(self) -> None:
+        Campaign.objects.create(label="TRIP", project=self.partner)
+        result = self._import("PART01")
+        self.assertIn(
+            "There is more than one campaign with label “TRIP”.",
+            self._errors(result),
+        )

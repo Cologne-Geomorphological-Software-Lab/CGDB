@@ -7,12 +7,14 @@ from typing import Any
 from django.db.models import Exists, OuterRef, QuerySet
 from import_export import fields, resources
 
+from prototype.access import accessible_projects, is_superuser
 from prototype.imports import (
     ColumnCheckResourceMixin,
     LookupWidget,
     ProjectLabelWidget,
 )
 from prototype.mixins import ProjectScopedResourceMixin
+from prototype.models import Project
 
 from .models import (
     Campaign,
@@ -25,7 +27,37 @@ from .models import (
     SampleType,
     Site,
     StudyArea,
+    open_campaigns,
 )
+
+
+class CampaignWidget(LookupWidget):
+    """A campaign by label, among those open to the row's project (#368).
+
+    A campaign is open to its lead project and to its participating
+    projects. Without a project column, every project the user may view
+    counts.
+    """
+
+    PROJECT_COLUMN = "project"
+
+    def __init__(self) -> None:
+        """Look campaigns up by label."""
+        super().__init__(Campaign, field="label")
+
+    def scope(
+        self, queryset: QuerySet[Any], row: dict[str, Any], user: object
+    ) -> QuerySet[Any]:
+        """Campaigns open to the row's project, or to any of the user's."""
+        projects = (
+            Project.objects.all()
+            if user is None or is_superuser(user)
+            else accessible_projects(user)
+        )
+        label = str(row.get(self.PROJECT_COLUMN) or "").strip()
+        if label:
+            projects = projects.filter(label=label)
+        return queryset.filter(open_campaigns(projects.values("pk")))
 
 
 class LocationResource(
@@ -57,7 +89,7 @@ class LocationResource(
     campaign = fields.Field(
         column_name="campaign",
         attribute="campaign",
-        widget=LookupWidget(Campaign, field="label", project_lookup="project"),
+        widget=CampaignWidget(),
     )
     project = fields.Field(
         column_name="project",
