@@ -15,31 +15,34 @@
 {% block content %}
 {% include "unfold/helpers/messages.html" %}
 {% component "unfold/components/container.html" %}
-    <div class="max-w-2xl">
+    <div>
+        <span class="cgdb-forbidden-icon material-symbols-outlined mb-4" aria-hidden="true">lock</span>
         <h1 class="font-semibold mb-4 text-2xl text-font-important-light dark:text-font-important-dark">
             {% trans 'Access denied' %}
         </h1>
-        <p class="mb-4">
+        <p class="cgdb-forbidden-text mb-4">
             {% blocktrans trimmed %}
             You do not have permission for this page. Access to project data
             needs two things: a role group that allows the action, and
             membership of the project the data belongs to.
             {% endblocktrans %}
         </p>
-        <p class="mb-6">
+        <p class="cgdb-forbidden-text mb-6">
             {% blocktrans trimmed %}
             A principal investigator of the project can add you as a member;
             an administrator assigns role groups.
             {% endblocktrans %}
         </p>
-        <p class="flex gap-4">
-            <a href="javascript:history.back()" class="text-primary-600 dark:text-primary-500 underline">
+        {# The primary action at the right, as in the design (#479). #}
+        {% url 'admin:index' as dashboard_url %}
+        <div class="flex flex-col gap-3 sm:flex-row">
+            {% component "unfold/components/button.html" with href="javascript:history.back()" variant="default" %}
                 {% trans 'Go back' %}
-            </a>
-            <a href="{% url 'admin:index' %}" class="text-primary-600 dark:text-primary-500 underline">
+            {% endcomponent %}
+            {% component "unfold/components/button.html" with href=dashboard_url variant="primary" %}
                 {% trans 'Dashboard' %}
-            </a>
-        </p>
+            {% endcomponent %}
+        </div>
     </div>
 {% endcomponent %}
 {% endblock %}
