@@ -1,0 +1,6 @@
+/* The Read the Docs theme keeps every table cell on one line and scrolls the
+   table sideways; descriptions in the design tables (#455) and the field
+   tables of the data model then disappear off the edge. */
+.wy-table-responsive table td {
+  white-space: normal;
+}

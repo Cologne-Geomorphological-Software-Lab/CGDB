@@ -30,6 +30,22 @@ operations/orchestration
 
 ```{toctree}
 :maxdepth: 2
+:caption: Design
+
+design/index
+design/principles
+design/brand
+design/foundations
+design/components
+design/data-graphics
+design/map
+design/login-series
+design/accessibility
+design/writing
+```
+
+```{toctree}
+:maxdepth: 2
 :caption: Development
 
 development/guide

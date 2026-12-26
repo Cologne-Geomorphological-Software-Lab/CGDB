@@ -69,6 +69,8 @@ html_theme = "sphinx_rtd_theme"
 html_title = f"CGDB {release}"
 html_logo = None
 html_theme_options = {"navigation_depth": 3}
+html_static_path = ["_static"]
+html_css_files = ["css/tables.css"]
 html_context = {
     "display_github": True,
     "github_user": "Cologne-Geomorphological-Software-Lab",
