@@ -54,6 +54,12 @@
    row. Only digits change; text keeps its proportional widths. */
 #result_list td { font-variant-numeric: tabular-nums; }
 
+/* Identifiers in Plex Mono (#478), so similar codes are easier to tell
+   apart: samples, locations, core sections and layers (identifier) and
+   orders (reference). Unfold names each list cell field-<name>. */
+#result_list .field-identifier,
+#result_list .field-reference { font-family: var(--font-mono); }
+
 /* Sidebar (#480): group titles in the eyebrow style at 11.5 px, items at
    control-h (40 px), the active item on primary-tint in both themes, and
    the version beside the site name in Plex Mono. */

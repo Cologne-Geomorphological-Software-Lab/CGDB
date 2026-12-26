@@ -4,13 +4,14 @@ The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Un
 
 ## Template overrides
 
-CGDB replaces seven of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
+CGDB replaces eight of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
 
 | Template in `templates/` | Change against Unfold |
 |---|---|
 | `admin/change_list_results.html` | The empty list passes the preserved filters on, so its add button keeps them, e.g. the sample of an analysis list. |
 | `unfold/helpers/header_title.html` | The breadcrumbs pass through `analysis_breadcrumbs` (`prototype/templatetags/sample_tabs.py`): an analysis page starts at the samples, because analyses have no app page, and a sample's analysis page names the sample. |
 | `unfold/helpers/add_link.html` | The add button shows its text, "Add sample", instead of a bare "+", and is left out on the add form itself. |
+| `unfold/helpers/empty_results.html` | The sentence under "No results found" says whether filters or a search are active ("No samples match the filters or the search.") or the list is empty ("There are no samples yet."). "Reset filters" appears only when a filter or a search is active; Unfold shows it on every list that has filters. |
 | `unfold/helpers/fieldset_row.html` | A fieldset line with several fields, such as `("age", "age_error")`, shows them side by side with their labels above; Unfold puts each field on a row of its own. |
 | `unfold/helpers/tab_items.html` | A tab with an `analysis` key shows the sample's number of measurements of that type (`analysis_tab_count`). |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
@@ -34,7 +35,7 @@ The [design pages](../design/index.md) describe the target. In the places below,
 | Sidebar items (`unfold/helpers/app_list.html`) | `h-[38px]`, `gap-3`, icon 18 px; the active item has the class `active`, `bg-base-100 text-primary-600`, dark `bg-white/[.06] text-primary-500` | 40 px, icon 20 px, active item `primary-tint` and `primary-strong` | CSS in `static/css/styles.css` (#480), for the height and the active item; the icons keep 18 px |
 | Version beside the site name (`unfold/helpers/site_branding.html`) | `SITE_VERSION`, a callable that gets the request; text beside the site name | `data` style at the bottom of the sidebar, superusers only | `site_version` in `prototype/unfold_settings.py` (#480) returns the version for superusers and nothing for everyone else; Plex Mono comes from CSS. It stays beside the site name, because the bottom of the sidebar needs a template copy |
 | Header bar (`unfold/helpers/header.html`) | `h-16` bar with breadcrumbs, search, theme switch and user menu | No bar | Keep the bar; a page without it needs a template copy |
-| Labels of `@display(label=…)` (`unfold/helpers/label.html`) | `info`, `success`, `warning` and `danger` take Tailwind's blue, green, orange and red, `primary` the primary palette; none of them are tokens | Chips in token colours | CSS or a template of CGDB's own |
+| Labels of `@display(label=…)` (`unfold/helpers/label.html`) | `info`, `success`, `warning` and `danger` take Tailwind's blue, green, orange and red, `primary` the primary palette; none of them are tokens | Chips in token colours | CSS or a template of CGDB's own. The sample status uses `primary`, `success`, `danger` and `default` only (#478) |
 
 A rule that overrides Unfold goes into `static/css/styles.css` with a comment naming its issue, and is listed on this page. Unfold's classes can change with any minor version, so each such rule is part of step 5 below.
 

@@ -12,6 +12,13 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- Lists (#478): identifiers of samples, locations, core sections, layers
+  and orders are set in Plex Mono. The sample status marks reviewed in the
+  primary colour, accepted in green and rejected in red; draft and archived
+  are grey, archived no longer orange. An empty list says whether a filter
+  or a search is active ("No samples match the filters or the search.") or
+  there are no records yet, and offers "Reset filters" only when there is
+  something to reset.
 - The sidebar follows the design (#480): group titles in Plex Mono capitals,
   items 40 px high, the active item on a light tint of the primary colour in
   both themes. Superusers see the installed version and its codename next to
