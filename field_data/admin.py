@@ -1726,11 +1726,13 @@ class SampleAdmin(
 
     @display(
         label={
+            # Colour only for the states a reader acts on (#478): reviewed
+            # in the primary palette, accepted and rejected as outcomes.
             "draft": "default",
-            "reviewed": "info",
+            "reviewed": "primary",
             "accepted": "success",
             "rejected": "danger",
-            "archived": "warning",
+            "archived": "default",
         },
         description="Status",
     )
