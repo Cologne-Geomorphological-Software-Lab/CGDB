@@ -64,14 +64,15 @@ MIN_CHART_MONTHS = 3
 # is one rem taller for the count above the bar.
 BAR_REM = 9
 
-# Colours of the segments of a share bar, strongest first: dark on a light
-# page, light on a dark one. One hue, so the bars stay quiet; the order of
-# the segments says which is which. Kept here, not in the templates, so
-# TemplateClassesTest can check them.
+# Colours of the segments of a share bar, strongest first: the tokens
+# stage-1 to stage-3 and stage-rest of design/tokens.json (#477), as the
+# palette steps that have their values. One hue, so the bars stay quiet; the
+# order of the segments says which is which. Kept here, not in the
+# templates, so TemplateClassesTest and SegmentColoursTest can check them.
 SEGMENT_COLOURS = (
-    "bg-primary-700 dark:bg-primary-100",
-    "bg-primary-400 dark:bg-primary-300",
-    "bg-primary-200 dark:bg-primary-500",
+    "bg-primary-800 dark:bg-primary-100",
+    "bg-primary-600 dark:bg-primary-300",
+    "bg-primary-400 dark:bg-primary-500",
     "bg-base-300 dark:bg-base-700",
 )
 

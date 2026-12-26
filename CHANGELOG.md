@@ -12,6 +12,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- Start page colours from the design tokens (#477): the share bars of the
+  projects use the stage colours, and the sparklines and the bars of the
+  measurement list the primary colour. Warnings, such as overdue orders,
+  faults in the to-do queue and analyses with raw data missing in the
+  sample list and the tab counters, are dark amber on a light amber tint
+  instead of Unfold's orange.
 - Lists (#478): identifiers of samples, locations, core sections, layers
   and orders are set in Plex Mono. The sample status marks reviewed in the
   primary colour, accepted in green and rejected in red; draft and archived

@@ -1754,7 +1754,7 @@ class SampleAdmin(
 
     @display(description="Analyses")
     def analyses(self, obj: Sample) -> SafeString | str:
-        """One label per analysis type; orange where raw data are missing.
+        """One label per analysis type; a warning where raw data are missing.
 
         Each label opens the sample's tab of that type (#219).
         """

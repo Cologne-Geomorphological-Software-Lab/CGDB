@@ -14,6 +14,8 @@
   --cgdb-primary-tint: #E3F3F8;
   --cgdb-danger-tint: #FCE4EB;
   --cgdb-danger-text: #A3123F;
+  --cgdb-warning-text: #7A4E00;
+  --cgdb-warning-tint: #FFF1CC;
   --cgdb-sidebar: #0E1B24;
   --cgdb-on-sidebar-strong: #FFFFFF;
   --cgdb-rel-arica-deep: #0E4257;
@@ -29,6 +31,8 @@
   --cgdb-primary-tint: #133544;
   --cgdb-danger-tint: #4A1226;
   --cgdb-danger-text: #FF8FA9;
+  --cgdb-warning-text: #F2C062;
+  --cgdb-warning-tint: #3D2C05;
   --cgdb-sidebar: #081118;
   --cgdb-on-sidebar-strong: #FFFFFF;
   --cgdb-rel-arica-deep: #081F2E;

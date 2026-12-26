@@ -10,7 +10,7 @@
                 </span>
                 <div class="flex flex-row flex-wrap items-center gap-3">
                     <span class="font-semibold leading-none tabular-nums text-3xl text-font-important-light tracking-tight dark:text-font-important-dark">{{ tile.metric }}</span>
-                    <svg viewBox="0 0 110 24" preserveAspectRatio="none" class="h-8 ml-auto shrink-0 text-primary-500 w-24 dark:text-primary-400" aria-hidden="true">
+                    <svg viewBox="0 0 110 24" preserveAspectRatio="none" class="cgdb-primary-text h-8 ml-auto shrink-0 w-24" aria-hidden="true">
                         <title>{% trans "New per month, last 12 months; the current month is dashed" %}</title>
                         <polyline points="{{ tile.spark.points }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
                         <path d="{{ tile.spark.last }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></path>

@@ -34,10 +34,19 @@
    (#451). Both classes make this rule outrank the one above. */
 .dark .bg-primary-600.dark\:bg-primary-500 { background-color: oklch(49.7% 0.094 227.8); }
 
-/* Faults in the start page's to-do queue (#404): the one warm colour on the
-   page. Unfold's bundle has only the dark variant. orange-700 keeps 4.5:1
-   against white. */
-.text-orange-700 { color: var(--color-orange-700); }
+/* Warnings (#477): faults in the start page's to-do queue, overdue orders,
+   and analyses with raw data missing, in the labels of the sample list and
+   the tab counters. The chip replaces the colours of Unfold's label. */
+.cgdb-warning-text { color: var(--cgdb-warning-text); }
+.cgdb-warning-chip {
+  background-color: var(--cgdb-warning-tint);
+  color: var(--cgdb-warning-text);
+}
+
+/* The sparklines and the bars of the measurement list on the start page
+   (#477) in the primary token of both themes. */
+.cgdb-primary-text { color: var(--cgdb-primary); }
+.cgdb-primary-fill { background-color: var(--cgdb-primary); }
 
 /* Start page (#404): the right column spans the rows of the to-do queue
    and the samples-per-month chart, so on a phone, where the grid is one

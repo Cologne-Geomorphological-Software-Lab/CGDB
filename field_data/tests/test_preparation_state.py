@@ -192,7 +192,11 @@ class AnalysesColumnTest(_Setup):
         response = self.client.get(
             reverse("admin:field_data_sample_changelist")
         )
-        self.assertContains(response, "Grain size, raw data missing")
+        self.assertRegex(
+            response.content.decode(),
+            r'class="[^"]*cgdb-warning-chip[^"]*"\s+'
+            r'title="Grain size, raw data missing"',
+        )
 
     def test_filter_by_analysis_and_by_none(self) -> None:
         measured = self.sample("M")
@@ -247,7 +251,7 @@ class SampleAnalysisPagesTest(_Setup):
         return reverse(f"admin:field_data_sample_{model_name}", args=[sample.pk])
 
     def test_tabs_show_counts(self) -> None:
-        """A number per analysis tab, orange with a sign if raw data miss."""
+        """A number per analysis tab, a warning with a sign if raw data miss."""
         sample = self.sample()
         GrainSize.objects.create(sample=sample, method="L")
         LuminescenceDating.objects.create(
@@ -260,7 +264,7 @@ class SampleAnalysisPagesTest(_Setup):
         self.assertRegex(
             page,
             rf'href="{self.tab(sample, "grainsize")}"[^>]*>\s*Grain size'
-            r'\s*<span class="[^"]*bg-orange-100[^"]*"\s+'
+            r'\s*<span class="[^"]*cgdb-warning-chip[^"]*"\s+'
             r'title="raw data missing">\s*<span[^>]*>warning</span>\s*1\s*<',
         )
         self.assertRegex(
