@@ -22,6 +22,22 @@ A model with a tab bar in `UNFOLD["TABS"]` loses the tabs of its inlines. The sa
 
 `prototype/tests/test_unfold_overrides.py` fails when the installed Unfold has a different minor version than the one the overrides were checked against, and when a file in `templates/` replaces an Unfold template that is not in this table.
 
+## Unfold and the design
+
+The [design pages](../design/index.md) describe the target. In the places below, Unfold's markup decides how a page looks, and it differs from the design. The values are those of Unfold 0.112.0; check them again after an upgrade.
+
+| Part | Unfold 0.112.0 | Design | How to get there |
+|---|---|---|---|
+| List table (`admin/change_list_results.html`) | `bg-white`, border `base-200`, `shadow-xs`; dark `bg-base-900`, which is also the colour of the page ground | `surface`, border `line`, no shadow | CSS |
+| Corners | `rounded-default` is `var(--border-radius, 6px)`; `BORDER_RADIUS` (`6px` in CGDB) sets it for every element at once | `radius-sm` (6 px) for controls, `radius-md` (8 px) for cards | Keep the setting; 8 px on cards needs CSS |
+| Sidebar group titles (`#nav-sidebar-apps h2`) | `font-semibold text-sm`, colour `font-important` | `eyebrow` at 11.5 px in `ink-muted` | CSS |
+| Sidebar items (`unfold/helpers/app_list.html`) | `h-[38px]`, `gap-3`, icon 18 px; the active item has the class `active`, `bg-base-100 text-primary-600`, dark `bg-white/[.06] text-primary-500` | 40 px, icon 20 px, active item `primary-tint` and `primary-strong` | CSS |
+| Version beside the site name (`unfold/helpers/site_branding.html`) | `SITE_VERSION`, not set in CGDB | Shown to superusers only | Setting: a callable is called with the request |
+| Header bar (`unfold/helpers/header.html`) | `h-16` bar with breadcrumbs, search, theme switch and user menu | No bar | Keep the bar; a page without it needs a template copy |
+| Labels of `@display(label=…)` (`unfold/helpers/label.html`) | `info`, `success`, `warning` and `danger` take Tailwind's blue, green, orange and red, `primary` the primary palette; none of them are tokens | Chips in token colours | CSS or a template of CGDB's own |
+
+A rule that overrides Unfold goes into `static/css/styles.css` with a comment naming its issue, and is listed on this page. Unfold's classes can change with any minor version, so each such rule is part of step 5 below.
+
 ## Filters
 
 Every list shows its filters above the list and applies them with a button: `list_filter_sheet = False` and `list_filter_submit = True`. Each filter is one of Unfold's classes from `unfold.contrib.filters.admin`, such as `ChoicesDropdownFilter`, `RelatedDropdownFilter`, `BooleanRadioFilter` or `RangeDateFilter`, or `VisibleRelatedDropdownFilter` from `prototype/filters.py`, which offers only the records the user may view. A field name on its own gives Django's list of links, which looks different.

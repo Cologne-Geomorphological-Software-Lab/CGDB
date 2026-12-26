@@ -37,7 +37,9 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   series, accessibility and writing. Every table of values is built from
   `design/tokens.json`, and the build fails if a documented colour pair
   falls below its contrast. The rules apply to new interfaces and to
-  components that are rebuilt anyway.
+  components that are rebuilt anyway. The page on upgrading Unfold lists
+  where Unfold's markup differs from the design and whether CSS, a setting
+  or a template copy closes the gap.
 
 ### Fixed
 
