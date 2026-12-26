@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 from rest_framework.throttling import ScopedRateThrottle
 
-from prototype.login_artwork import current_artwork
+from prototype.login_artwork import MAJOR_VERSION, current_artwork
 
 if TYPE_CHECKING:
     from prototype.mixins import AuthenticatedHttpRequest
@@ -156,7 +156,11 @@ def throttled_admin_login(request: HttpRequest) -> HttpResponse:
                 response["Retry-After"] = str(math.ceil(wait))
             return response
     return _admin.site.login(
-        request, extra_context={"login_artwork": current_artwork()}
+        request,
+        extra_context={
+            "login_artwork": current_artwork(),
+            "cgdb_major_version": MAJOR_VERSION,
+        },
     )
 
 

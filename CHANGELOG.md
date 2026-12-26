@@ -23,6 +23,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   blue, so that its white text stays readable. `design/tokens.json` holds
   every design value; `static/css/tokens.css` and the palettes in the
   settings repeat those CGDB uses, and a test fails when they disagree.
+- The login page shows the illustration of the major version, Morro de
+  Arica for CGDB 2, in a day and a night version beside the form, or above
+  it on narrow screens (#453). It shows the major version and links to the
+  documentation and to GitHub, but not the exact version, which would help
+  to find known vulnerabilities of an installation. A wrong password shows
+  Django's error text in a red box above the form.
 
 ## [2.2.0] - 2026-12-25 "Arica"
 

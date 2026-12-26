@@ -41,6 +41,8 @@ CGDB follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Version
 
 Each major release gets a codename: a Chilean regional capital, taken in order from north to south. The codename appears in the GitHub release title and in the version heading in the [Changelog](../reference/changelog.md). Minor and patch releases keep the codename of their major version.
 
+The login page shows the codename with an illustration of a landform at the city, in a day and a night version. Before a major version is tagged, add its entry to `LOGIN_ARTWORK` in `prototype/login_artwork.py` and its two SVG files to `static/assets/login/`; `prototype/tests/test_login_artwork.py` fails until both exist.
+
 | Version | Codename | | Version | Codename |
 |---|---|---|---|---|
 | 2.0.0 | Arica | | 10.0.0 | Chillán |

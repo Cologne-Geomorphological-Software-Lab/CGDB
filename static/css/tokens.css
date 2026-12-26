@@ -5,9 +5,27 @@
    with the class .dark on <html>. */
 
 :root {
+  --cgdb-surface: #FFFFFF;
+  --cgdb-ink: #0E1B24;
   --cgdb-ink-muted: #4D5D68;
+  --cgdb-line-strong: #7F909B;
+  --cgdb-primary: #0A6C8C;
+  --cgdb-danger-tint: #FCE4EB;
+  --cgdb-danger-text: #A3123F;
+  --cgdb-sidebar: #0E1B24;
+  --cgdb-on-sidebar-strong: #FFFFFF;
+  --cgdb-rel-arica-deep: #0E4257;
 }
 
 .dark {
+  --cgdb-surface: #14232D;
+  --cgdb-ink: #F1F5F7;
   --cgdb-ink-muted: #A9BAC4;
+  --cgdb-line-strong: #6E8795;
+  --cgdb-primary: #5FB6CF;
+  --cgdb-danger-tint: #4A1226;
+  --cgdb-danger-text: #FF8FA9;
+  --cgdb-sidebar: #081118;
+  --cgdb-on-sidebar-strong: #FFFFFF;
+  --cgdb-rel-arica-deep: #081F2E;
 }
