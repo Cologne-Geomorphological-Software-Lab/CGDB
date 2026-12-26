@@ -1,0 +1,101 @@
+{% extends 'unfold/layouts/unauthenticated.html' %}
+
+{% comment %}
+Unfold 0.112 admin/login.html with a layout of its own (#453): the
+illustration of the major version (prototype/login_artwork.py) beside the
+form, above it on narrow screens. Unfold's LOGIN["image"] would crop the
+illustration and hide it below 1280 px. The form, its fields and its error
+texts are Unfold's; there is no link to reset the password, because CGDB has
+none. See docs/source/development/unfold.md before upgrading Unfold.
+{% endcomment %}
+
+{% load i18n static unfold %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link href="{% static 'css/login.css' %}" rel="stylesheet">
+    {{ form.media }}
+{% endblock %}
+
+{% block title %}
+    {{ title }} | {{ site_title }}
+{% endblock %}
+
+{% block base %}
+    <div id="page" class="cgdb-login">
+        <div class="cgdb-login-art">
+            <img class="cgdb-login-day" src="{% static login_artwork.day_image %}" alt="">
+            <img class="cgdb-login-night" src="{% static login_artwork.night_image %}" alt="">
+
+            <div class="cgdb-login-chip">CGDB {{ cgdb_major_version }}</div>
+
+            <div class="cgdb-login-caption">
+                <div class="cgdb-login-codename">{{ login_artwork.codename }}</div>
+                <div class="cgdb-login-place">
+                    <span>{{ login_artwork.coordinates }}</span>
+                    <span>{{ login_artwork.landform }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="cgdb-login-panel">
+            <div class="cgdb-login-head">
+                <div class="cgdb-login-brand">
+                    <img class="cgdb-login-day" src="{% static 'assets/cgdb-mark.svg' %}" alt="" width="38" height="38">
+                    <img class="cgdb-login-night" src="{% static 'assets/cgdb-mark-on-dark.svg' %}" alt="" width="38" height="38">
+                    <span>CGDB</span>
+                </div>
+
+                {% include "unfold/helpers/theme_switch_dropdown.html" %}
+            </div>
+
+            <div class="cgdb-login-form">
+                <div>
+                    <h1>{% translate 'Log in' %}</h1>
+                    <p class="cgdb-login-subtitle">Cologne Geomorphological Database System</p>
+                </div>
+
+                {% include "unfold/helpers/messages.html" %}
+
+                {% if form.errors or form.non_field_errors or user.is_authenticated %}
+                    <div class="cgdb-login-alert" role="alert">
+                        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                        <div>
+                            {% if form.non_field_errors %}
+                                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                            {% elif form.errors %}
+                                <p>{% blocktranslate count counter=form.errors.items|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}</p>
+                            {% endif %}
+
+                            {% if user.is_authenticated %}
+                                <p>
+                                    {% blocktranslate trimmed %}
+                                        You are authenticated as {{ username }}, but are not authorized to
+                                        access this page. Would you like to login to a different account?
+                                    {% endblocktranslate %}
+                                </p>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <form action="{{ app_path }}" method="post" id="login-form">
+                    {% csrf_token %}
+
+                    {% include "unfold/helpers/field.html" with field=form.username %}
+
+                    {% include "unfold/helpers/field.html" with field=form.password %}
+
+                    {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
+                        {% translate 'Log in' %}
+                    {% endcomponent %}
+                </form>
+            </div>
+
+            <div class="cgdb-login-footer">
+                <a href="https://cologne-geomorphological-software-lab.github.io/CGDB/">Documentation</a>
+                <a href="https://github.com/Cologne-Geomorphological-Software-Lab/CGDB">GitHub</a>
+            </div>
+        </div>
+    </div>
+{% endblock %}

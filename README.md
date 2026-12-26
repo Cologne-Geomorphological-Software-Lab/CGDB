@@ -45,4 +45,4 @@ Citation metadata for the current release are in [CITATION.cff](CITATION.cff).
 
 MIT License, see [LICENSE](LICENSE).
 
-The CGDB logo is not covered by the MIT License. It is reserved for the project: you may use it to refer to CGDB, and installations may show it unchanged. The illustrations of the login page will be published under CC BY 4.0.
+The CGDB logo is not covered by the MIT License. It is reserved for the project: you may use it to refer to CGDB, and installations may show it unchanged. The licence of the login illustrations is not decided yet ([#457](https://github.com/Cologne-Geomorphological-Software-Lab/CGDB/issues/457)).

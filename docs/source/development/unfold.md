@@ -4,7 +4,7 @@ The admin uses [django-unfold](https://github.com/unfoldadmin/django-unfold). Un
 
 ## Template overrides
 
-CGDB replaces six of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
+CGDB replaces seven of Unfold's templates. An override is a copy of Unfold's file from the version named in its first lines, with a small change. After an upgrade, Unfold's new markup reaches these pages only if the copy is refreshed.
 
 | Template in `templates/` | Change against Unfold |
 |---|---|
@@ -14,6 +14,7 @@ CGDB replaces six of Unfold's templates. An override is a copy of Unfold's file 
 | `unfold/helpers/fieldset_row.html` | A fieldset line with several fields, such as `("age", "age_error")`, shows them side by side with their labels above; Unfold puts each field on a row of its own. |
 | `unfold/helpers/tab_items.html` | A tab with an `analysis` key shows the sample's number of measurements of that type (`analysis_tab_count`). |
 | `admin/index.html` | The dashboard. It is CGDB's own page and shares only the name with Unfold's. |
+| `admin/login.html` | The login page shows the illustration of the major version beside the form, or above it below 960 px. It names the major version only: the page is public, and the exact version would point to known vulnerabilities. Unfold's `LOGIN["image"]` would crop the illustration and show it only from 1280 px. The fields, the button and Django's error texts stay Unfold's; the styles are in `static/css/login.css`. |
 
 A model with a tab bar in `UNFOLD["TABS"]` loses the tabs of its inlines. The sample therefore shows its custody history as a read-only field in the fieldset tab "Custody", not as an inline.
 
