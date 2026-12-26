@@ -16,6 +16,7 @@ from typing import Any
 from django.conf import settings
 from django.test import RequestFactory, SimpleTestCase
 
+from prototype.dashboard import SEGMENT_COLOURS
 from prototype.unfold_settings import UNFOLD
 
 _BASE = Path(settings.BASE_DIR)
@@ -165,3 +166,21 @@ class FontsTest(SimpleTestCase):
                 match = re.search(rf"--font-{name}:\s*([^;]+);", css)
                 assert match is not None, name
                 self.assertEqual(match.group(1), stack)
+
+
+class SegmentColoursTest(SimpleTestCase):
+    """The share bars of the start page use the stage tokens (#477)."""
+
+    def test_segments_are_the_stage_tokens(self) -> None:
+        colours = _colours()
+        stages = ("stage-1", "stage-2", "stage-3", "stage-rest")
+        self.assertEqual(len(SEGMENT_COLOURS), len(stages))
+        for stage, classes in zip(stages, SEGMENT_COLOURS, strict=True):
+            light, dark = classes.split()
+            with self.subTest(stage=stage):
+                self.assertEqual(
+                    colours[light.removeprefix("bg-")], colours[stage]["light"]
+                )
+                self.assertEqual(
+                    colours[dark.removeprefix("dark:bg-")], colours[stage]["dark"]
+                )

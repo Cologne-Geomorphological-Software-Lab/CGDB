@@ -590,11 +590,11 @@ class PageTest(_Setup):
         self.sample("MINE", created_by=self.researcher)
         page = self._page(self.researcher)
         self.assertIn("Your draft samples", page)
-        self.assertNotIn("text-orange-700", page)
+        self.assertNotIn("cgdb-warning-text", page)
         MaintenanceRun.objects.create(job_type="backup", status="failed")
         admin = User.objects.create_superuser("dash_admin", password="pw")
         self.assertRegex(
-            self._page(admin), r'class="[^"]*text-orange-700[^"]*">1</span>'
+            self._page(admin), r'class="[^"]*cgdb-warning-text[^"]*">1</span>'
         )
 
     def test_empty_queue_says_so(self) -> None:

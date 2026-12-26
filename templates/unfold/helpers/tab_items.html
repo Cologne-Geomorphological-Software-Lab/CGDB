@@ -1,7 +1,8 @@
 {% comment %}
 Unfold 0.112 unfold/helpers/tab_items.html with one change: a tab with
 an "analysis" key shows the sample's number of rows of that type, in
-orange with a warning sign while some have no raw data, and its title
+in the warning colours with a warning sign while some have no raw data
+(#477), and its title
 subdued while there are none (#219). See docs/source/development/unfold.md
 before upgrading Unfold.
 {% endcomment %}
@@ -19,7 +20,7 @@ before upgrading Unfold.
                         {% if count %}
                             {% if count.1 %}
                                 {% trans "raw data missing" as raw_missing %}
-                                {% include "unfold/helpers/label.html" with text=count.0 variant="warning" icon="warning" size="md" label_title=raw_missing %}
+                                {% include "unfold/helpers/label.html" with text=count.0 class="cgdb-warning-chip" icon="warning" size="md" label_title=raw_missing %}
                             {% else %}
                                 {% include "unfold/helpers/label.html" with text=count.0 size="md" %}
                             {% endif %}

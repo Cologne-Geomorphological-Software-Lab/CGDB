@@ -106,7 +106,7 @@ def analyses_of(sample: Sample) -> list[tuple[AnalysisType, bool]]:
 def analysis_labels(
     sample_pk: int, present: list[tuple[AnalysisType, bool]]
 ) -> SafeString | str:
-    """One label per analysis type, orange where raw data are missing.
+    """One label per analysis type, a warning where raw data are missing.
 
     Each label opens the sample's tab of that type (#219). *present* comes
     from analyses_of(); "-" when it is empty.
@@ -128,7 +128,7 @@ def analysis_labels(
                             args=[sample_pk],
                         ),
                         "size": "md",
-                        "type": "warning" if raw_missing else "",
+                        "class": "cgdb-warning-chip" if raw_missing else "",
                         "label_title": (
                             f"{analysis.name}, raw data missing"
                             if raw_missing
