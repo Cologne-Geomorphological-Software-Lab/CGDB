@@ -63,6 +63,15 @@
    row. Only digits change; text keeps its proportional widths. */
 #result_list td { font-variant-numeric: tabular-nums; }
 
+/* Access denied page (#479): the lock icon at 40 px in ink-muted, and the
+   explanation at about 60 characters per line. */
+.cgdb-forbidden-icon {
+  display: block;
+  font-size: 40px;
+  color: var(--cgdb-ink-muted);
+}
+.cgdb-forbidden-text { max-width: 60ch; }
+
 /* Identifiers in Plex Mono (#478), so similar codes are easier to tell
    apart: samples, locations, core sections and layers (identifier) and
    orders (reference). Unfold names each list cell field-<name>. */

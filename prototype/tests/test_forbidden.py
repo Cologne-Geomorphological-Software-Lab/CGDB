@@ -63,6 +63,22 @@ class ForbiddenPageTest(_ViewerSetup):
             response, reverse("admin:index"), status_code=403
         )
 
+    def test_ways_back_are_buttons(self):
+        """A lock icon, Go back and Dashboard as buttons (#479)."""
+        response = self.client.get(reverse("admin:auth_user_changelist"))
+        page = response.content.decode()
+        self.assertRegex(page, r'class="cgdb-forbidden-icon[^"]*"[^>]*>lock<')
+        self.assertRegex(
+            page,
+            rf'<a href="{reverse("admin:index")}"[^>]*\s+'
+            r'class="[^"]*bg-primary-600[^"]*"[^>]*>\s*Dashboard\s*</a>',
+        )
+        self.assertRegex(
+            page,
+            r'<a href="javascript:history.back\(\)"[^>]*\s+'
+            r'class="[^"]*border-base-200 bg-white[^"]*"[^>]*>\s*Go back\s*</a>',
+        )
+
     def test_viewer_can_open_data_sources(self):
         """The sidebar entry no longer ends on a 403: Viewers may view it."""
         response = self.client.get(

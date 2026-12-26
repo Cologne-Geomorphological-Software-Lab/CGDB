@@ -12,6 +12,8 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The access denied page shows a lock above the heading and offers its ways
+  back as buttons: "Go back" and "Dashboard", the primary one (#479).
 - Start page colours from the design tokens (#477): the share bars of the
   projects use the stage colours, and the sparklines and the bars of the
   measurement list the primary colour. Warnings, such as overdue orders,
