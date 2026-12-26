@@ -10,9 +10,12 @@ from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
+from prototype.login_artwork import VERSION, current_artwork
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from django.contrib.auth.models import AnonymousUser, User
     from django.http import HttpRequest
 
 _UNSET = object()
@@ -216,6 +219,19 @@ def _maintenance_runs_link(group: str) -> Callable[[HttpRequest], str]:
     return link
 
 
+def site_version(request: HttpRequest) -> str | None:
+    """Return the version beside the site name, for superusers only (#480).
+
+    The exact version helps to match an installation against known
+    vulnerabilities, so no other user sees it.
+    """
+    # Unfold also builds the context of the login page, for AnonymousUser.
+    user = cast("User | AnonymousUser", request.user)
+    if not user.is_superuser:
+        return None
+    return f"v{VERSION} \u201c{current_artwork().codename}\u201d"
+
+
 UNFOLD = {
     # One product name (#274): the sidebar header, and the end of every
     # browser tab title ("Samples | CGDB"). Without SITE_TITLE, Unfold falls
@@ -223,6 +239,7 @@ UNFOLD = {
     "SITE_HEADER": "CGDB",
     "SITE_TITLE": "CGDB",
     "SITE_URL": "/",
+    "SITE_VERSION": site_version,
     # SITE_ICON (not SITE_LOGO): Unfold renders SITE_LOGO alone, with no
     # header text next to it — it assumes a full logo image already has a
     # wordmark baked in. Our icon is a plain mark with no text, so SITE_ICON

@@ -10,6 +10,8 @@
   --cgdb-ink-muted: #4D5D68;
   --cgdb-line-strong: #7F909B;
   --cgdb-primary: #0A6C8C;
+  --cgdb-primary-strong: #0A4F66;
+  --cgdb-primary-tint: #E3F3F8;
   --cgdb-danger-tint: #FCE4EB;
   --cgdb-danger-text: #A3123F;
   --cgdb-sidebar: #0E1B24;
@@ -23,6 +25,8 @@
   --cgdb-ink-muted: #A9BAC4;
   --cgdb-line-strong: #6E8795;
   --cgdb-primary: #5FB6CF;
+  --cgdb-primary-strong: #7CCBE0;
+  --cgdb-primary-tint: #133544;
   --cgdb-danger-tint: #4A1226;
   --cgdb-danger-text: #FF8FA9;
   --cgdb-sidebar: #081118;
