@@ -12,6 +12,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The sidebar follows the design (#480): group titles in Plex Mono capitals,
+  items 40 px high, the active item on a light tint of the primary colour in
+  both themes. Superusers see the installed version and its codename next to
+  "CGDB"; other users and public pages do not.
 - CGDB has a new logo: three layers offset along a fault (#450). The admin
   shows it next to "CGDB" in a light and a dark version, the browser tab
   shows it as an SVG favicon with the PNG icons as fallback, and the README

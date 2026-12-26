@@ -26,14 +26,17 @@ class LoginArtwork:
     night_image: str
 
 
-def _major_version() -> str:
+def _version() -> str:
     pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
     with pyproject.open("rb") as file:
         version: str = tomllib.load(file)["project"]["version"]
-    return version.split(".", maxsplit=1)[0]
+    return version
 
 
-MAJOR_VERSION = _major_version()
+# The full version is for superusers only (#480); public pages name the
+# major version.
+VERSION = _version()
+MAJOR_VERSION = VERSION.split(".", maxsplit=1)[0]
 
 LOGIN_ARTWORK: dict[str, LoginArtwork] = {
     "2": LoginArtwork(

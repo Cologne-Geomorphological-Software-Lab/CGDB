@@ -54,6 +54,24 @@
    row. Only digits change; text keeps its proportional widths. */
 #result_list td { font-variant-numeric: tabular-nums; }
 
+/* Sidebar (#480): group titles in the eyebrow style at 11.5 px, items at
+   control-h (40 px), the active item on primary-tint in both themes, and
+   the version beside the site name in Plex Mono. */
+#nav-sidebar-apps h2 {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cgdb-ink-muted);
+}
+#nav-sidebar-apps ol > li > a { height: 40px; }
+#nav-sidebar-apps ol > li > a.active {
+  background-color: var(--cgdb-primary-tint);
+  color: var(--cgdb-primary-strong);
+}
+#site-name span { font-family: var(--font-mono); }
+
 /* Links of CGDB's own templates (#417): Unfold's bundle has no underline on
    hover and no focus-visible outline. */
 .hover\:underline:hover { text-decoration-line: underline; }
