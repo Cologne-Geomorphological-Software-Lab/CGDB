@@ -30,6 +30,12 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   to find known vulnerabilities of an installation. A wrong password shows
   Django's error text in a red box above the form.
 
+### Fixed
+
+- The list of codenames for major releases left out Talca, the capital of
+  the Maule region (#481). Version 10 is now Talca, and the names after it
+  move down one version, up to 17 Punta Arenas.
+
 ## [2.2.0] - 2026-12-25 "Arica"
 
 ### Added
