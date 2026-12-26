@@ -103,6 +103,7 @@ ignore = [
 "docs/source/conf.py" = ["INP001", "A001", "E402"]
 # Sphinx extension, loaded from sys.path by conf.py: not part of a package
 "docs/source/_ext/model_fields.py" = ["INP001"]
+"docs/source/_ext/design_tokens.py" = ["INP001"]
 # make_aware(datetime(...)) is the correct Django DST-safe pattern; naive datetime is only intermediate
 "prototype/views.py" = ["DTZ001"]
 

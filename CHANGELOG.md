@@ -30,6 +30,17 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   to find known vulnerabilities of an installation. A wrong password shows
   Django's error text in a red box above the form.
 
+### Added
+
+- The documentation has a section Design (#455): principles, brand,
+  colours, type, layout and components, data graphics, the map, the login
+  series, accessibility and writing. Every table of values is built from
+  `design/tokens.json`, and the build fails if a documented colour pair
+  falls below its contrast. The rules apply to new interfaces and to
+  components that are rebuilt anyway. The page on upgrading Unfold lists
+  where Unfold's markup differs from the design and whether CSS, a setting
+  or a template copy closes the gap.
+
 ### Fixed
 
 - The list of codenames for major releases left out Talca, the capital of
