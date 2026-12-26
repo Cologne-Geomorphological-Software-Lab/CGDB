@@ -45,13 +45,13 @@ The login page shows the codename with an illustration of a landform at the city
 
 | Version | Codename | | Version | Codename |
 |---|---|---|---|---|
-| 2.0.0 | Arica | | 10.0.0 | Chillán |
-| 3.0.0 | Iquique | | 11.0.0 | Concepción |
-| 4.0.0 | Antofagasta | | 12.0.0 | Temuco |
-| 5.0.0 | Copiapó | | 13.0.0 | Valdivia |
-| 6.0.0 | La Serena | | 14.0.0 | Puerto Montt |
-| 7.0.0 | Valparaíso | | 15.0.0 | Coyhaique |
-| 8.0.0 | Santiago | | 16.0.0 | Punta Arenas |
-| 9.0.0 | Rancagua | | | |
+| 2.0.0 | Arica | | 10.0.0 | Talca |
+| 3.0.0 | Iquique | | 11.0.0 | Chillán |
+| 4.0.0 | Antofagasta | | 12.0.0 | Concepción |
+| 5.0.0 | Copiapó | | 13.0.0 | Temuco |
+| 6.0.0 | La Serena | | 14.0.0 | Valdivia |
+| 7.0.0 | Valparaíso | | 15.0.0 | Puerto Montt |
+| 8.0.0 | Santiago | | 16.0.0 | Coyhaique |
+| 9.0.0 | Rancagua | | 17.0.0 | Punta Arenas |
 
 Version 1 predates the scheme and has no codename.
