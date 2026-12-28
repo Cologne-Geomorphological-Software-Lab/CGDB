@@ -12,6 +12,10 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
 
 ### Changed
 
+- The documentation shows the CGDB mark in its header, which takes the
+  token sidebar (#0E1B24) instead of the theme's blue, so every layer of the
+  mark keeps at least 5.6:1. The screenshots in the README and
+  on the demo page show the new design (#482).
 - The access denied page shows a lock above the heading and offers its ways
   back as buttons: "Go back" and "Dashboard", the primary one (#479).
 - Start page colours from the design tokens (#477): the share bars of the
