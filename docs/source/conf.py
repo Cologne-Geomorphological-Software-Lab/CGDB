@@ -67,8 +67,14 @@ napoleon_custom_sections = [("Methods", "params_style")]
 
 html_theme = "sphinx_rtd_theme"
 html_title = f"CGDB {release}"
-html_logo = None
-html_theme_options = {"navigation_depth": 3}
+# The mark for dark grounds on the header in the token sidebar (#482): on the
+# theme's blue (#2980B9) three of its layers reach only 1.4:1, on #0E1B24 at least
+# 5.6:1. The theme writes "CGDB" above it, so the mark stands alone.
+html_logo = "../../static/assets/cgdb-mark-on-dark.svg"
+html_theme_options = {
+    "navigation_depth": 3,
+    "style_nav_header_background": "#0E1B24",
+}
 html_static_path = ["_static"]
 html_css_files = ["css/tables.css"]
 html_context = {
