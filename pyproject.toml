@@ -12,7 +12,7 @@ requires-python = ">=3.13"
 version = "2.2.0"
 dependencies = [
     "django[argon2]>=6.1.4,<6.2",
-    "django-unfold>=0.112,<0.113",
+    "django-unfold>=0.113.0,<0.114",
     "psycopg>=3.3.11",
     "argon2-cffi>=25.1.0",
     "django-crispy-forms>=2.7",
