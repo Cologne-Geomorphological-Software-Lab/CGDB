@@ -9,6 +9,7 @@ from import_export import fields, resources
 
 from prototype.access import accessible_projects, is_superuser
 from prototype.imports import (
+    ChoiceWidget,
     ColumnCheckResourceMixin,
     LookupWidget,
     ProjectLabelWidget,
@@ -76,6 +77,12 @@ class LocationResource(
 
     sampling = fields.Field(column_name="sampling", readonly=True)
 
+    location_type = fields.Field(
+        column_name="location_type",
+        attribute="location_type",
+        saves_null_values=False,
+        widget=ChoiceWidget(Location, "location_type"),
+    )
     exposure_type = fields.Field(
         column_name="exposure_type",
         attribute="exposure_type",
@@ -119,6 +126,7 @@ class LocationResource(
             "identifier",
             "liner",
             "location",
+            "location_type",
             "past_weather_conditions",
             "relief_description",
             "sampling",

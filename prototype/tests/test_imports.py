@@ -269,6 +269,10 @@ class TemplateTest(_ImportSetup):
         self.assertEqual(rows["identifier"][1], "yes")
         # Only the projects the user may see.
         self.assertEqual(rows["project"][3], "BRA01, TOB01")
+        # Grouped choices are listed by value, without the group names.
+        types = str(rows["location_type"][3]).split(", ")
+        self.assertIn("observation", types)
+        self.assertNotIn("Scientific", types)
 
     def test_radiocarbon_template_names_choices_and_the_project_column(self):
         workbook = load_workbook(io.BytesIO(self._download(RadiocarbonDating).content))

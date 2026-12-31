@@ -9,6 +9,8 @@ This module puts a layer in front of it:
   Windows-1252 encoding and decimal commas.
 - ``LookupWidget`` and its subclasses resolve a reference column to a record
   and say in words what went wrong: no match, or several.
+- ``ChoiceWidget`` checks a column with fixed choices and names the allowed
+  values.
 - ``ColumnCheckResourceMixin`` refuses a file whose columns don't fit before
   any row is looked at.
 - ``ImportFeedbackMixin`` gives the admin's import page plain read errors and
@@ -28,7 +30,7 @@ from django.http import HttpResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 from import_export.formats import base_formats
-from import_export.widgets import ForeignKeyWidget
+from import_export.widgets import CharWidget, ForeignKeyWidget
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
@@ -317,6 +319,46 @@ class SampleWidget(LookupWidget):
         )
 
 
+# ── Choice columns ───────────────────────────────────────────────────────────
+
+
+class ChoiceWidget(CharWidget):
+    """A column with the fixed choices of a model field, given by value.
+
+    An empty cell becomes None. With saves_null_values=False on the resource
+    field, the record then keeps its value and a new one gets the model's
+    default; import-export's own field would reset both to the default.
+    """
+
+    def __init__(self, model: type[Model], field: str) -> None:
+        """Take the allowed values from the model field."""
+        super().__init__()
+        self.allowed = _choice_values(model._meta.get_field(field))
+
+    def clean(
+        self,
+        value: object,
+        row: dict[str, Any] | None = None,
+        **kwargs: Any,  # noqa: ANN401  # import-export's keywords
+    ) -> str | None:
+        """Return the value, or raise ValueError listing the allowed ones."""
+        text = super().clean(value, row, **kwargs).strip()
+        if not text:
+            return None
+        if text not in self.allowed:
+            msg = (
+                f"“{text}” is not an allowed value. Allowed values:"
+                f" {', '.join(self.allowed)}."
+            )
+            raise ValueError(msg)
+        return text
+
+
+def _choice_values(model_field: Any) -> list[str]:  # noqa: ANN401  # Django field types vary
+    """The values of a field's choices, without the names of groups."""
+    return [str(value) for value, _label in model_field.flatchoices]
+
+
 # ── Columns ──────────────────────────────────────────────────────────────────
 
 
@@ -446,7 +488,7 @@ def _allowed_values(resource: Any, field: Field, user: object) -> str:  # noqa: 
     if model_field is None:
         return ""
     if model_field.choices:
-        return ", ".join(str(value) for value, _label in model_field.choices)
+        return ", ".join(_choice_values(model_field))
     return model_field.get_internal_type().removesuffix("Field").lower()
 
 
