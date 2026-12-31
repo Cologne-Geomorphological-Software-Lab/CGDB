@@ -12,6 +12,7 @@ equivalent rows - the same path a maintainer exercises via the admin's
 
 from typing import TYPE_CHECKING
 
+import tablib
 from django.test import TestCase
 
 from field_data.models import (
@@ -130,3 +131,78 @@ class LocationResourceTest(_RoundTripMixin, TestCase):
         self.assertEqual(restored.campaign, campaign)
         self.assertEqual(restored.exposure_type, exposure_type)
         self.assertEqual(restored.altitude, 1200.5)
+
+
+class LocationTypeImportTest(_RoundTripMixin, TestCase):
+    """The location_type column of the location import and export (#496)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.project = Project.objects.create(
+            title="Location Type Project", label="LTP01", status="ACTIVE"
+        )
+        cls.location = Location.objects.create(
+            identifier="OBS-1",
+            project=cls.project,
+            location_type="observation",
+            relief_description="Old surface",
+        )
+
+    def _import(self, headers, *rows):
+        dataset = tablib.Dataset(*rows, headers=headers)
+        return LocationResource().import_data(dataset)
+
+    def _assert_imported(self, result):
+        self.assertFalse(result.has_errors())
+        self.assertFalse(result.has_validation_errors())
+
+    def test_round_trip_keeps_the_type(self):
+        self._round_trip(LocationResource, Location.objects.all())
+        restored = Location.objects.get(identifier="OBS-1")
+        self.assertEqual(restored.location_type, "observation")
+
+    def test_id_and_type_change_only_the_type(self):
+        result = self._import(
+            ["id", "location_type"], (self.location.pk, "survey_point")
+        )
+        self._assert_imported(result)
+        self.location.refresh_from_db()
+        self.assertEqual(self.location.location_type, "survey_point")
+        self.assertEqual(self.location.identifier, "OBS-1")
+        self.assertEqual(self.location.relief_description, "Old surface")
+
+    def test_unknown_type_names_the_allowed_values(self):
+        result = self._import(
+            ["id", "location_type"], (self.location.pk, "Observation point")
+        )
+        (row,) = result.invalid_rows
+        (message,) = row.error_dict["location_type"]
+        self.assertIn("“Observation point”", message)
+        self.assertIn("survey_point, observation", message)
+        self.location.refresh_from_db()
+        self.assertEqual(self.location.location_type, "observation")
+
+    def test_missing_column_keeps_the_type_or_uses_the_default(self):
+        result = self._import(
+            ["id", "identifier", "project", "altitude"],
+            (self.location.pk, "OBS-1", "LTP01", "1040"),
+            ("", "NEW-1", "LTP01", "1050"),
+        )
+        self._assert_imported(result)
+        self.location.refresh_from_db()
+        self.assertEqual(self.location.altitude, 1040)
+        self.assertEqual(self.location.location_type, "observation")
+        new = Location.objects.get(identifier="NEW-1")
+        self.assertEqual(new.location_type, "sampling_location")
+
+    def test_empty_cell_keeps_the_type_or_uses_the_default(self):
+        result = self._import(
+            ["id", "identifier", "project", "location_type"],
+            (self.location.pk, "OBS-1", "LTP01", ""),
+            ("", "NEW-1", "LTP01", " "),
+        )
+        self._assert_imported(result)
+        self.location.refresh_from_db()
+        self.assertEqual(self.location.location_type, "observation")
+        new = Location.objects.get(identifier="NEW-1")
+        self.assertEqual(new.location_type, "sampling_location")

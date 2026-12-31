@@ -59,9 +59,16 @@ Upgrade steps for major versions are in [MIGRATING.md](https://github.com/Cologn
   components that are rebuilt anyway. The page on upgrading Unfold lists
   where Unfold's markup differs from the design and whether CSS, a setting
   or a template copy closes the gap.
+- The location import and export have a `location_type` column (#496). It
+  takes the stored values, such as `observation`; an unknown value is an
+  error that lists the allowed ones. Without the column, or with an empty
+  cell, existing locations keep their type and new ones get
+  `sampling_location`. Older versions refuse a file with this column.
 
 ### Fixed
 
+- The import template lists the allowed values of columns with grouped
+  choices, not the names of the groups (#496).
 - The list of codenames for major releases left out Talca, the capital of
   the Maule region (#481). Version 10 is now Talca, and the names after it
   move down one version, up to 17 Punta Arenas.
